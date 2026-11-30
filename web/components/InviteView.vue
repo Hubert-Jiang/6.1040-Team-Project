@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authState, client, getStoredSession, logoutCurrentSession, refreshAuth, setStoredSession } from "../auth-client.ts";
+import { calendarHref, closesIn } from "../commitment.ts";
 import { createLiveRefresher } from "../live-refresh.ts";
 import TablePoll, {
   checkAddPollOption,
@@ -57,6 +58,19 @@ const waitlisted = computed(() => place.value?.position != null);
 const isActiveTable = (status: string) => status === "OPEN" || status === "CONFIRMED" || status === "BOOKED";
 const canViewRoster = computed(() =>
   Boolean(signedIn.value && table.value && isActiveTable(table.value.status) && (hosting.value || seated.value)),
+);
+const takingGuests = computed(() => Boolean(table.value && !table.value.locked && ["OPEN", "CONFIRMED"].includes(table.value.status)));
+const cutoffLeft = computed(() => (table.value && takingGuests.value ? closesIn(table.value.cutoffTime) : ""));
+const calendarLink = computed(() =>
+  table.value
+    ? calendarHref({
+        id: table.value.gathering,
+        title: table.value.title,
+        start: table.value.startTime,
+        end: table.value.endTime,
+        location: table.value.confirmedVenue || table.value.area,
+      })
+    : "",
 );
 const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(route.fullPath)}`);
 const when = (iso: string) =>
@@ -460,6 +474,7 @@ onUnmounted(() => {
         <div class="muted meta">
           <div>{{ when(table.startTime) }} to {{ when(table.endTime) }}</div>
           <div>RSVP by {{ when(table.cutoffTime) }}</div>
+          <div v-if="cutoffLeft" class="closes">{{ cutoffLeft }}</div>
           <div v-if="table.scope">Only for @{{ table.scope }} emails</div>
         </div>
         <p v-if="table.details">{{ table.details }}</p>
@@ -486,11 +501,16 @@ onUnmounted(() => {
           <p v-else-if="table.locked" class="commit commit-locked">
             <strong>✓ You're locked in.</strong>
             <span class="small">RSVPs have closed and your seat is final.</span>
+            <a class="small commit-link" :href="calendarLink" download="dinner.ics">Add to calendar</a>
           </p>
           <template v-else>
             <p class="commit commit-seated">
               <strong>✓ You have a seat.</strong>
-              <span class="small">You can give it up until RSVPs close on {{ when(table.cutoffTime) }}. After that it's locked in.</span>
+              <span class="small">
+                If your plans change, please give it up before {{ when(table.cutoffTime) }} so someone else can have it. After that
+                it's locked in.
+              </span>
+              <a class="small commit-link" :href="calendarLink" download="dinner.ics">Add to calendar</a>
             </p>
             <button type="button" class="link-btn small quiet" :disabled="busy" @click="withdraw">Give up my seat</button>
           </template>
@@ -512,7 +532,7 @@ onUnmounted(() => {
 
         <template v-else>
           <button type="button" class="btn btn-primary" :disabled="busy" @click="accept">
-            {{ signedIn ? (table.remaining > 0 ? "Accept a seat" : "Join the waitlist") : "Accept (you'll sign in first)" }}
+            {{ table.remaining > 0 ? "Claim my seat" : "Join the waitlist" }}{{ signedIn ? "" : " (you'll sign in first)" }}
           </button>
         </template>
 

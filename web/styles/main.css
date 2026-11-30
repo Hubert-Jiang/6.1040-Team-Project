@@ -438,6 +438,24 @@ label.stack {
   color: var(--paper);
 }
 
+.commit-link {
+  margin-top: 0.35rem;
+  justify-self: start;
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 2px;
+}
+
+/* time left before the cutoff, in ink so it stands out from the grey dates */
+.closes {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.closes::first-letter {
+  text-transform: uppercase;
+}
+
 .commit-host {
   border-color: var(--line-strong);
 }
