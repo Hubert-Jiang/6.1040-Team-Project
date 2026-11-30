@@ -34,3 +34,6 @@ The venue lookup reads `GOOGLE_PLACES_API_KEY` from `.env` (see `.env.example`) 
 
 ## F4
 - [Demo Video](https://www.youtube.com/watch?v=HpyiHsR-SRs)
+
+## F5
+- [Development Plan](F5/development-plan.md)

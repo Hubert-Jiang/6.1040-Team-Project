@@ -6,6 +6,8 @@ import { authState, client, getStoredSession, logoutCurrentSession, setStoredSes
 const route = useRoute();
 const router = useRouter();
 const tables = ref<{ gathering: string; title: string; status: string; startTime: string }[]>([]);
+// tables this person holds a seat or waitlist place at, reached through the invite link
+const joined = ref<{ gathering: string; title: string; status: string; startTime: string; seated: boolean; token: string }[]>([]);
 const displayName = ref("");
 const form = reactive({ title: "", area: "", startTime: "", endTime: "", cutoffTime: "", capacity: 4, confirmedVenue: "", details: "" });
 const busy = ref(false);
@@ -47,6 +49,8 @@ async function loadTables() {
     return;
   }
   tables.value = result.hosted.tables;
+  // soonest first, since these are the dinners they're going to
+  joined.value = [...result.joined.tables].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 }
 
 async function loadProfile() {
@@ -103,15 +107,29 @@ async function signOut() {
     <section class="card stack">
       <div class="row">
         <div>
-          <strong>My tables</strong>
+          <strong class="title">My tables</strong>
           <div v-if="authState.user" class="muted">{{ shownName }}</div>
         </div>
         <RouterLink to="/profile" class="link-btn small">Dining profile</RouterLink>
       </div>
       <p v-if="tables.length === 0" class="muted">You have not created a table yet.</p>
-      <RouterLink v-for="table in tables" :key="table.gathering" class="btn" :to="`/tables/${table.gathering}`">
-        {{ table.title }}
-        <span class="muted">· {{ table.status }} · {{ shown(table.startTime) }}</span>
+      <RouterLink v-for="table in tables" :key="table.gathering" class="table-link" :to="`/tables/${table.gathering}`">
+        <span class="row">
+          <strong>{{ table.title }}</strong>
+          <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+        </span>
+        <span class="muted">{{ shown(table.startTime) }}</span>
+      </RouterLink>
+    </section>
+
+    <section v-if="joined.length" class="card stack">
+      <strong>Tables I'm in</strong>
+      <RouterLink v-for="table in joined" :key="table.gathering" class="table-link" :to="`/invite/${table.token}`">
+        <span class="row">
+          <strong>{{ table.title }}</strong>
+          <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+        </span>
+        <span class="muted">{{ shown(table.startTime) }} · {{ table.seated ? "You have a seat" : "On the waitlist" }}</span>
       </RouterLink>
     </section>
 
@@ -129,6 +147,6 @@ async function signOut() {
       <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
     </form>
 
-    <button type="button" class="btn" @click="signOut">Sign out</button>
+    <button type="button" class="link-btn small quiet" @click="signOut">Sign out</button>
   </main>
 </template>

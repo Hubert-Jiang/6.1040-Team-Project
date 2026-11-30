@@ -105,6 +105,16 @@ export class LinkingConcept {
     return found ? [{ target: found.target, link: found._id }] : [];
   }
 
+  /** Returns the token of the target's oldest active, unexpired link in one row, or no rows when it has none. */
+  async _getActiveToken({ target, now }: { target: string; now: Date }) {
+    const found = await this.links
+      .find({ target, active: true, $or: [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }] })
+      .sort({ createdAt: 1, _id: 1 })
+      .limit(1)
+      .next();
+    return found ? [{ token: found.token }] : [];
+  }
+
   /** Returns every link to the target, active links first and then oldest first. */
   async _listForTarget({ target }: { target: string }) {
     const rows = await this.links.find({ target }).sort({ active: -1, createdAt: 1, _id: 1 }).toArray();

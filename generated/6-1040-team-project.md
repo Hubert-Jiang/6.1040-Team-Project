@@ -114,6 +114,7 @@ Defined in [Linking](../design/concepts/Linking.md), line 1.
 #### Queries
 
 - `_resolve(token: String, now: DateTime) : optional (target: Target, link: Link)`
+- `_getActiveToken(target: Target, now: DateTime) : optional (token: String)`
 - `_listForTarget(target: Target) : many (link: Link, token: String, label?: String, active: Flag, expiresAt?: DateTime)`
 
 #### Instances
@@ -202,6 +203,7 @@ Defined in [Reserving](../design/concepts/Reserving.md), line 1.
 - `_hasReservation(resource: Resource, user: User) : one (reserved: Flag)`
 - `_getReservation(resource: Resource, user: User) : optional (reservation: Reservation)`
 - `_getReservedUsers(resource: Resource) : many (user: User)`
+- `_getPlacesOf(user: User) : many (resource: Resource, seated: Flag)`
 - `_getWaitlistPosition(resource: Resource, user: User) : optional (position: Number)`
 
 #### Instances
@@ -236,9 +238,10 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 - `buildPetrockAuthUrl(state: String) : String` — [Auth](../design/compositions/Auth.md), line 39.
 - `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 47.
+- `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 61.
 - `hasSession(session?: String) : Flag` — [Auth](../design/compositions/Auth.md), line 33.
 - `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 52.
-- `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 61.
+- `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
 - `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 44.
 - `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 55.
@@ -297,6 +300,21 @@ Former "a participant's profile" — inputs (user); bindings (email, accountName
     walkPreferenceMinutes
 ```
 
+### a person's first name
+
+Authored path: `Tables.Viewing.FirstName`.
+- Covered by [Tables](../design/compositions/Tables.md), line 18.
+
+```former
+Former "a person's first name" — inputs (user); bindings (accountName, preferredName, name); promises exactly one record — forms:
+  a record of
+    where Authenticating._getUser (user)
+    where whether Authenticating._getUser (user) has (name: accountName)
+    where whether Profiling._getProfile (user) has (preferredName)
+    where name is firstName (accountName, preferredName)
+    name
+```
+
 ### a table's links
 
 Authored path: `Tables.Sharing.TableLinks`.
@@ -328,6 +346,26 @@ Former "the gatherings hosted by (host)" — inputs (host); bindings (gathering,
         startTime
         status
         title
+```
+
+### the gatherings joined by (guest)
+
+Authored path: `Gatherings.Viewing.Joined`.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 9.
+
+```former
+Former "the gatherings joined by (guest)" — inputs (guest, now); bindings (gathering, seated, title, status, startTime, token); promises exactly one record — forms:
+  a record of
+    tables: each Reserving._getPlacesOf (user: guest) has (resource: gathering, seated)
+      where Hosting._getDetails (gathering) has (startTime, status, title)
+      where Linking._getActiveToken (now, target: gathering) has (token)
+      form a record of
+        gathering
+        seated
+        startTime
+        status
+        title
+        token
 ```
 
 ### the host's tables
@@ -834,14 +872,14 @@ Authored path: `Gatherings.Managing.MarkBooked`.
 - Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
 
 ```reaction
-when RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session)
+when RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
 where
   now is now
 then
   Sessioning.current (now, session)
 ```
 
-### Gatherings.Managing.MarkBooked#2
+### Gatherings.Managing.MarkBooked:naming-venue#2
 
 Authored path: `Gatherings.Managing.MarkBooked`.
 - Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
@@ -850,21 +888,132 @@ Authored path: `Gatherings.Managing.MarkBooked`.
 ```reaction
 when Sessioning.current (now, session, subject: user), asked by Gatherings.Managing.MarkBooked
 where
-  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session)
+  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
+  named is hasText (value: venue)
+  named is among [true]
+  Hosting._getDetails (gathering) has (host: user, status)
+  status is among ["CONFIRMED"]
 then
-  Hosting.markBooked (gathering, host: user)
+  Hosting.setVenue (confirmedVenue: venue, gathering)
 ```
 
-### Gatherings.Managing.MarkBooked#3
+### Gatherings.Managing.MarkBooked:naming-venue#3
 
 Authored path: `Gatherings.Managing.MarkBooked`.
 - Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
 - Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
 
 ```reaction
-when Hosting.markBooked (gathering, host: user), asked by Gatherings.Managing.MarkBooked#2
+when Hosting.setVenue (confirmedVenue: venue, gathering), asked by Gatherings.Managing.MarkBooked:naming-venue#2
 where
-  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session)
+  earlier, Sessioning.current (now, session, subject: user), asked by Gatherings.Managing.MarkBooked
+then
+  Hosting.markBooked (gathering, host: user)
+```
+
+### Gatherings.Managing.MarkBooked:naming-venue#4
+
+Authored path: `Gatherings.Managing.MarkBooked`.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
+
+```reaction
+when Hosting.markBooked (gathering, host: user), asked by Gatherings.Managing.MarkBooked:naming-venue#3
+where
+  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
+then
+  RequestBoundary.respond (requestId)
+```
+
+### Gatherings.Managing.MarkBooked:not-confirmed#2
+
+Authored path: `Gatherings.Managing.MarkBooked`.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
+
+```reaction
+when Sessioning.current (now, session, subject: user), asked by Gatherings.Managing.MarkBooked
+where
+  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
+  named is hasText (value: venue)
+  named is among [true]
+  Hosting._getDetails (gathering) has (host: user, status)
+  status is among ["OPEN", "BOOKED", "CLOSED", "CANCELLED"]
+then
+  Hosting.markBooked (gathering, host: user)
+```
+
+### Gatherings.Managing.MarkBooked:not-confirmed#3
+
+Authored path: `Gatherings.Managing.MarkBooked`.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
+
+```reaction
+when Hosting.markBooked (gathering, host: user), asked by Gatherings.Managing.MarkBooked:not-confirmed#2
+where
+  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
+then
+  RequestBoundary.respond (requestId)
+```
+
+### Gatherings.Managing.MarkBooked:not-host#2
+
+Authored path: `Gatherings.Managing.MarkBooked`.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
+
+```reaction
+when Sessioning.current (now, session, subject: user), asked by Gatherings.Managing.MarkBooked
+where
+  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
+  named is hasText (value: venue)
+  named is among [true]
+  no Hosting._getDetails (gathering) has (host: user)
+then
+  Hosting.markBooked (gathering, host: user)
+```
+
+### Gatherings.Managing.MarkBooked:not-host#3
+
+Authored path: `Gatherings.Managing.MarkBooked`.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
+
+```reaction
+when Hosting.markBooked (gathering, host: user), asked by Gatherings.Managing.MarkBooked:not-host#2
+where
+  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
+then
+  RequestBoundary.respond (requestId)
+```
+
+### Gatherings.Managing.MarkBooked:venue-already-set#2
+
+Authored path: `Gatherings.Managing.MarkBooked`.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
+
+```reaction
+when Sessioning.current (now, session, subject: user), asked by Gatherings.Managing.MarkBooked
+where
+  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
+  named is hasText (value: venue)
+  named is among [false]
+then
+  Hosting.markBooked (gathering, host: user)
+```
+
+### Gatherings.Managing.MarkBooked:venue-already-set#3
+
+Authored path: `Gatherings.Managing.MarkBooked`.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 17.
+- Covered by [Gatherings](../design/compositions/Gatherings.md), line 28.
+
+```reaction
+when Hosting.markBooked (gathering, host: user), asked by Gatherings.Managing.MarkBooked:venue-already-set#2
+where
+  earlier, RequestBoundary.request (gathering, path: "/gatherings/book", requestId, session, venue)
 then
   RequestBoundary.respond (requestId)
 ```
@@ -894,7 +1043,7 @@ when Sessioning.current (now, session, subject: user), asked by Gatherings.Viewi
 where
   earlier, RequestBoundary.request (path: "/gatherings/mine", requestId, session)
 then
-  RequestBoundary.respond (hosted: former "the gatherings hosted by (host)" with (host: user), requestId)
+  RequestBoundary.respond (hosted: former "the gatherings hosted by (host)" with (host: user), joined: former "the gatherings joined by (guest)" with (guest: user, now), requestId)
 ```
 
 ### Gatherings.Viewing.View
@@ -3119,10 +3268,10 @@ when RequestBoundary.request (path: "/api/tables/view", requestId, token)
 where
   now is now
   Linking._resolve (now, token) has (target: gathering)
-  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, scope, startTime, status, title)
+  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host, scope, startTime, status, title)
   Reserving._getAvailability (resource: gathering) has (capacity, locked, remaining, reservedCount, waitlistCount)
 then
-  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, gathering, locked, remaining, requestId, reservedCount, scope, startTime, status, title, waitlistCount)
+  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, gathering, host: former "a person's first name" with (user: host), locked, remaining, requestId, reservedCount, scope, startTime, status, title, waitlistCount)
 ```
 
 ### Tables.Viewing.ViewTable:link-unknown
@@ -3172,7 +3321,7 @@ not listed here have no explicit input contract.
 - `/auth/petrock/callback` — requires `code`, `state`
 - `/auth/petrock/start` — fills `returnTo` with null when absent
 - `/auth/test-login` — fills `account` with null when absent; fills `returnTo` with null when absent
-- `/gatherings/book` — requires `session`, `gathering`
+- `/gatherings/book` — requires `session`, `gathering`; fills `venue` with null when absent
 - `/gatherings/cancel` — requires `session`, `gathering`
 - `/gatherings/confirm` — requires `session`, `gathering`
 - `/gatherings/create` — requires `session`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`, `capacity`; fills `confirmedVenue` with "" when absent; fills `details` with "" when absent

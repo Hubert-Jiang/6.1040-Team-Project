@@ -134,6 +134,9 @@ _getReservation(resource: Resource, user: User) : optional (reservation: Reserva
 _getReservedUsers(resource: Resource) : many (user: User)
   Returns all users currently holding a Reservation for resource in unspecified order, or no rows if none/unknown.
 
+_getPlacesOf(user: User) : many (resource: Resource, seated: Flag)
+  Returns every resource where user holds a Reservation (seated true) or is on the waitlist (seated false) in unspecified order, or no rows if none.
+
 _getWaitlistPosition(resource: Resource, user: User) : optional (position: Number)
   Returns 1-based position of user in waitlist for resource, or no row if not waitlisted.
 ```

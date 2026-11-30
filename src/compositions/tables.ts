@@ -2,7 +2,7 @@ import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
 import { compute, each, form, former, is, no, where, whether } from "@mit-sdg/sync-engine/language";
 import { computations, concepts } from "../concepts.ts";
 
-const { Authenticating, Hosting, Inviting, Linking, Reserving, Sessioning } = concepts;
+const { Authenticating, Hosting, Inviting, Linking, Profiling, Reserving, Sessioning } = concepts;
 
 /** Every gathering a host has made, latest start first. */
 const HostedTables = former("the host's tables", ({ host }, { gathering, title, status, startTime }) =>
@@ -35,6 +35,16 @@ const GuestPlace = former("a guest's place at a table", ({ gathering, guest }, {
     whether(Reserving._getReservation({ resource: gathering, user: guest }).is({ reservation })),
     whether(Reserving._getWaitlistPosition({ resource: gathering, user: guest }).is({ position })),
   ).form({ reservation, position }),
+);
+
+/** A person's first name as shown on a table's public page, never their email. */
+const FirstName = former("a person's first name", ({ user }, { accountName, preferredName, name }) =>
+  where(
+    Authenticating._getUser({ user }),
+    whether(Authenticating._getUser({ user }).is({ name: accountName })),
+    whether(Profiling._getProfile({ user }).is({ preferredName })),
+    compute(computations.firstName, { preferredName, accountName }, name),
+  ).form({ name }),
 );
 
 const CreateTable = endpoint(
@@ -159,6 +169,7 @@ const ViewTable = endpoint(
     token,
     now,
     gathering,
+    host,
     title,
     status,
     startTime,
@@ -179,6 +190,7 @@ const ViewTable = endpoint(
         compute(computations.now, {}, now),
         Linking._resolve({ token, now }).is({ target: gathering }),
         Hosting._getDetails({ gathering }).is({
+          host,
           title,
           status,
           startTime,
@@ -208,6 +220,7 @@ const ViewTable = endpoint(
             remaining,
             waitlistCount,
             locked,
+            host: FirstName({ user: host }),
           }),
         )
         .named("link-active"),
@@ -397,7 +410,7 @@ const MyPlace = endpoint(
 
 export const tablesComposition = {
   Hosting: { CreateTable, MyTables, HostedTables },
-  Viewing: { ViewTable },
+  Viewing: { ViewTable, FirstName },
   Joining: { AcceptTable, WithdrawTable, GuestPlace, MyPlace },
   Sharing: { CreateLink, ListLinks, RevokeLink, ActivateLink, TableLinks },
 };

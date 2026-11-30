@@ -215,6 +215,16 @@ export const applicationConceptSet = conceptSet(
       label == null || (typeof label === "string" && label.trim().length <= 80),
     isAcceptingGuests: ({ status, locked, cutoffTime, now }: { status: string; locked: boolean; cutoffTime: Date; now: Date }) =>
       (status === "OPEN" || status === "CONFIRMED") && !locked && now.getTime() <= new Date(cutoffTime).getTime(),
+    firstName: ({ preferredName, accountName }: { preferredName?: string | null; accountName?: string | null }) => {
+      // this is shown to anyone with the link, so a name that is really an email address is skipped, not shown
+      for (const source of [preferredName, accountName]) {
+        const word = typeof source === "string" ? source.trim().split(/\s+/)[0] : "";
+        // "Chen, Maya" should read "Chen", not "Chen,"
+        const clean = word.replace(/[,;:]+$/, "");
+        if (clean && !clean.includes("@")) return clean;
+      }
+      return "Someone";
+    },
     resolveDisplayName: ({
       preferredName,
       accountName,

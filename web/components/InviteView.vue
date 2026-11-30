@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authState, client, getStoredSession, logoutCurrentSession, refreshAuth, setStoredSession } from "../auth-client.ts";
+import { calendarHref, closesIn } from "../commitment.ts";
 import { createLiveRefresher } from "../live-refresh.ts";
 import TablePoll, {
   checkAddPollOption,
@@ -9,6 +10,7 @@ import TablePoll, {
   type PollActionKind,
   type TablePollData,
 } from "./TablePoll.vue";
+import HostSteps from "./HostSteps.vue";
 import TableRoster, { type TableRosterData } from "./TableRoster.vue";
 
 interface TableDetails {
@@ -27,6 +29,7 @@ interface TableDetails {
   remaining: number;
   waitlistCount: number;
   locked: boolean;
+  host: { name: string };
 }
 
 const route = useRoute();
@@ -36,6 +39,8 @@ const token = computed(() => String(route.params.token ?? ""));
 const table = ref<TableDetails | null>(null);
 const notFound = ref(false);
 const hosting = ref(false);
+// whether we know yet if a signed-in viewer is the host, so the host never sees the guest view of their own table
+const placeLoaded = ref(false);
 const hostAcceptAttempted = ref(false);
 const place = ref<{ reservation: string | null; position: number | null } | null>(null);
 const busy = ref(false);
@@ -52,11 +57,33 @@ let loadGeneration = 0;
 
 const session = () => getStoredSession() ?? "";
 const signedIn = computed(() => authState.user !== null);
+const roleKnown = computed(() => !signedIn.value || placeLoaded.value);
 const seated = computed(() => Boolean(place.value?.reservation));
 const waitlisted = computed(() => place.value?.position != null);
 const isActiveTable = (status: string) => status === "OPEN" || status === "CONFIRMED" || status === "BOOKED";
 const canViewRoster = computed(() =>
   Boolean(signedIn.value && table.value && isActiveTable(table.value.status) && (hosting.value || seated.value)),
+);
+// matches the server: open or confirmed, not locked, and not past the cutoff, which can pass up to a minute before the lock lands
+const takingGuests = computed(() =>
+  Boolean(
+    table.value &&
+      !table.value.locked &&
+      ["OPEN", "CONFIRMED"].includes(table.value.status) &&
+      Date.now() <= new Date(table.value.cutoffTime).getTime(),
+  ),
+);
+const cutoffLeft = computed(() => (table.value && takingGuests.value ? closesIn(table.value.cutoffTime) : ""));
+const calendarLink = computed(() =>
+  table.value
+    ? calendarHref({
+        id: table.value.gathering,
+        title: table.value.title,
+        start: table.value.startTime,
+        end: table.value.endTime,
+        location: table.value.confirmedVenue || table.value.area,
+      })
+    : "",
 );
 const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(route.fullPath)}`);
 const when = (iso: string) =>
@@ -96,6 +123,7 @@ function clearSignedInState() {
   authState.user = null;
   authState.checked = true;
   hosting.value = false;
+  placeLoaded.value = false;
   hostAcceptAttempted.value = false;
   place.value = null;
   clearRoster();
@@ -107,6 +135,8 @@ async function loadMine(generation = loadGeneration) {
   const currentToken = token.value;
   const mine = await client.api.tables.place({ session: session(), gathering: table.value.gathering });
   if (generation !== loadGeneration || token.value !== currentToken) return;
+  // set even on an error, so a failed check falls back to the guest view and not a blank page
+  placeLoaded.value = true;
   if ("error" in mine) {
     if (mine.error === "UNAUTHORIZED") {
       clearSignedInState();
@@ -338,7 +368,7 @@ async function accept() {
           return;
         }
       }
-      errorMessage.value = ACCEPT_ERRORS[result.error] ?? `Could not accept (${result.error}).`;
+      errorMessage.value = ACCEPT_ERRORS[result.error] ?? `Could not claim a seat (${result.error}).`;
       return;
     }
     await Promise.all([loadTable(), loadMine()]);
@@ -352,18 +382,19 @@ async function accept() {
 
 async function withdraw() {
   if (!table.value) return;
+  const hadSeat = seated.value;
   busy.value = true;
   errorMessage.value = "";
   message.value = "";
   try {
     const result = await client.api.tables.withdraw({ session: session(), gathering: table.value.gathering });
     if ("error" in result) {
-      errorMessage.value = result.error === "CONFLICT" ? "Seats are locked, so you can no longer withdraw." : `Could not withdraw (${result.error}).`;
+      errorMessage.value = result.error === "CONFLICT" ? "Seats are locked, so you can no longer give up your place." : `Could not give up your place (${result.error}).`;
       return;
     }
     clearRoster();
     clearPoll();
-    message.value = "You withdrew. You can accept again while the table is open.";
+    message.value = hadSeat ? "You gave up your seat. You can claim one again while the table is open." : "You left the waitlist. You can join again while the table is open.";
     await Promise.all([loadTable(), loadMine()]);
   } finally {
     busy.value = false;
@@ -378,6 +409,7 @@ async function signOut() {
   clearPoll();
   await logoutCurrentSession();
   hosting.value = false;
+  placeLoaded.value = false;
   hostAcceptAttempted.value = false;
   place.value = null;
   message.value = "";
@@ -389,6 +421,7 @@ function resetForToken() {
   table.value = null;
   notFound.value = false;
   hosting.value = false;
+  placeLoaded.value = false;
   hostAcceptAttempted.value = false;
   place.value = null;
   message.value = "";
@@ -442,7 +475,7 @@ onUnmounted(() => {
 <template>
   <main class="shell stack">
     <section class="card stack">
-      <RouterLink v-if="signedIn" to="/" class="muted">← Your tables</RouterLink>
+      <RouterLink v-if="signedIn" to="/" class="muted back">← Your tables</RouterLink>
 
       <template v-if="notFound">
         <strong>This link doesn't work</strong>
@@ -451,42 +484,85 @@ onUnmounted(() => {
 
       <template v-else-if="table">
         <div>
-          <strong class="title">{{ table.title }}</strong>
+          <div class="row">
+            <strong class="title">{{ table.title }}</strong>
+            <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+          </div>
           <div class="muted">{{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template></div>
+          <div v-if="roleKnown && !hosting && table.host">Hosted by <strong>{{ table.host.name }}</strong></div>
         </div>
-        <div class="muted">
+        <div class="muted meta">
           <div>{{ when(table.startTime) }} to {{ when(table.endTime) }}</div>
           <div>RSVP by {{ when(table.cutoffTime) }}</div>
+          <div v-if="cutoffLeft" class="closes">{{ cutoffLeft }}</div>
           <div v-if="table.scope">Only for @{{ table.scope }} emails</div>
         </div>
         <p v-if="table.details">{{ table.details }}</p>
 
-        <div class="seats">
-          <strong>{{ table.remaining }} of {{ table.capacity }} seats left</strong>
-          <span v-if="table.waitlistCount" class="muted"> · {{ table.waitlistCount }} on the waitlist</span>
-          <div v-if="table.status !== 'OPEN' && table.status !== 'CONFIRMED'" class="muted">This table is {{ table.status.toLowerCase() }}.</div>
-          <div v-else-if="table.locked" class="muted">Seats are locked.</div>
+        <HostSteps v-if="roleKnown && !hosting && table.host" :status="table.status">
+          <template v-if="table.status === 'OPEN'">{{ table.host.name }} is still gathering people and hasn't confirmed yet.</template>
+          <template v-else-if="table.status === 'CONFIRMED'">{{ table.host.name }} confirmed this is happening and will book the table next.</template>
+          <template v-else>{{ table.host.name }} booked the table<template v-if="table.confirmedVenue"> at {{ table.confirmedVenue }}</template>.</template>
+        </HostSteps>
+
+        <div v-if="isActiveTable(table.status)" class="seats">
+          <div class="row">
+            <span class="seat-count">{{ table.remaining }} of {{ table.capacity }} <small>seats left</small></span>
+            <span v-if="table.locked" class="status status-locked">Locked</span>
+          </div>
+          <div :class="['pips', { locked: table.locked }]" aria-hidden="true">
+            <span v-for="n in table.capacity" :key="n" :class="['pip', { taken: n <= table.capacity - table.remaining }]" />
+          </div>
+          <div v-if="table.waitlistCount" class="muted">{{ table.waitlistCount }} on the waitlist</div>
         </div>
 
-        <template v-if="hosting">
-          <p v-if="hostAcceptAttempted" class="error">You're hosting this table, so no seat was accepted.</p>
-          <p v-else class="muted">You're hosting this table.</p>
+        <template v-if="!roleKnown" />
+
+        <template v-else-if="hosting">
+          <p v-if="hostAcceptAttempted" class="error">You're hosting this table, so you don't need to claim a seat.</p>
+          <p v-else class="commit commit-host"><strong>You're hosting this table.</strong></p>
           <RouterLink class="btn" :to="`/tables/${table.gathering}`">Manage this table and its links</RouterLink>
         </template>
 
         <template v-else-if="seated">
-          <p><strong>You have a seat.</strong></p>
-          <button type="button" class="btn" :disabled="busy" @click="withdraw">Withdraw</button>
+          <p v-if="!isActiveTable(table.status)" class="muted">You had a seat at this table.</p>
+          <p v-else-if="table.locked" class="commit commit-locked">
+            <strong>✓ You're locked in.</strong>
+            <span class="small">RSVPs have closed and your seat is final.</span>
+            <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Add to calendar</a>
+          </p>
+          <template v-else>
+            <p class="commit commit-seated">
+              <strong>✓ You have a seat.</strong>
+              <span class="small">
+                If your plans change, please give it up before {{ when(table.cutoffTime) }} so someone else can have it. After that
+                it's locked in.
+              </span>
+              <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Add to calendar</a>
+            </p>
+            <button type="button" class="link-btn small quiet" :disabled="busy" @click="withdraw">Give up my seat</button>
+          </template>
         </template>
 
+        <p v-else-if="waitlisted && (table.locked || !isActiveTable(table.status))" class="muted">
+          You were on the waitlist, and no seat freed up before this table stopped taking guests.
+        </p>
+
         <template v-else-if="waitlisted">
-          <p><strong>You're #{{ place?.position }} on the waitlist.</strong> You'll get the next seat that frees up.</p>
-          <button type="button" class="btn" :disabled="busy" @click="withdraw">Leave the waitlist</button>
+          <p class="commit commit-waitlist">
+            <strong>You're #{{ place?.position }} on the waitlist.</strong>
+            <span class="small">No seat yet. You'll get the next one that frees up.</span>
+          </p>
+          <button type="button" class="link-btn small quiet" :disabled="busy" @click="withdraw">Leave the waitlist</button>
         </template>
+
+        <p v-else-if="!takingGuests" class="muted">
+          {{ table.status === "CANCELLED" ? "This table was cancelled." : "This table is no longer taking guests." }}
+        </p>
 
         <template v-else>
           <button type="button" class="btn btn-primary" :disabled="busy" @click="accept">
-            {{ signedIn ? (table.remaining > 0 ? "Accept a seat" : "Join the waitlist") : "Accept (you'll sign in first)" }}
+            {{ table.remaining > 0 ? "Claim my seat" : "Join the waitlist" }}{{ signedIn ? "" : " (you'll sign in first)" }}
           </button>
         </template>
 

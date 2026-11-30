@@ -10,6 +10,7 @@ import TablePoll, {
   type PollActionKind,
   type TablePollData,
 } from "./TablePoll.vue";
+import HostSteps from "./HostSteps.vue";
 import TableRoster, { type TableRosterData } from "./TableRoster.vue";
 
 interface Table {
@@ -412,10 +413,17 @@ onUnmounted(() => {
   clearCopied();
 });
 
+// where the host booked, typed in when the poll never settled a venue
+const bookedVenue = ref("");
+
 async function act(action: "confirm" | "book" | "cancel") {
   actionInFlight.value = true;
   try {
-    const result = await client.gatherings[action]({ session: getStoredSession() ?? "", gathering: tableId.value });
+    const input = { session: getStoredSession() ?? "", gathering: tableId.value };
+    const result =
+      action === "book" && bookedVenue.value.trim()
+        ? await client.gatherings.book({ ...input, venue: bookedVenue.value.trim() })
+        : await client.gatherings[action](input);
     if ("error" in result) {
       if (result.error === "UNAUTHORIZED") {
         await handleUnauthorized();
@@ -448,21 +456,33 @@ async function signOut() {
 <template>
   <main class="shell stack">
     <section v-if="table" class="card stack">
-      <RouterLink to="/" class="muted">← Your tables</RouterLink>
+      <RouterLink to="/" class="muted back">← Your tables</RouterLink>
       <div>
         <div class="row">
           <strong class="title">{{ table.title }}</strong>
-          <span class="muted">{{ table.status }}</span>
+          <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
         </div>
         <div class="muted">{{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template></div>
       </div>
-      <div class="muted">
+      <div class="muted meta">
         <div>Event from {{ shown(table.startTime) }} to {{ shown(table.endTime) }}</div>
         <div>RSVPs close {{ shown(table.cutoffTime) }}</div>
       </div>
       <p v-if="table.details">{{ table.details }}</p>
+      <HostSteps :status="table.status">
+        <template v-if="table.status === 'OPEN'">Guests see this as unconfirmed. Confirm it before RSVPs close, or it closes.</template>
+        <template v-else-if="table.status === 'CONFIRMED'">Guests see you've confirmed. Book the table, then mark it booked here.</template>
+        <template v-else>Guests see that you've booked the table.</template>
+      </HostSteps>
       <div class="seats">
-        <strong>{{ table.reservedCount }} of {{ table.capacity }} guest spots taken</strong><span v-if="table.waitlistCount" class="muted"> · {{ table.waitlistCount }} waiting</span><span v-if="table.locked" class="muted"> · Locked</span>
+        <div class="row">
+          <span class="seat-count">{{ table.reservedCount }} of {{ table.capacity }} <small>guest spots taken</small></span>
+          <span v-if="table.locked" class="status status-locked">Locked</span>
+        </div>
+        <div :class="['pips', { locked: table.locked }]" aria-hidden="true">
+          <span v-for="n in table.capacity" :key="n" :class="['pip', { taken: n <= table.reservedCount }]" />
+        </div>
+        <div v-if="table.waitlistCount" class="muted">{{ table.waitlistCount }} waiting</div>
       </div>
 
       <button v-if="table.status === 'OPEN'" type="button" class="btn btn-primary" @click="act('confirm')">Confirm table</button>
@@ -472,7 +492,15 @@ async function signOut() {
       <button v-if="table.status === 'CONFIRMED' && table.confirmedVenue" type="button" class="btn btn-primary" @click="act('book')">
         Mark as booked
       </button>
-      <button v-if="['OPEN', 'CONFIRMED', 'BOOKED'].includes(table.status)" type="button" class="btn" @click="act('cancel')">Cancel table</button>
+      <form v-else-if="table.status === 'CONFIRMED'" class="stack" @submit.prevent="act('book')">
+        <label class="stack">
+          Where did you book?
+          <input v-model="bookedVenue" required maxlength="100" placeholder="Restaurant name" />
+        </label>
+        <button type="submit" class="btn btn-primary" :disabled="!bookedVenue.trim()">Mark as booked</button>
+        <span class="muted small">Or pick a spot from the poll below with "Set as venue".</span>
+      </form>
+      <button v-if="['OPEN', 'CONFIRMED', 'BOOKED'].includes(table.status)" type="button" class="link-btn danger small quiet" @click="act('cancel')">Cancel table</button>
       <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
     </section>
 
@@ -544,7 +572,7 @@ async function signOut() {
       </form>
     </section>
     <section v-else-if="loaded" class="card stack">
-      <RouterLink to="/" class="muted">← Your tables</RouterLink>
+      <RouterLink to="/" class="muted back">← Your tables</RouterLink>
       <strong>No such table</strong>
       <p class="muted">This table does not exist, or you are not its host. Guests open a table from its share link.</p>
     </section>
