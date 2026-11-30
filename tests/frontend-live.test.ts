@@ -8,6 +8,7 @@ import type { AppWireHttp } from "../generated/wire.ts";
 import { AuthenticatingConcept } from "../src/concepts/Authenticating.ts";
 import { SessioningConcept } from "../src/concepts/Sessioning.ts";
 import { startHost } from "../src/host.ts";
+import { calendarHref, googleCalendarHref } from "../web/commitment.ts";
 import { createLiveRefresher, type EventListenerTarget, type VisibilityDocumentTarget } from "../web/live-refresh.ts";
 import { testDatabase } from "./support/mongo.ts";
 
@@ -1028,6 +1029,30 @@ describe("live occupancy HTTP readback", () => {
     expect(rosterSource).toContain("roster.seated.length === 0");
     expect(profileSource).toContain('min="1" max="1440"');
     expect(profileSource).toContain("Max travel time must be a positive number up to 1440 minutes.");
+
+    const inviteEmailPanelSource = readFileSync(path.join(webComponentsDir, "InviteEmailPanel.vue"), "utf8");
+    const commitmentSource = readFileSync(path.join(webDir, "commitment.ts"), "utf8");
+    expect(jsBody).toContain("Email personalized invites");
+    expect(jsBody).toContain("Download .ics");
+    expect(jsBody).toContain("Add to Google Calendar");
+    expect(jsBody).toContain("+ Add another person");
+    expect(jsBody).toContain("Optional note included in each personalized email");
+    expect(cssBody).toContain("email-preview");
+    expect(cssBody).toContain("recipient-row");
+    expect(cssBody).toContain("calendar-links");
+
+    expect(commitmentSource).toContain("buildIcsDataHref");
+    expect(commitmentSource).toContain("buildGoogleCalendarUrl");
+    expect(commitmentSource).toContain("googleCalendarHref");
+    expect(inviteEmailPanelSource).toContain('client.api.links["send-invites"]');
+    expect(inviteEmailPanelSource).toContain('maxlength="80"');
+    expect(inviteEmailPanelSource).toContain('maxlength="300"');
+    expect(tableSource).toContain("InviteEmailPanel");
+    expect(tableSource).toContain("calendarHref");
+    expect(tableSource).toContain("googleCalendarHref");
+    expect(inviteSource).toContain("googleCalendarHref");
+    expect(inviteSource).toContain("Add to Google Calendar");
+    expect(inviteSource).toContain("Download .ics");
   });
 
   test("live table roster updates across seat accept, waitlist promotion, withdrawal, profile edits, and closes on cancel", async () => {
@@ -1342,6 +1367,144 @@ describe("live occupancy HTTP readback", () => {
     expect("error" in aborted).toBe(true);
     if ("error" in aborted) {
       expect(aborted.error).toBe("ABORTED");
+    }
+  });
+
+  test("supports calendar link helpers and personalized invite emails via /api/links/send-invites", async () => {
+    const start = "2026-12-01T23:30:00.000Z";
+    const end = "2026-12-02T01:30:00.000Z";
+    const icsLink = calendarHref({
+      id: "g-cal-1",
+      title: "Team Dinner",
+      start,
+      end,
+      location: "Kendall Square",
+    });
+    expect(icsLink.startsWith("data:text/calendar;charset=utf-8,")).toBe(true);
+    expect(decodeURIComponent(icsLink)).toContain("DTSTART:20261201T233000Z");
+    expect(decodeURIComponent(icsLink)).toContain("DTEND:20261202T013000Z");
+
+    const gcalLink = googleCalendarHref({
+      title: "Team Dinner",
+      start,
+      end,
+      location: "Kendall Square",
+      details: "Bring friends",
+    });
+    expect(gcalLink).toContain("https://calendar.google.com/calendar/render?");
+    expect(gcalLink).toContain("dates=20261201T233000Z%2F20261202T013000Z");
+    expect(calendarHref({ id: "bad", title: "Bad", start: "not-a-date", end })).toBe("");
+    expect(googleCalendarHref({ title: "Bad", start: "not-a-date", end })).toBe("");
+
+    const previousBrevoKey = process.env.BREVO_API_KEY;
+    delete process.env.BREVO_API_KEY;
+    const emailDb = await testDatabase();
+    const emailServer = startHost({
+      hostname: "127.0.0.1",
+      port: 0,
+      database: emailDb,
+    });
+    const emailClient = createHttpClient<AppWireHttp>({ baseUrl: `http://127.0.0.1:${emailServer.port}/` });
+
+    try {
+      const signInOnEmailServer = async (email: string) => {
+        const { user } = await new AuthenticatingConcept(emailDb).authenticate({
+          externalId: email,
+          email,
+          name: email.split("@")[0],
+        });
+        const { session } = await new SessioningConcept(emailDb).start({
+          subject: user,
+          lifetime: 60 * 60_000,
+          now: new Date(),
+        });
+        return { user, session };
+      };
+
+      const host = await signInOnEmailServer("email-host@mit.edu");
+      const outsider = await signInOnEmailServer("email-outsider@mit.edu");
+
+      const created = await emailClient.api.tables.create({
+        session: host.session,
+        title: "Personalized Dinner",
+        area: "Kendall Square",
+        cutoffTime: hoursFromNow(24),
+        startTime: hoursFromNow(48),
+        endTime: hoursFromNow(50),
+        capacity: 4,
+      });
+      if ("error" in created) throw new Error(created.error);
+
+      const sent = await emailClient.api.links["send-invites"]({
+        session: host.session,
+        gathering: created.gathering,
+        token: created.token,
+        recipients: [
+          { name: "Alice", email: "alice@mit.edu" },
+          { name: "Bob", email: "bob@mit.edu" },
+        ],
+        note: "Hope you can make it!",
+      });
+      expect(sent).toEqual({ sentCount: 2 });
+
+      // Refusals: invalid session, non-host, invalid recipients, and closed/cancelled table.
+      expect(
+        await emailClient.api.links["send-invites"]({
+          session: "bad-session",
+          gathering: created.gathering,
+          token: created.token,
+          recipients: [{ name: "Alice", email: "alice@mit.edu" }],
+        }),
+      ).toEqual({ error: "UNAUTHORIZED" });
+
+      expect(
+        await emailClient.api.links["send-invites"]({
+          session: outsider.session,
+          gathering: created.gathering,
+          token: created.token,
+          recipients: [{ name: "Alice", email: "alice@mit.edu" }],
+        }),
+      ).toEqual({ error: "NOT_FOUND" });
+
+      expect(
+        await emailClient.api.links["send-invites"]({
+          session: host.session,
+          gathering: created.gathering,
+          token: created.token,
+          recipients: [{ name: "", email: "not-an-email" }],
+        }),
+      ).toEqual({ error: "INVALID_REQUEST" });
+
+      expect(await emailClient.gatherings.cancel({ session: host.session, gathering: created.gathering })).toEqual({});
+      expect(
+        await emailClient.api.links["send-invites"]({
+          session: host.session,
+          gathering: created.gathering,
+          token: created.token,
+          recipients: [{ name: "Alice", email: "alice@mit.edu" }],
+        }),
+      ).toEqual({ error: "CONFLICT" });
+
+      const controller = new AbortController();
+      controller.abort();
+      const aborted = await emailClient.api.links["send-invites"](
+        {
+          session: host.session,
+          gathering: created.gathering,
+          token: created.token,
+          recipients: [{ name: "Alice", email: "alice@mit.edu" }],
+        },
+        { signal: controller.signal },
+      );
+      expect("error" in aborted).toBe(true);
+      if ("error" in aborted) {
+        expect(aborted.error).toBe("ABORTED");
+      }
+    } finally {
+      if (previousBrevoKey !== undefined) {
+        process.env.BREVO_API_KEY = previousBrevoKey;
+      }
+      emailServer.stop(true);
     }
   });
 });

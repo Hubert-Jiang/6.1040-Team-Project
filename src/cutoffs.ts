@@ -12,7 +12,10 @@ export async function sweepCutoffs({ concepts }: Application, now: Date): Promis
 
   for (const { gathering, status } of await Hosting._getPastCutoff({ now })) {
     await attempt(gathering, async () => {
-      if (status === "OPEN") await Hosting.expireUnconfirmed({ gathering, now });
+      if (status === "OPEN") {
+        await Hosting.expireUnconfirmed({ gathering, now });
+        await notifyExpiredGuests(concepts, gathering, now);
+      }
       // confirmed and booked gatherings stay on the list until they end, so most of them are locked already
       const [pool] = await Reserving._getAvailability({ resource: gathering });
       if (pool && !pool.locked) await Reserving.lock({ resource: gathering });
@@ -30,5 +33,48 @@ async function attempt(gathering: string, step: () => Promise<unknown>): Promise
     await step();
   } catch (error) {
     console.warn(`Cutoff sweep skipped gathering ${gathering}: ${error}`);
+  }
+}
+
+/** Sends best-effort EXPIRED update emails to seated guests when an unconfirmed gathering expires. */
+async function notifyExpiredGuests(
+  concepts: Application["concepts"],
+  gathering: string,
+  now: Date,
+): Promise<void> {
+  try {
+    const { Authenticating, Hosting, Linking, Notifying, Profiling, Reserving } = concepts;
+    const [details] = await Hosting._getDetails({ gathering });
+    if (!details) return;
+    const [link] = await Linking._getActiveToken({ target: gathering, now });
+    const invitePath = link ? `/invite/${link.token}` : undefined;
+    const reserved = await Reserving._getReservedUsers({ resource: gathering });
+
+    for (const { user } of reserved) {
+      try {
+        const [account] = await Authenticating._getUser({ user });
+        if (!account) continue;
+        const [profile] = await Profiling._getProfile({ user });
+        const recipientName =
+          profile?.preferredName?.trim() || account.name?.trim() || account.email;
+        await Notifying.notifyEventUpdate({
+          scope: gathering,
+          recipientEmail: account.email,
+          recipientName,
+          updateKind: "EXPIRED",
+          eventTitle: details.title,
+          area: details.area,
+          confirmedVenue: details.confirmedVenue,
+          startTime: details.startTime,
+          endTime: details.endTime,
+          invitePath,
+          now,
+        });
+      } catch (error) {
+        console.warn(`Cutoff sweep failed to notify guest ${user} for ${gathering}: ${error}`);
+      }
+    }
+  } catch (error) {
+    console.warn(`Cutoff sweep failed to resolve expired notifications for ${gathering}: ${error}`);
   }
 }

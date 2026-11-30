@@ -3,8 +3,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { openTableUrl } from "../../src/venues/opentable.ts";
 import { authState, client, getStoredSession, logoutCurrentSession, setStoredSession } from "../auth-client.ts";
+import { calendarHref, googleCalendarHref } from "../commitment.ts";
 import { createLiveRefresher } from "../live-refresh.ts";
 import HostSteps from "./HostSteps.vue";
+import InviteEmailPanel from "./InviteEmailPanel.vue";
 import TablePoll, {
   checkAddPollOption,
   resolvePollActionError,
@@ -74,6 +76,35 @@ const canAcceptGuests = computed(() =>
 );
 const activeLinks = computed(() => links.value.filter((l) => l.active));
 const firstActiveLinkId = computed(() => activeLinks.value[0]?.link ?? null);
+const hostName = computed(
+  () => roster.value?.host?.name || authState.user?.name || authState.user?.email || "Your host",
+);
+const showHostCalendarLinks = computed(() =>
+  Boolean(table.value && (table.value.status === "CONFIRMED" || table.value.status === "BOOKED")),
+);
+const calendarLink = computed(() =>
+  table.value && showHostCalendarLinks.value
+    ? calendarHref({
+        id: tableId.value,
+        title: table.value.title,
+        start: table.value.startTime,
+        end: table.value.endTime,
+        location: table.value.confirmedVenue || table.value.area,
+        description: table.value.details ?? undefined,
+      })
+    : "",
+);
+const googleCalendarLink = computed(() =>
+  table.value && showHostCalendarLinks.value
+    ? googleCalendarHref({
+        title: table.value.title,
+        start: table.value.startTime,
+        end: table.value.endTime,
+        location: table.value.confirmedVenue || table.value.area,
+        details: table.value.details ?? undefined,
+      })
+    : "",
+);
 
 // Highlight the first active invite link's copy button when OPEN with 0 seated guests
 const shouldHighlightCopyLink = computed(() =>
@@ -603,6 +634,19 @@ async function signOut() {
         <div class="muted meta">
           <div>{{ formatSchedule(table.startTime, table.endTime) }}</div>
           <div>RSVP by {{ formatCutoff(table.cutoffTime) }}</div>
+          <div v-if="showHostCalendarLinks && (calendarLink || googleCalendarLink)" class="calendar-links">
+            <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Download .ics</a>
+            <span v-if="calendarLink && googleCalendarLink" class="small" aria-hidden="true">·</span>
+            <a
+              v-if="googleCalendarLink"
+              class="small commit-link"
+              :href="googleCalendarLink"
+              target="_blank"
+              rel="noopener"
+            >
+              Add to Google Calendar
+            </a>
+          </div>
         </div>
 
         <p v-if="table.details">{{ table.details }}</p>
@@ -829,6 +873,21 @@ async function signOut() {
         </template>
 
         <p v-if="linkError" class="error small" role="alert">{{ linkError }}</p>
+
+        <InviteEmailPanel
+          v-if="canAcceptGuests && activeLinks.length > 0"
+          :gathering="tableId"
+          :table-title="table.title"
+          :area="table.area"
+          :confirmed-venue="table.confirmedVenue"
+          :start-time="table.startTime"
+          :end-time="table.endTime"
+          :cutoff-time="table.cutoffTime"
+          :details="table.details"
+          :host-name="hostName"
+          :active-links="activeLinks"
+          @unauthorized="handleUnauthorized"
+        />
       </section>
 
       </div>

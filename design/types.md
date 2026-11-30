@@ -23,4 +23,7 @@ instantiate Profiling with
 instantiate Polling with
   Scope is Hosting.Gathering
   Participant is Authenticating.User
+instantiate Notifying with
+  Scope is Hosting.Gathering
+  Sender is Authenticating.User
 ```

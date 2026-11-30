@@ -48,5 +48,8 @@ export const appHttpPolicy = httpPolicy({
     NO_SUCH_OPTION: "NOT_FOUND",
     POLL_CLOSED: "CONFLICT",
     NOT_AUTHORIZED: "FORBIDDEN",
+    // invite emails
+    INVALID_INVITE_EMAIL: "INVALID_REQUEST",
+    EMAIL_DELIVERY_FAILED: "CONFLICT",
   },
 });

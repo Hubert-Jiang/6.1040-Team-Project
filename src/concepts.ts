@@ -4,6 +4,7 @@ import authenticatingSpec from "@design/concepts/Authenticating.md" with { type:
 import hostingSpec from "@design/concepts/Hosting.md" with { type: "text" };
 import invitingSpec from "@design/concepts/Inviting.md" with { type: "text" };
 import linkingSpec from "@design/concepts/Linking.md" with { type: "text" };
+import notifyingSpec from "@design/concepts/Notifying.md" with { type: "text" };
 import pollingSpec from "@design/concepts/Polling.md" with { type: "text" };
 import profilingSpec from "@design/concepts/Profiling.md" with { type: "text" };
 import reservingSpec from "@design/concepts/Reserving.md" with { type: "text" };
@@ -32,6 +33,7 @@ import {
 } from "./concepts/Hosting.ts";
 import { AlreadyAccepted, InvalidPendingKey, InvitingConcept, NotAccepted } from "./concepts/Inviting.ts";
 import { InvalidExpiry, InvalidLabel, LinkingConcept, NotCreator } from "./concepts/Linking.ts";
+import { EmailDeliveryFailed, InvalidInviteEmail, NotifyingConcept } from "./concepts/Notifying.ts";
 import {
   DuplicateOption,
   InvalidOption,
@@ -52,8 +54,9 @@ import {
   SpotsAvailable,
 } from "./concepts/Reserving.ts";
 import { InvalidSessionLifetime, SessioningConcept, UnknownSession } from "./concepts/Sessioning.ts";
+import type { EmailClient } from "./email/brevo.ts";
 
-export type MongoFloorContext = { database: Db; petrock?: PetrockClient };
+export type MongoFloorContext = { database: Db; petrock?: PetrockClient; emailClient?: EmailClient; publicOrigin?: string };
 
 const SESSION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -184,6 +187,19 @@ const polling = registerConcept({
   floors: { mongo: ({ database }: MongoFloorContext, name: string) => new PollingConcept(database, name) },
 });
 
+const notifying = registerConcept({
+  class: NotifyingConcept,
+  spec: notifyingSpec,
+  refusals: {
+    INVALID_INVITE_EMAIL: InvalidInviteEmail,
+    EMAIL_DELIVERY_FAILED: EmailDeliveryFailed,
+  },
+  floors: {
+    mongo: ({ database, emailClient, publicOrigin }: MongoFloorContext, name: string) =>
+      new NotifyingConcept(database, name, emailClient, publicOrigin),
+  },
+});
+
 // each concept is registered above and listed here once
 export const applicationConceptSet = conceptSet(
   {
@@ -195,6 +211,7 @@ export const applicationConceptSet = conceptSet(
     Inviting: inviting,
     Profiling: profiling,
     Polling: polling,
+    Notifying: notifying,
   },
   {
     now: (_input: Record<string, never>) => new Date(),
@@ -260,6 +277,9 @@ export const applicationConceptSet = conceptSet(
     },
     canRemovePollOption: ({ hosting, proposedBy, viewer }: { hosting: boolean; proposedBy: string; viewer: string }) =>
       hosting || proposedBy === viewer,
+    isInviteSendableStatus: ({ status }: { status: string }) => status === "OPEN" || status === "CONFIRMED",
+    buildInvitePath: ({ token }: { token: string }) => (token ? `/invite/${token}` : null),
+    matchesScope: ({ a, b }: { a: string; b: string }) => a === b,
   },
 );
 
