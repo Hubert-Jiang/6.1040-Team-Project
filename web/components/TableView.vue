@@ -583,15 +583,17 @@ async function signOut() {
 </script>
 
 <template>
-  <main class="shell stack">
-    <template v-if="table">
+  <main :class="['shell', 'stack', { wide: table && isActiveTable(table.status) }]">
+    <div v-if="table" class="cols">
+      <div class="col">
       <!-- 1. Main Table Card -->
       <section class="card stack">
         <RouterLink to="/" class="muted back">← Your tables</RouterLink>
         <div>
           <div class="row">
             <strong class="title">{{ table.title }}</strong>
-            <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+            <!-- the tracker below already says open, confirmed or booked -->
+            <span v-if="!isActiveTable(table.status)" :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
           </div>
           <div class="muted">
             {{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template>
@@ -829,9 +831,11 @@ async function signOut() {
         <p v-if="linkError" class="error small" role="alert">{{ linkError }}</p>
       </section>
 
+      </div>
+
+      <div v-if="isActiveTable(table.status)" class="col">
       <!-- 3. Location Poll (before TableRoster) -->
       <TablePoll
-        v-if="isActiveTable(table.status)"
         :poll="poll"
         :loading="pollLoading"
         :busy="pollBusy"
@@ -845,13 +849,13 @@ async function signOut() {
 
       <!-- 4. Table Roster -->
       <TableRoster
-        v-if="isActiveTable(table.status)"
         :roster="roster"
         :loading="rosterLoading"
         :error="rosterError"
         :edit-profile-to="profileReturnTo"
       />
-    </template>
+      </div>
+    </div>
 
     <section v-else-if="loaded && loadError" class="card stack">
       <RouterLink to="/" class="muted back">← Your tables</RouterLink>

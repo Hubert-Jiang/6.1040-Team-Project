@@ -421,31 +421,83 @@ label.stack {
   border-color: var(--ink);
 }
 
-/* how far the host has followed through: an outline is not yet, ink is done */
+/* how far the host has followed through, drawn as a tracker and not as buttons: a line of dots that fills in with ink */
 .host-steps ol {
   display: flex;
-  gap: 0.3rem;
-  margin: 0 0 0.3rem;
+  margin: 0 0 0.4rem;
   padding: 0;
   list-style: none;
 }
 
 .host-steps li {
   flex: 1;
-  padding: 0.25rem 0;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 999px;
+  position: relative;
+  padding-top: 1.1rem;
   color: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 0.8rem;
   text-align: center;
 }
 
+/* the dot */
+.host-steps li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-left: -0.35rem;
+  box-sizing: border-box;
+  border: 2px solid var(--line-control);
+  border-radius: 999px;
+  background: var(--card);
+  z-index: 1;
+}
+
+/* the line back to the step before */
+.host-steps li + li::after {
+  content: "";
+  position: absolute;
+  top: calc(0.35rem - 1px);
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--line-strong);
+}
+
 .host-steps li.done {
-  background: var(--ink);
+  color: var(--ink);
+}
+
+.host-steps li.done::before,
+.host-steps li.done::after {
   border-color: var(--ink);
-  color: var(--paper);
+  background: var(--ink);
+}
+
+.host-steps li[aria-current] {
+  font-weight: 700;
+}
+
+/* laptop: a wider page with the table on the left and its poll and roster beside it. phones stay one column */
+.cols,
+.col {
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .shell.wide {
+    width: min(980px, calc(100vw - 4rem));
+  }
+
+  .shell.wide > .cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
 }
 
 /* where the guest stands: dashed is tentative, filled is held, ink is locked in */
@@ -490,10 +542,6 @@ label.stack {
 .closes {
   color: var(--ink);
   font-weight: 600;
-}
-
-.closes::first-letter {
-  text-transform: uppercase;
 }
 
 .commit-host {

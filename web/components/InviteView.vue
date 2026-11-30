@@ -473,7 +473,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="shell stack">
+  <main :class="['shell', 'stack', { wide: canViewRoster }]">
+    <div class="cols">
     <section class="card stack">
       <RouterLink v-if="signedIn" to="/" class="muted back">← Your tables</RouterLink>
 
@@ -486,15 +487,17 @@ onUnmounted(() => {
         <div>
           <div class="row">
             <strong class="title">{{ table.title }}</strong>
-            <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+            <!-- guests get the tracker below, which already says open, confirmed or booked -->
+            <span v-if="hosting || !isActiveTable(table.status)" :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
           </div>
           <div class="muted">{{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template></div>
           <div v-if="roleKnown && !hosting && table.host">Hosted by <strong>{{ table.host.name }}</strong></div>
         </div>
         <div class="muted meta">
-          <div>{{ when(table.startTime) }} to {{ when(table.endTime) }}</div>
-          <div>RSVP by {{ when(table.cutoffTime) }}</div>
-          <div v-if="cutoffLeft" class="closes">{{ cutoffLeft }}</div>
+          <div>{{ when(table.startTime) }}</div>
+          <div>
+            {{ takingGuests ? "RSVP by" : "RSVPs closed" }} {{ when(table.cutoffTime) }}<span v-if="cutoffLeft" class="closes"> · {{ cutoffLeft }}</span>
+          </div>
           <div v-if="table.scope">Only for @{{ table.scope }} emails</div>
         </div>
         <p v-if="table.details">{{ table.details }}</p>
@@ -573,8 +576,8 @@ onUnmounted(() => {
       <p v-else class="muted">Loading…</p>
     </section>
 
+    <div v-if="canViewRoster" class="col">
     <TablePoll
-      v-if="canViewRoster"
       :poll="poll"
       :loading="pollLoading"
       :busy="pollBusy"
@@ -587,12 +590,13 @@ onUnmounted(() => {
     />
 
     <TableRoster
-      v-if="canViewRoster"
       :roster="roster"
       :loading="rosterLoading"
       :error="rosterError"
       :edit-profile-to="profileReturnTo"
     />
+    </div>
+    </div>
 
     <p v-if="signedIn && authState.user" class="muted small">
       Signed in as {{ authState.user.email }} ·

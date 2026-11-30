@@ -73,7 +73,9 @@ async function signOut() {
 </script>
 
 <template>
-  <main class="shell stack">
+  <main :class="['shell', 'stack', { wide: joined.length > 0 }]">
+    <div class="cols">
+    <div class="col">
     <section class="card stack">
       <div class="row">
         <div>
@@ -127,8 +129,10 @@ async function signOut() {
         </details>
       </template>
     </section>
+    </div>
 
-    <section v-if="joined.length" class="card stack">
+    <div v-if="joined.length" class="col">
+    <section class="card stack">
       <strong>Tables I'm in</strong>
       <RouterLink v-for="table in joined" :key="table.gathering" class="table-link" :to="`/invite/${table.token}`">
         <span class="row">
@@ -138,6 +142,8 @@ async function signOut() {
         <span class="muted">{{ shown(table.startTime) }} · {{ table.seated ? "You have a seat" : "On the waitlist" }}</span>
       </RouterLink>
     </section>
+    </div>
+    </div>
 
     <button type="button" class="link-btn small quiet" @click="signOut">Sign out</button>
   </main>
