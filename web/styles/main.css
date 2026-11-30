@@ -7,6 +7,8 @@
   --sunken: #efe7d6;
   --line: #e0d5c0;
   --line-strong: #c9bba3;
+  /* borders of things you can type in or press, dark enough to see against the card */
+  --line-control: #94877a;
   --ink: #2a1f1a;
   --muted: #6b5e53;
   --cranberry: #9e2b25;
@@ -168,7 +170,7 @@ a {
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: var(--radius);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-control);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -224,6 +226,11 @@ a.btn {
   cursor: pointer;
 }
 
+/* after .link-btn, whose font shorthand would otherwise undo .small */
+.link-btn.small {
+  font-size: 0.8rem;
+}
+
 .link-btn:hover:not(:disabled) {
   text-decoration-color: currentColor;
 }
@@ -250,7 +257,7 @@ input,
 .textarea {
   width: 100%;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-control);
   border-radius: 8px;
   font: inherit;
   color: var(--ink);
@@ -259,7 +266,7 @@ input,
 
 input::placeholder,
 .textarea::placeholder {
-  color: #94877a;
+  color: var(--muted);
 }
 
 input:focus-visible,
@@ -310,11 +317,6 @@ label.stack {
 .status-open {
   background: var(--open-bg);
   color: var(--open-ink);
-}
-
-.status-waitlist {
-  background: var(--waitlist-bg);
-  color: var(--waitlist-ink);
 }
 
 .status-confirmed {

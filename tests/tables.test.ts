@@ -451,3 +451,28 @@ test("a table's link shows the host's first name, preferring the name they chose
   if ("error" in anonymous) throw new Error(anonymous.error);
   expect(anonymous.host).toEqual({ name: "Someone" });
 });
+
+test("a host whose name is really an email address is not shown by it, and a trailing comma is dropped", async () => {
+  const hostNamed = async (externalId: string, email: string, name: string) => {
+    const { user } = await new AuthenticatingConcept(database).authenticate({ externalId, email, name });
+    const { session } = await new SessioningConcept(database).start({ subject: user, lifetime: 60 * 60_000, now: new Date() });
+    const view = await client.api.tables.view({ token: (await createTable(session)).token });
+    if ("error" in view) throw new Error(view.error);
+    return { session, view };
+  };
+
+  const emailNamed = await hostNamed("e1", "mayac@mit.edu", "mayac@mit.edu");
+  expect(emailNamed.view.host).toEqual({ name: "Someone" });
+  expect(JSON.stringify(emailNamed.view)).not.toContain("@");
+
+  // an email typed in as the preferred name falls through to the account name
+  const typed = await hostNamed("e2", "dokafor@mit.edu", "Daniel Okafor");
+  await client.api.profiles.save({ session: typed.session, preferredName: "dokafor@mit.edu", dietaryRestrictions: [], budgetPreferences: [], cuisinePreferences: [] });
+  const typedTable = await createTable(typed.session);
+  const typedView = await client.api.tables.view({ token: typedTable.token });
+  if ("error" in typedView) throw new Error(typedView.error);
+  expect(typedView.host).toEqual({ name: "Daniel" });
+
+  const lastFirst = await hostNamed("e3", "chen@mit.edu", "Chen, Maya");
+  expect(lastFirst.view.host).toEqual({ name: "Chen" });
+});

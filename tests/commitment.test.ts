@@ -22,3 +22,13 @@ test("calendarHref makes a calendar file with UTC times and escaped text", () =>
   expect(file).toContain("SUMMARY:Thai dinner\\, round 2");
   expect(file).toContain("LOCATION:Central Square");
 });
+
+test("calendarHref stamps the file with the current time, escapes stray line breaks, and gives nothing for an unreadable time", () => {
+  const event = { id: "g1", title: "Soup\rand\\dumplings", start: "2026-12-01T23:30:00.000Z", end: "2026-12-02T01:30:00.000Z" };
+  const href = calendarHref(event);
+  const file = decodeURIComponent(href.slice(href.indexOf(",") + 1));
+  expect(file).toContain("SUMMARY:Soup\\nand\\\\dumplings");
+  expect(file).not.toContain("DTSTAMP:20261201T233000Z");
+  expect(file).toMatch(/DTSTAMP:\d{8}T\d{6}Z/);
+  expect(calendarHref({ ...event, start: "not a time" })).toBe("");
+});

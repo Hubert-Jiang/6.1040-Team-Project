@@ -216,9 +216,14 @@ export const applicationConceptSet = conceptSet(
     isAcceptingGuests: ({ status, locked, cutoffTime, now }: { status: string; locked: boolean; cutoffTime: Date; now: Date }) =>
       (status === "OPEN" || status === "CONFIRMED") && !locked && now.getTime() <= new Date(cutoffTime).getTime(),
     firstName: ({ preferredName, accountName }: { preferredName?: string | null; accountName?: string | null }) => {
-      // the first word of the name they chose, else of their account name. no email fallback, since this is shown to anyone with the link
-      const name = (typeof preferredName === "string" && preferredName.trim()) || (typeof accountName === "string" && accountName.trim()) || "";
-      return name.split(/\s+/)[0] || "Someone";
+      // this is shown to anyone with the link, so a name that is really an email address is skipped, not shown
+      for (const source of [preferredName, accountName]) {
+        const word = typeof source === "string" ? source.trim().split(/\s+/)[0] : "";
+        // "Chen, Maya" should read "Chen", not "Chen,"
+        const clean = word.replace(/[,;:]+$/, "");
+        if (clean && !clean.includes("@")) return clean;
+      }
+      return "Someone";
     },
     resolveDisplayName: ({
       preferredName,

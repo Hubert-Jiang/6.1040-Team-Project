@@ -12,19 +12,20 @@ export function closesIn(iso: string, now: number = Date.now()): string {
   return `closes in ${days} ${days === 1 ? "day" : "days"}`;
 }
 
-/** Returns a data link to an .ics calendar file for the event, which any calendar app can open. */
+/** Returns a data link to an .ics calendar file for the event, which any calendar app can open, or an empty string when a time is unreadable. */
 export function calendarHref(event: { id: string; title: string; start: string; end: string; location?: string }): string {
+  if (Number.isNaN(new Date(event.start).getTime()) || Number.isNaN(new Date(event.end).getTime())) return "";
   // calendar files want UTC times without punctuation, like 20261201T233000Z
   const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, "");
   // commas, semicolons and line breaks have to be escaped in calendar text
-  const text = (value: string) => value.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+  const text = (value: string) => value.replace(/[\\;,]/g, "\\$&").replace(/\r\n?|\n/g, "\\n");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Seat//EN",
     "BEGIN:VEVENT",
     `UID:${event.id}@seat`,
-    `DTSTAMP:${stamp(event.start)}`,
+    `DTSTAMP:${stamp(new Date().toISOString())}`,
     `DTSTART:${stamp(event.start)}`,
     `DTEND:${stamp(event.end)}`,
     `SUMMARY:${text(event.title)}`,

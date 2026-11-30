@@ -253,7 +253,7 @@ async function signOut() {
       <RouterLink :to="backTo" class="muted back">← {{ backLabel }}</RouterLink>
       <div>
         <strong class="title">Dining profile</strong>
-        <p class="muted small">All fields are optional. Hosts and seated tablemates can see your preferences on active tables.</p>
+        <p class="muted small">All fields are optional. Hosts and seated tablemates can see your preferences on active tables. When you host, your first name is shown to anyone with the invite link.</p>
       </div>
 
       <p v-if="loading" class="muted">Loading profile…</p>

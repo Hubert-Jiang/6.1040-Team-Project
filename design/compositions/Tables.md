@@ -59,7 +59,7 @@ isValidLabel(label?: String) : Flag
   Returns true when label is absent or trimmed label is at most 80 characters, otherwise false.
 
 firstName(preferredName?: String, accountName?: String) : String
-  Returns the first word of preferredName when it is not blank, otherwise the first word of accountName, otherwise "Someone".
+  Returns the first word of preferredName when it is not blank and not an email address, otherwise the first word of accountName under the same rule, otherwise "Someone". A trailing comma, semicolon, or colon is dropped.
 
 isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag
   Returns true when status is OPEN or CONFIRMED, locked is false, and now is not after cutoffTime, otherwise false.
