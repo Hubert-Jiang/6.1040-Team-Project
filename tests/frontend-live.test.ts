@@ -548,6 +548,216 @@ describe("live occupancy HTTP readback", () => {
     expect(html).toContain('<div id="app"></div>');
   });
 
+  test("serves the built SPA HTML on GET /host", async () => {
+    const response = await fetch(`http://127.0.0.1:${server!.port}/host`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    const html = await response.text();
+    expect(html).toContain('<div id="app"></div>');
+  });
+
+  test("supports progressive hosting flow via /api/tables/create with scope, capacity, initial link, and host limit", async () => {
+    const host = await signIn("wizard-host@mit.edu");
+    const outsider = await signIn("wizard-outsider@harvard.edu");
+    const classmate = await signIn("wizard-classmate@mit.edu");
+
+    // Mismatched domain scope is refused FORBIDDEN.
+    expect(
+      await client.api.tables.create({
+        session: host.session,
+        title: "Scoped Dinner",
+        area: "Kendall Square",
+        cutoffTime: hoursFromNow(24),
+        startTime: hoursFromNow(48),
+        endTime: hoursFromNow(50),
+        capacity: 4,
+        scope: "harvard.edu",
+      }),
+    ).toEqual({ error: "FORBIDDEN" });
+
+    // Valid scoped table with initial link label creates table + link atomically.
+    const created = await client.api.tables.create({
+      session: host.session,
+      title: "MIT Study Break",
+      area: "On campus",
+      cutoffTime: hoursFromNow(24),
+      startTime: hoursFromNow(48),
+      endTime: hoursFromNow(50),
+      capacity: 4,
+      scope: "mit.edu",
+      linkLabel: "Dorm chat",
+      details: "Bring snacks",
+    });
+    if ("error" in created) throw new Error(`create failed: ${created.error}`);
+
+    const listed = await client.api.links.list({ session: host.session, gathering: created.gathering });
+    if ("error" in listed) throw new Error(listed.error);
+    expect(listed.shared.links).toHaveLength(1);
+    expect(listed.shared.links[0]).toMatchObject({
+      link: created.link,
+      token: created.token,
+      label: "Dorm chat",
+      active: true,
+    });
+
+    const publicView = await client.api.tables.view({ token: created.token });
+    if ("error" in publicView) throw new Error(publicView.error);
+    expect(publicView.scope).toBe("mit.edu");
+    expect(publicView.capacity).toBe(4);
+    expect(publicView.confirmedVenue ?? null).toBeNull();
+
+    // Domain scope blocks non-matching domain and permits matching domain.
+    expect(await client.api.tables.accept({ session: outsider.session, token: created.token })).toEqual({ error: "FORBIDDEN" });
+    const accepted = await client.api.tables.accept({ session: classmate.session, token: created.token });
+    expect("error" in accepted).toBe(false);
+
+    // Host can create up to 3 active unbooked tables; 4th is refused CONFLICT until one is booked or cancelled.
+    const second = await client.api.tables.create({
+      session: host.session,
+      title: "Second Table",
+      area: "Central Square",
+      cutoffTime: hoursFromNow(24),
+      startTime: hoursFromNow(72),
+      endTime: hoursFromNow(74),
+      capacity: 3,
+    });
+    if ("error" in second) throw new Error(second.error);
+    const third = await client.api.tables.create({
+      session: host.session,
+      title: "Third Table",
+      area: "Harvard Square",
+      cutoffTime: hoursFromNow(24),
+      startTime: hoursFromNow(96),
+      endTime: hoursFromNow(98),
+      capacity: 2,
+    });
+    if ("error" in third) throw new Error(third.error);
+
+    expect(
+      await client.api.tables.create({
+        session: host.session,
+        title: "Fourth Table",
+        area: "Kendall Square",
+        cutoffTime: hoursFromNow(24),
+        startTime: hoursFromNow(120),
+        endTime: hoursFromNow(122),
+        capacity: 2,
+      }),
+    ).toEqual({ error: "CONFLICT" });
+
+    expect(await client.gatherings.cancel({ session: host.session, gathering: third.gathering })).toEqual({});
+    const replacement = await client.api.tables.create({
+      session: host.session,
+      title: "Replacement Table",
+      area: "Kendall Square",
+      cutoffTime: hoursFromNow(24),
+      startTime: hoursFromNow(120),
+      endTime: hoursFromNow(122),
+      capacity: 2,
+    });
+    expect("error" in replacement).toBe(false);
+  });
+
+  test("exercises progressive wizard call pattern: include-self capacity math, one-step table + link creation, and starting poll option seeding", async () => {
+    const computeGuestCapacity = (seatsInput: number, includeSelf: boolean) =>
+      includeSelf ? seatsInput - 1 : seatsInput;
+
+    // Include-self math maps 2..51 total party -> 1..50 guest spots; guest-only maps 1..50 directly.
+    expect(computeGuestCapacity(5, true)).toBe(4);
+    expect(computeGuestCapacity(2, true)).toBe(1);
+    expect(computeGuestCapacity(51, true)).toBe(50);
+    expect(computeGuestCapacity(4, false)).toBe(4);
+    expect(computeGuestCapacity(1, false)).toBe(1);
+    expect(computeGuestCapacity(50, false)).toBe(50);
+    // Toggling includeSelf adjusts seatsInput by +/-1 so guestCapacity stays invariant.
+    const guestSpotsBeforeToggle = computeGuestCapacity(5, true);
+    const adjustedSeatsGuestOnly = 5 - 1;
+    expect(computeGuestCapacity(adjustedSeatsGuestOnly, false)).toBe(guestSpotsBeforeToggle);
+
+    const host = await signIn("progressive-seed-host@mit.edu");
+    const guest = await signIn("progressive-seed-guest@mit.edu");
+
+    // Out-of-range computed guest capacities (e.g. includeSelf=true with seatsInput=1 -> 0, or 52 -> 51) are refused.
+    expect(
+      await client.api.tables.create({
+        session: host.session,
+        title: "Too Small Party",
+        area: "Central Square",
+        cutoffTime: hoursFromNow(12),
+        startTime: hoursFromNow(24),
+        endTime: hoursFromNow(26),
+        capacity: computeGuestCapacity(1, true),
+      }),
+    ).toEqual({ error: "INVALID_REQUEST" });
+    expect(
+      await client.api.tables.create({
+        session: host.session,
+        title: "Too Large Party",
+        area: "Central Square",
+        cutoffTime: hoursFromNow(12),
+        startTime: hoursFromNow(24),
+        endTime: hoursFromNow(26),
+        capacity: computeGuestCapacity(52, true),
+      }),
+    ).toEqual({ error: "INVALID_REQUEST" });
+
+    // Step 1: Create decide-together table + initial named share link in a single call.
+    const created = await client.api.tables.create({
+      session: host.session,
+      title: "Friday Ramen Run",
+      area: "Central Square",
+      cutoffTime: hoursFromNow(20),
+      startTime: hoursFromNow(24),
+      endTime: hoursFromNow(25.5),
+      capacity: computeGuestCapacity(5, true),
+      details: "Splitting appetizers",
+      scope: "mit.edu",
+      linkLabel: "Dorm group chat",
+    });
+    if ("error" in created) throw new Error(`wizard create failed: ${created.error}`);
+
+    // Step 2: Seed starting poll options sequentially, deduplicating case-insensitively like HostFlowView.
+    const rawSeeds = ["Santouka", "Yume Wo Katare", "santouka"];
+    const seen = new Set<string>();
+    for (const raw of rawSeeds) {
+      const trimmed = raw.trim();
+      if (!trimmed || seen.has(trimmed.toLowerCase())) continue;
+      seen.add(trimmed.toLowerCase());
+      const seeded = await client.api.tables.poll.add({
+        session: host.session,
+        gathering: created.gathering,
+        label: trimmed,
+      });
+      if ("error" in seeded) throw new Error(`seed poll option failed: ${seeded.error}`);
+    }
+
+    // Landing on /tables/:id immediately sees the active initial link, 4 guest spots, and open seeded poll.
+    const hostTable = await client.gatherings.view({ session: host.session, gathering: created.gathering });
+    if ("error" in hostTable) throw new Error(hostTable.error);
+    expect(hostTable.capacity).toBe(4);
+    expect(hostTable.reservedCount).toBe(0);
+    expect(hostTable.confirmedVenue ?? null).toBeNull();
+
+    const linksList = await client.api.links.list({ session: host.session, gathering: created.gathering });
+    if ("error" in linksList) throw new Error(linksList.error);
+    expect(linksList.shared.links).toEqual([
+      expect.objectContaining({
+        link: created.link,
+        token: created.token,
+        label: "Dorm group chat",
+        active: true,
+      }),
+    ]);
+
+    // Seated guest joining through the immediately created invite link can vote on the host's seeded options.
+    const accepted = await client.api.tables.accept({ session: guest.session, token: created.token });
+    if ("error" in accepted) throw new Error(accepted.error);
+    const guestPoll = await client.api.tables.poll({ session: guest.session, gathering: created.gathering });
+    if ("error" in guestPoll) throw new Error(guestPoll.error);
+    expect(guestPoll.open).toBe(true);
+    expect(guestPoll.options.map((opt) => opt.label)).toEqual(["Santouka", "Yume Wo Katare"]);
+  });
+
   test("supports profile me, save, clear, and refusals over the typed HTTP client", async () => {
     const alice = await signIn("alice@mit.edu");
 
@@ -727,6 +937,16 @@ describe("live occupancy HTTP readback", () => {
     expect(jsBody).toContain("up to 1440 minutes");
     expect(jsBody).toContain("Link name must be 80 characters or fewer.");
     expect(jsBody).toContain("guest spots from 1 to 50");
+    expect(jsBody).toContain("What are you hosting?");
+    expect(jsBody).toContain("When is it?");
+    expect(jsBody).toContain("How many seats?");
+    expect(jsBody).toContain("Have a venue in mind?");
+    expect(jsBody).toContain("Anything else?");
+    expect(jsBody).toContain("Personalized venue suggestions from dining profiles are coming soon.");
+    expect(jsBody).toContain("Host a table");
+    expect(jsBody).toContain("Continue table draft");
+    expect(jsBody).toContain("+ Add link for another chat");
+    expect(jsBody).toContain("Already booked a venue directly?");
 
     const cssResponse = await fetch(`http://127.0.0.1:${server!.port}${styleMatch![1]}`);
     expect(cssResponse.status).toBe(200);
@@ -734,11 +954,15 @@ describe("live occupancy HTTP readback", () => {
     const cssBody = await cssResponse.text();
     expect(cssBody.length).toBeGreaterThan(0);
 
-    const webComponentsDir = path.resolve(import.meta.dir, "../web/components");
+    const webDir = path.resolve(import.meta.dir, "../web");
+    const webComponentsDir = path.join(webDir, "components");
+    const appSource = readFileSync(path.join(webDir, "app.ts"), "utf8");
     const homeSource = readFileSync(path.join(webComponentsDir, "HomeView.vue"), "utf8");
+    const hostFlowSource = readFileSync(path.join(webComponentsDir, "HostFlowView.vue"), "utf8");
     const tableSource = readFileSync(path.join(webComponentsDir, "TableView.vue"), "utf8");
     const inviteSource = readFileSync(path.join(webComponentsDir, "InviteView.vue"), "utf8");
     const pollSource = readFileSync(path.join(webComponentsDir, "TablePoll.vue"), "utf8");
+    const rosterSource = readFileSync(path.join(webComponentsDir, "TableRoster.vue"), "utf8");
     const profileSource = readFileSync(path.join(webComponentsDir, "ProfileView.vue"), "utf8");
 
     expect(jsBody).toContain("Location poll");
@@ -747,20 +971,61 @@ describe("live occupancy HTTP readback", () => {
     expect(jsBody).toContain("Voting closed because the table's venue is already set.");
     expect(cssBody).toContain("poll-option-main");
     expect(cssBody).toContain("poll-vote-btn");
+    expect(cssBody).toContain("step-pips");
+    expect(cssBody).toContain("summary-chip");
+    expect(cssBody).toContain("copy-btn-primary");
+    expect(cssBody).toContain("past-details");
 
-    expect(homeSource).toContain('min="1" max="50"');
-    expect(homeSource).toContain('maxlength="100"');
-    expect(homeSource).toContain('maxlength="300"');
+    expect(appSource).toContain('path: "/host"');
+    expect(appSource).toContain("HostFlowView");
+
+    expect(homeSource).toContain('to="/host"');
+    expect(homeSource).toContain("Host a table");
+    expect(homeSource).toContain("Continue table draft");
+    expect(homeSource).toContain("You have 3 active tables");
+    expect(homeSource).toContain("past-details");
+    expect(homeSource).not.toContain("createTable");
+
+    expect(hostFlowSource).toContain("seat.hostDraft");
+    expect(hostFlowSource).toContain("computeGuestCapacity");
+    expect(hostFlowSource).toContain('["On campus", "Central Square", "Kendall Square"]');
+    expect(hostFlowSource).not.toContain("Guest spots only");
+    expect(hostFlowSource).not.toContain("quickSeatChoices");
+    expect(hostFlowSource).not.toContain("Only allow @");
+    expect(hostFlowSource).toContain('min="2" max="51"');
+    expect(hostFlowSource).toContain("vote on where to go");
+    expect(hostFlowSource).toContain("suggestions from dining profiles are coming soon");
+    expect(hostFlowSource).toContain('maxlength="100"');
+    expect(hostFlowSource).toContain('maxlength="300"');
+    expect(hostFlowSource).toContain('maxlength="80"');
+    expect(hostFlowSource).toContain("client.api.tables.create");
+    expect(hostFlowSource).toContain("client.api.tables.poll.add");
+
     expect(tableSource).toContain('maxlength="80"');
     expect(tableSource).toContain("Link name must be 80 characters or fewer.");
+    expect(tableSource).toContain("Invite links");
+    expect(tableSource).toContain("+ Add link for another chat");
+    expect(tableSource).toContain("copy-btn-primary");
+    expect(tableSource).toContain("Already booked a venue directly?");
+    expect(tableSource).toContain("table.reservedCount + 1");
+    expect(tableSource).toContain("table.capacity + 1");
+    expect(tableSource).toContain("seats taken");
+    expect(inviteSource).toContain("table.capacity + 1");
+    expect(inviteSource).toContain("seats left");
+    expect(inviteSource).toContain("table.capacity - table.remaining + 1");
     const tableTemplate = tableSource.slice(tableSource.indexOf("<template>"));
     const inviteTemplate = inviteSource.slice(inviteSource.indexOf("<template>"));
+    expect(tableTemplate.indexOf("Invite links")).toBeGreaterThan(-1);
+    expect(tableTemplate.indexOf("Invite links")).toBeLessThan(tableTemplate.indexOf("<TablePoll"));
     expect(tableTemplate.indexOf("<TablePoll")).toBeGreaterThan(-1);
     expect(tableTemplate.indexOf("<TablePoll")).toBeLessThan(tableTemplate.indexOf("<TableRoster"));
     expect(inviteTemplate.indexOf("<TablePoll")).toBeGreaterThan(-1);
     expect(inviteTemplate.indexOf("<TablePoll")).toBeLessThan(inviteTemplate.indexOf("<TableRoster"));
     expect(pollSource).toContain('maxlength="100"');
-    expect(pollSource).toContain('class="card poll-summary"');
+    expect(pollSource).toContain("poll-summary");
+    expect(pollSource).toContain("This closes the poll and cannot be undone.");
+    expect(pollSource).toContain("Confirm venue");
+    expect(rosterSource).toContain("roster.seated.length === 0");
     expect(profileSource).toContain('min="1" max="1440"');
     expect(profileSource).toContain("Max travel time must be a positive number up to 1440 minutes.");
   });

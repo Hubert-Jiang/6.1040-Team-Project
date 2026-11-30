@@ -15,6 +15,6 @@ const reached = computed(() => STEPS.indexOf(props.status));
         {{ step }}
       </li>
     </ol>
-    <div class="small muted"><slot /></div>
+    <p v-if="$slots.default" class="small muted"><slot /></p>
   </div>
 </template>

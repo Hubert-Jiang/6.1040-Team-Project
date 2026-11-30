@@ -52,7 +52,7 @@ async function signInAsTestAccount(account: "student" | "guest" = "student") {
 <template>
   <main class="shell stack">
     <header>
-      <div class="brand">Seat</div>
+      <div class="brand">Seat at the Table</div>
       <p class="muted">Claim a seat at a table, and know who is actually coming.</p>
     </header>
     <button

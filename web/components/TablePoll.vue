@@ -98,6 +98,7 @@ const props = defineProps<{
   loading?: boolean;
   busy?: boolean;
   error?: string;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -110,6 +111,12 @@ const emit = defineEmits<{
 
 const newLabel = ref("");
 const pendingAdd = ref(false);
+const confirmingVenueOption = ref<string | null>(null);
+
+function confirmVenue(option: string) {
+  confirmingVenueOption.value = null;
+  emit("chooseVenue", option);
+}
 
 const showErrorOnly = computed(() => !props.poll && Boolean(props.error));
 const showClosedSummary = computed(() => Boolean(props.poll && !props.poll.open && props.poll.options.length > 0));
@@ -163,11 +170,13 @@ watch(
 </script>
 
 <template>
-  <section v-if="showErrorOnly" class="card stack">
+  <p v-if="embedded && loading && !poll" class="muted">Loading poll…</p>
+
+  <section v-else-if="showErrorOnly" :class="embedded ? 'stack' : 'card stack'">
     <p class="error" role="alert">{{ error }}</p>
   </section>
 
-  <details v-else-if="showClosedSummary && poll" class="card poll-summary">
+  <details v-else-if="showClosedSummary && poll" :class="embedded ? 'poll-summary' : 'card poll-summary'" :open="embedded || undefined">
     <summary class="poll-summary-toggle">
       {{ poll.confirmedVenue ? `Location poll · Venue set: ${poll.confirmedVenue}` : "Location poll closed" }}
     </summary>
@@ -184,11 +193,15 @@ watch(
     </div>
   </details>
 
-  <section v-else-if="showOpenPoll && poll" class="card stack">
+  <section v-else-if="showOpenPoll && poll" :class="embedded ? 'stack' : 'card stack'">
     <div>
       <strong>Location poll</strong>
       <div class="muted small">
-        {{ poll.options.length > 0 ? "Vote on where to go" : "No locations yet — suggest a spot below." }}
+        {{
+          poll.options.length > 0
+            ? "Vote on where to go — seated guests can suggest spots too."
+            : "No spots yet — add an option below or let seated guests pitch ideas."
+        }}
       </div>
     </div>
 
@@ -209,13 +222,32 @@ watch(
             </button>
           </span>
         </div>
-        <div v-if="poll.hosting || opt.canRemove" class="poll-option-actions">
+        <div v-if="poll.hosting && confirmingVenueOption === opt.option" class="poll-option-actions">
+          <span class="small muted">Set {{ opt.label }} as the venue? This closes the poll and cannot be undone.</span>
+          <button
+            type="button"
+            class="link-btn small"
+            :disabled="busy"
+            @click="confirmVenue(opt.option)"
+          >
+            Confirm venue
+          </button>
+          <button
+            type="button"
+            class="link-btn small muted"
+            :disabled="busy"
+            @click="confirmingVenueOption = null"
+          >
+            Cancel
+          </button>
+        </div>
+        <div v-else-if="poll.hosting || opt.canRemove" class="poll-option-actions">
           <button
             v-if="poll.hosting"
             type="button"
             class="link-btn small"
             :disabled="busy"
-            @click="emit('chooseVenue', opt.option)"
+            @click="confirmingVenueOption = opt.option"
           >
             Set as venue
           </button>

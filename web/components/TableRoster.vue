@@ -53,6 +53,7 @@ const props = defineProps<{
   loading?: boolean;
   error?: string;
   editProfileTo?: string;
+  embedded?: boolean;
 }>();
 
 const entries = computed(() => {
@@ -86,7 +87,7 @@ function hasPreferences(participant: RosterParticipant): boolean {
 </script>
 
 <template>
-  <section class="card stack">
+  <section :class="embedded ? 'stack' : 'card stack'">
     <div class="row">
       <strong>Who's at this table</strong>
       <RouterLink v-if="editProfileTo" :to="editProfileTo" class="link-btn small">Edit profile</RouterLink>
@@ -94,6 +95,28 @@ function hasPreferences(participant: RosterParticipant): boolean {
 
     <p v-if="loading && !roster" class="muted">Loading tablemates…</p>
     <p v-else-if="error && !roster" class="error" role="alert">{{ error }}</p>
+
+    <template v-else-if="roster && roster.seated.length === 0">
+      <p class="muted small">
+        Host: <strong>{{ roster.host.displayName }}</strong> · Just you so far — guests' dining profiles appear here once seated.
+      </p>
+      <div v-if="hasTags(roster.host)" class="pref-tags">
+        <span v-for="diet in roster.host.dietaryRestrictions ?? []" :key="`d-${diet}`" class="pref-tag">
+          {{ formatDietary(diet) }}
+        </span>
+        <span v-for="budget in roster.host.budgetPreferences ?? []" :key="`b-${budget}`" class="pref-tag">
+          {{ formatBudget(budget) }}
+        </span>
+        <span v-if="roster.host.walkPreferenceMinutes != null" class="pref-tag">
+          Up to {{ roster.host.walkPreferenceMinutes }} min travel
+        </span>
+        <span v-for="cuisine in roster.host.cuisinePreferences ?? []" :key="`c-${cuisine}`" class="pref-tag">
+          {{ cuisine }}
+        </span>
+      </div>
+      <p v-if="roster.host.notes" class="muted small roster-notes">{{ roster.host.notes }}</p>
+      <p v-if="error" class="error small" role="alert">{{ error }}</p>
+    </template>
 
     <template v-else-if="roster">
       <ul class="roster-list">
@@ -123,7 +146,6 @@ function hasPreferences(participant: RosterParticipant): boolean {
           <div v-else class="muted small">No preferences added yet</div>
         </li>
       </ul>
-      <p v-if="roster.seated.length === 0" class="muted small">No seated guests yet.</p>
       <p v-if="error" class="error small" role="alert">{{ error }}</p>
     </template>
   </section>

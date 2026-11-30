@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { openTableUrl } from "../../src/venues/opentable.ts";
 import { authState, client, getStoredSession, logoutCurrentSession, setStoredSession } from "../auth-client.ts";
 import { createLiveRefresher } from "../live-refresh.ts";
+import HostSteps from "./HostSteps.vue";
 import TablePoll, {
   checkAddPollOption,
   resolvePollActionError,
   type PollActionKind,
   type TablePollData,
 } from "./TablePoll.vue";
-import HostSteps from "./HostSteps.vue";
 import TableRoster, { type TableRosterData } from "./TableRoster.vue";
 
 interface Table {
@@ -28,13 +28,22 @@ interface Table {
   locked: boolean;
 }
 
+interface LinkRow {
+  link: string;
+  token: string;
+  label?: string | null;
+  active: boolean;
+}
+
 const route = useRoute();
 const router = useRouter();
 const tableId = computed(() => String(route.params.id ?? ""));
 const table = ref<Table | null>(null);
 const loaded = ref(false);
+const loadError = ref("");
 const actionInFlight = ref(false);
 const errorMessage = ref("");
+const linkError = ref("");
 const roster = ref<TableRosterData | null>(null);
 const rosterLoading = ref(false);
 const rosterError = ref("");
@@ -42,17 +51,17 @@ const poll = ref<TablePollData | null>(null);
 const pollLoading = ref(false);
 const pollBusy = ref(false);
 const pollError = ref("");
+const showVenueEntry = ref(false);
+const bookedVenue = ref("");
+const addingLink = ref(false);
+const justCreated = ref(false);
+const newLinkInputEl = ref<HTMLInputElement | null>(null);
+const bookedVenueInputEl = ref<HTMLInputElement | null>(null);
 let loadGeneration = 0;
 
 const isActiveTable = (status: string) => status === "OPEN" || status === "CONFIRMED" || status === "BOOKED";
 const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(route.fullPath)}`);
 
-interface LinkRow {
-  link: string;
-  token: string;
-  label?: string | null;
-  active: boolean;
-}
 const links = ref<LinkRow[]>([]);
 const newLabel = ref("");
 const copied = ref("");
@@ -60,12 +69,80 @@ const togglingLink = ref<string | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 const shareUrl = (token: string) => `${window.location.origin}/invite/${token}`;
 
+const canAcceptGuests = computed(() =>
+  Boolean(table.value && ["OPEN", "CONFIRMED"].includes(table.value.status) && !table.value.locked),
+);
+const activeLinks = computed(() => links.value.filter((l) => l.active));
+const firstActiveLinkId = computed(() => activeLinks.value[0]?.link ?? null);
+
+// Highlight the first active invite link's copy button when OPEN with 0 seated guests
+const shouldHighlightCopyLink = computed(() =>
+  Boolean(
+    table.value &&
+      table.value.status === "OPEN" &&
+      !table.value.locked &&
+      table.value.reservedCount === 0 &&
+      firstActiveLinkId.value !== null,
+  ),
+);
+
+const isConfirmPrimary = computed(() =>
+  Boolean(table.value && table.value.status === "OPEN" && table.value.reservedCount >= 1),
+);
+
+const inviteStatusText = computed(() => {
+  if (!table.value) return "";
+  if (table.value.locked || !["OPEN", "CONFIRMED"].includes(table.value.status)) {
+    return "RSVPs closed";
+  }
+  if (links.value.length > 0) {
+    return `${activeLinks.value.length} active`;
+  }
+  return "";
+});
+
+const showManualVenueForm = computed(() => {
+  if (!table.value || table.value.status !== "CONFIRMED" || table.value.confirmedVenue) return false;
+  if (showVenueEntry.value) return true;
+  if (!pollLoading.value && !poll.value?.open) return true;
+  return false;
+});
+
+function isPrimaryCopyLink(link: LinkRow): boolean {
+  return shouldHighlightCopyLink.value && link.link === firstActiveLinkId.value;
+}
+
 function clearCopied() {
   if (copiedTimer !== null) {
     clearTimeout(copiedTimer);
     copiedTimer = null;
   }
   copied.value = "";
+}
+
+async function startAddingLink() {
+  linkError.value = "";
+  addingLink.value = true;
+  await nextTick();
+  newLinkInputEl.value?.focus();
+}
+
+function cancelAddingLink() {
+  addingLink.value = false;
+  newLabel.value = "";
+  linkError.value = "";
+}
+
+async function openVenueEntry() {
+  errorMessage.value = "";
+  showVenueEntry.value = true;
+  await nextTick();
+  bookedVenueInputEl.value?.focus();
+}
+
+function cancelVenueEntry() {
+  showVenueEntry.value = false;
+  bookedVenue.value = "";
 }
 
 // guests reach a table only through a share link, so the host makes one per group chat and can toggle any off or on
@@ -88,15 +165,16 @@ async function addLink() {
   if (actionInFlight.value) return;
   const trimmedLabel = newLabel.value.trim();
   if (trimmedLabel.length > 80) {
-    errorMessage.value = "Link name must be 80 characters or fewer.";
+    linkError.value = "Link name must be 80 characters or fewer.";
     return;
   }
   actionInFlight.value = true;
+  linkError.value = "";
   try {
     const result = await client.api.links.create({
       session: getStoredSession() ?? "",
       gathering: tableId.value,
-      label: trimmedLabel || null,
+      label: trimmedLabel || undefined,
     });
     if ("error" in result) {
       if (result.error === "UNAUTHORIZED") {
@@ -104,16 +182,17 @@ async function addLink() {
         return;
       }
       if (result.error === "INVALID_REQUEST") {
-        errorMessage.value = "Link name must be 80 characters or fewer.";
+        linkError.value = "Link name must be 80 characters or fewer.";
       } else if (result.error === "NOT_FOUND") {
-        errorMessage.value = "Could not find this table to make a link.";
+        linkError.value = "Could not find this table to make a link.";
       } else {
-        errorMessage.value = "Could not reach the server to make a link. Please try again.";
+        linkError.value = "Could not reach the server to make a link. Please try again.";
       }
       return;
     }
-    errorMessage.value = "";
+    linkError.value = "";
     newLabel.value = "";
+    addingLink.value = false;
     await loadLinks();
   } finally {
     actionInFlight.value = false;
@@ -124,6 +203,7 @@ async function toggleLink(link: LinkRow) {
   if (togglingLink.value || actionInFlight.value) return;
   togglingLink.value = link.link;
   actionInFlight.value = true;
+  linkError.value = "";
   try {
     const session = getStoredSession() ?? "";
     const result = link.active
@@ -134,9 +214,9 @@ async function toggleLink(link: LinkRow) {
         await handleUnauthorized();
         return;
       }
-      errorMessage.value = link.active ? "Could not turn off that link." : "Could not turn on that link.";
+      linkError.value = link.active ? "Could not turn off that link." : "Could not turn on that link.";
     } else {
-      errorMessage.value = "";
+      linkError.value = "";
       if (link.active && copied.value === link.token) {
         clearCopied();
       }
@@ -152,9 +232,11 @@ async function copy(token: string) {
   try {
     await navigator.clipboard.writeText(shareUrl(token));
   } catch {
-    errorMessage.value = "Could not copy that link.";
+    linkError.value = "Could not copy that link.";
     return;
   }
+  linkError.value = "";
+  justCreated.value = false;
   clearCopied();
   copied.value = token;
   copiedTimer = setTimeout(() => {
@@ -165,7 +247,32 @@ async function copy(token: string) {
   }, 2000);
 }
 
-const shown = (time: string) => new Date(time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+function formatSchedule(startIso: string, endIso: string): string {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
+  const sameDay =
+    start.getFullYear() === end.getFullYear() &&
+    start.getMonth() === end.getMonth() &&
+    start.getDate() === end.getDate();
+  const startTimeStr = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const endTimeStr = end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (sameDay) {
+    const dayStr = start.toLocaleDateString([], { month: "short", day: "numeric" });
+    return `${dayStr} · ${startTimeStr} – ${endTimeStr}`;
+  }
+  const startDay = start.toLocaleDateString([], { month: "short", day: "numeric" });
+  const endDay = end.toLocaleDateString([], { month: "short", day: "numeric" });
+  return `${startDay}, ${startTimeStr} – ${endDay}, ${endTimeStr}`;
+}
+
+function formatCutoff(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const dayStr = date.toLocaleDateString([], { month: "short", day: "numeric" });
+  const timeStr = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return `${dayStr}, ${timeStr}`;
+}
 
 // the party is the guests with a spot plus the host
 const bookingUrl = computed(() =>
@@ -192,10 +299,15 @@ async function load(options: { background?: boolean } = {}) {
       await handleUnauthorized();
       return;
     }
-    if (!options.background || result.error === "NOT_FOUND") {
+    if (result.error === "NOT_FOUND" || result.error === "INVALID_REQUEST") {
       table.value = null;
+      loadError.value = "";
+    } else if (!options.background) {
+      table.value = null;
+      loadError.value = "Could not load this table right now. Please try again.";
     }
   } else {
+    loadError.value = "";
     table.value = result;
   }
   loaded.value = true;
@@ -376,20 +488,34 @@ const refresher = createLiveRefresher({
   isPaused: () => !table.value || actionInFlight.value || pollBusy.value,
 });
 
+async function consumeCreatedQueryFlag() {
+  if (route.query.created === "1") {
+    justCreated.value = true;
+    await router.replace({ path: route.path });
+  }
+}
+
 async function initForTable() {
   loadGeneration += 1;
   const generation = loadGeneration;
   const currentId = tableId.value;
   table.value = null;
   loaded.value = false;
+  loadError.value = "";
   errorMessage.value = "";
+  linkError.value = "";
   links.value = [];
+  addingLink.value = false;
+  newLabel.value = "";
   roster.value = null;
   rosterLoading.value = false;
   rosterError.value = "";
   clearPoll();
   pollBusy.value = false;
+  showVenueEntry.value = false;
+  bookedVenue.value = "";
   clearCopied();
+  await consumeCreatedQueryFlag();
   await load();
   if (generation === loadGeneration && tableId.value === currentId && table.value) {
     await Promise.all([loadLinks(generation), loadRoster(), loadPoll()]);
@@ -403,6 +529,7 @@ onMounted(async () => {
 
 watch(tableId, async (next, prev) => {
   if (next === prev || !next) return;
+  justCreated.value = false;
   refresher.stop();
   await initForTable();
   refresher.start();
@@ -412,9 +539,6 @@ onUnmounted(() => {
   refresher.stop();
   clearCopied();
 });
-
-// where the host booked, typed in when the poll never settled a venue
-const bookedVenue = ref("");
 
 async function act(action: "confirm" | "book" | "cancel") {
   actionInFlight.value = true;
@@ -432,11 +556,16 @@ async function act(action: "confirm" | "book" | "cancel") {
       errorMessage.value = "That did not go through. The table may have passed its cutoff or changed since this page loaded.";
     } else {
       errorMessage.value = "";
+      if (action === "book") {
+        bookedVenue.value = "";
+        showVenueEntry.value = false;
+      }
     }
     await load();
     if (table.value && isActiveTable(table.value.status)) {
-      await Promise.all([loadRoster({ background: true }), loadPoll({ background: true })]);
+      await Promise.all([loadLinks(loadGeneration), loadRoster({ background: true }), loadPoll({ background: true })]);
     } else {
+      await loadLinks(loadGeneration);
       roster.value = null;
       rosterError.value = "";
       clearPoll();
@@ -455,127 +584,288 @@ async function signOut() {
 
 <template>
   <main class="shell stack">
-    <section v-if="table" class="card stack">
-      <RouterLink to="/" class="muted back">← Your tables</RouterLink>
-      <div>
-        <div class="row">
-          <strong class="title">{{ table.title }}</strong>
-          <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
-        </div>
-        <div class="muted">{{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template></div>
-      </div>
-      <div class="muted meta">
-        <div>Event from {{ shown(table.startTime) }} to {{ shown(table.endTime) }}</div>
-        <div>RSVPs close {{ shown(table.cutoffTime) }}</div>
-      </div>
-      <p v-if="table.details">{{ table.details }}</p>
-      <HostSteps :status="table.status">
-        <template v-if="table.status === 'OPEN'">Guests see this as unconfirmed. Confirm it before RSVPs close, or it closes.</template>
-        <template v-else-if="table.status === 'CONFIRMED'">Guests see you've confirmed. Book the table, then mark it booked here.</template>
-        <template v-else>Guests see that you've booked the table.</template>
-      </HostSteps>
-      <div class="seats">
-        <div class="row">
-          <span class="seat-count">{{ table.reservedCount }} of {{ table.capacity }} <small>guest spots taken</small></span>
-          <span v-if="table.locked" class="status status-locked">Locked</span>
-        </div>
-        <div :class="['pips', { locked: table.locked }]" aria-hidden="true">
-          <span v-for="n in table.capacity" :key="n" :class="['pip', { taken: n <= table.reservedCount }]" />
-        </div>
-        <div v-if="table.waitlistCount" class="muted">{{ table.waitlistCount }} waiting</div>
-      </div>
-
-      <button v-if="table.status === 'OPEN'" type="button" class="btn btn-primary" @click="act('confirm')">Confirm table</button>
-      <a v-if="bookingUrl && table.status === 'CONFIRMED'" class="btn" :href="bookingUrl" target="_blank" rel="noopener">
-        Find {{ table.confirmedVenue }} on OpenTable for {{ table.reservedCount + 1 }}
-      </a>
-      <button v-if="table.status === 'CONFIRMED' && table.confirmedVenue" type="button" class="btn btn-primary" @click="act('book')">
-        Mark as booked
-      </button>
-      <form v-else-if="table.status === 'CONFIRMED'" class="stack" @submit.prevent="act('book')">
-        <label class="stack">
-          Where did you book?
-          <input v-model="bookedVenue" required maxlength="100" placeholder="Restaurant name" />
-        </label>
-        <button type="submit" class="btn btn-primary" :disabled="!bookedVenue.trim()">Mark as booked</button>
-        <span class="muted small">Or pick a spot from the poll below with "Set as venue".</span>
-      </form>
-      <button v-if="['OPEN', 'CONFIRMED', 'BOOKED'].includes(table.status)" type="button" class="link-btn danger small quiet" @click="act('cancel')">Cancel table</button>
-      <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
-    </section>
-
-    <TablePoll
-      v-if="table && isActiveTable(table.status)"
-      :poll="poll"
-      :loading="pollLoading"
-      :busy="pollBusy"
-      :error="pollError"
-      @add="addPollOption"
-      @vote="votePollOption"
-      @unvote="unvotePollOption"
-      @remove="removePollOption"
-      @choose-venue="choosePollVenue"
-    />
-
-    <TableRoster
-      v-if="table && isActiveTable(table.status)"
-      :roster="roster"
-      :loading="rosterLoading"
-      :error="rosterError"
-      :edit-profile-to="profileReturnTo"
-    />
-
-    <section v-if="table" class="card stack">
-      <strong>Share links</strong>
-      <p v-if="links.length === 0" class="muted">Guests join through a link. Make one for each group chat you post in.</p>
-      <ul v-else class="list">
-        <li v-for="l in links" :key="l.link">
-          <div class="share-row">
-            <RouterLink v-if="l.active" class="share-link-label share-link-open" :to="`/invite/${l.token}`">
-              {{ l.label || "Unnamed link" }}
-            </RouterLink>
-            <span v-else class="share-link-label share-link-inactive">{{ l.label || "Unnamed link" }}</span>
-            <span class="actions">
-              <button
-                v-if="l.active"
-                type="button"
-                :class="['copy-btn', { copied: copied === l.token }]"
-                @click="copy(l.token)"
-              >
-                <svg v-if="copied === l.token" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-                </svg>
-                <svg v-else width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
-                  <path d="M3.5 10.5H3a1.5 1.5 0 0 1-1.5-1.5V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5" />
-                </svg>
-                <span>{{ copied === l.token ? "Copied" : "Copy" }}</span>
-              </button>
-              <button
-                type="button"
-                role="switch"
-                :aria-checked="l.active"
-                :aria-label="`${l.active ? 'Turn off' : 'Turn on'} ${l.label || 'Unnamed link'}`"
-                :class="['toggle-switch', { on: l.active }]"
-                :disabled="actionInFlight || togglingLink === l.link"
-                @click="toggleLink(l)"
-              >
-                <span class="toggle-knob" aria-hidden="true" />
-              </button>
-            </span>
+    <template v-if="table">
+      <!-- 1. Main Table Card -->
+      <section class="card stack">
+        <RouterLink to="/" class="muted back">← Your tables</RouterLink>
+        <div>
+          <div class="row">
+            <strong class="title">{{ table.title }}</strong>
+            <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
           </div>
-        </li>
-      </ul>
-      <form class="row" @submit.prevent="addLink">
-        <input v-model="newLabel" class="input" maxlength="80" placeholder="Link name, e.g. Dorm group chat" />
-        <button type="submit" class="btn btn-small">Make link</button>
-      </form>
+          <div class="muted">
+            {{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template>
+          </div>
+        </div>
+
+        <div class="muted meta">
+          <div>{{ formatSchedule(table.startTime, table.endTime) }}</div>
+          <div>RSVP by {{ formatCutoff(table.cutoffTime) }}</div>
+        </div>
+
+        <p v-if="table.details">{{ table.details }}</p>
+
+        <HostSteps :status="table.status">
+          <template v-if="table.status === 'OPEN'">Confirm before RSVPs close, or the table expires.</template>
+          <template v-else-if="table.status === 'CONFIRMED'">Book for {{ table.reservedCount + 1 }}, then mark it booked.</template>
+          <template v-else>Booked — guests can see the final venue.</template>
+        </HostSteps>
+
+        <div class="seats">
+          <div class="row">
+            <span class="seat-count">
+              {{ table.reservedCount + 1 }} of {{ table.capacity + 1 }}
+              <small>seats taken</small>
+            </span>
+            <span v-if="table.locked" class="status status-locked">Locked</span>
+          </div>
+          <div :class="['pips', { locked: table.locked }]" aria-hidden="true">
+            <span v-for="n in table.capacity + 1" :key="n" :class="['pip', { taken: n <= table.reservedCount + 1 }]" />
+          </div>
+          <div v-if="table.waitlistCount" class="row">
+            <span class="muted small">{{ table.waitlistCount }} waiting</span>
+          </div>
+        </div>
+
+        <button
+          v-if="table.status === 'OPEN'"
+          type="button"
+          :class="['btn', { 'btn-primary': isConfirmPrimary }]"
+          :disabled="actionInFlight"
+          @click="act('confirm')"
+        >
+          Confirm table
+        </button>
+
+        <template v-else-if="table.status === 'CONFIRMED' && table.confirmedVenue">
+          <button type="button" class="btn btn-primary" :disabled="actionInFlight" @click="act('book')">
+            Mark as booked
+          </button>
+          <a v-if="bookingUrl" class="btn" :href="bookingUrl" target="_blank" rel="noopener">
+            Find {{ table.confirmedVenue }} on OpenTable
+          </a>
+        </template>
+
+        <template v-else-if="table.status === 'CONFIRMED'">
+          <button
+            v-if="!showManualVenueForm"
+            type="button"
+            class="link-btn small quiet"
+            :disabled="actionInFlight"
+            @click="openVenueEntry"
+          >
+            Already booked a venue directly?
+          </button>
+          <form v-else class="stack" @submit.prevent="act('book')">
+            <label class="field">
+              <span>Where did you book?</span>
+              <input
+                ref="bookedVenueInputEl"
+                v-model="bookedVenue"
+                required
+                maxlength="100"
+                placeholder="e.g. Dumpling House"
+              />
+            </label>
+            <div :class="poll?.open ? 'wizard-actions' : 'stack'">
+              <button
+                v-if="poll?.open"
+                type="button"
+                class="btn"
+                :disabled="actionInFlight"
+                @click="cancelVenueEntry"
+              >
+                Cancel
+              </button>
+              <button type="submit" class="btn btn-primary" :disabled="actionInFlight || !bookedVenue.trim()">
+                Mark as booked
+              </button>
+            </div>
+          </form>
+        </template>
+
+        <button
+          v-if="isActiveTable(table.status)"
+          type="button"
+          class="link-btn danger small quiet"
+          :disabled="actionInFlight"
+          @click="act('cancel')"
+        >
+          Cancel table
+        </button>
+
+        <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+      </section>
+
+      <!-- 2. Invite Links Card (immediately below main table card) -->
+      <section class="card stack">
+        <div class="row">
+          <strong>Invite links</strong>
+          <span v-if="inviteStatusText" class="muted small">{{ inviteStatusText }}</span>
+        </div>
+
+        <p v-if="justCreated && activeLinks.length > 0" class="calm-note small" role="status">
+          Table ready — copy your invite link below and drop it in your chat.
+        </p>
+
+        <ul v-if="links.length > 0" class="list">
+          <li v-for="l in links" :key="l.link">
+            <div class="share-row">
+              <RouterLink
+                v-if="l.active"
+                class="share-link-label share-link-open"
+                :to="`/invite/${l.token}`"
+                title="Open guest view"
+              >
+                {{ l.label || "Invite link" }}
+              </RouterLink>
+              <span v-else class="share-link-label share-link-inactive">{{ l.label || "Invite link" }}</span>
+
+              <span class="actions">
+                <span v-if="!l.active" class="badge">Off</span>
+                <button
+                  v-if="l.active"
+                  type="button"
+                  :class="[
+                    'copy-btn',
+                    {
+                      'copy-btn-primary': isPrimaryCopyLink(l) && copied !== l.token,
+                      copied: copied === l.token,
+                    },
+                  ]"
+                  @click="copy(l.token)"
+                >
+                  <svg
+                    v-if="copied === l.token"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                  </svg>
+                  <svg
+                    v-else
+                    width="13"
+                    height="13"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+                    <path d="M3.5 10.5H3a1.5 1.5 0 0 1-1.5-1.5V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5" />
+                  </svg>
+                  <span>{{ copied === l.token ? "Copied" : "Copy" }}</span>
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="l.active"
+                  :aria-label="`${l.active ? 'Turn off' : 'Turn on'} ${l.label || 'Invite link'}`"
+                  :class="['toggle-switch', { on: l.active }]"
+                  :disabled="actionInFlight || togglingLink === l.link"
+                  @click="toggleLink(l)"
+                >
+                  <span class="toggle-knob" aria-hidden="true" />
+                </button>
+              </span>
+            </div>
+          </li>
+        </ul>
+        <p v-else-if="!canAcceptGuests" class="muted small">No invite links for this table.</p>
+
+        <template v-if="canAcceptGuests">
+          <form v-if="links.length === 0" class="row" @submit.prevent="addLink">
+            <input
+              v-model="newLabel"
+              class="input"
+              maxlength="80"
+              placeholder="Link name, e.g. Dorm group chat"
+            />
+            <button
+              type="submit"
+              :class="['btn', 'btn-small', { 'btn-primary': table.status === 'OPEN' }]"
+              :disabled="actionInFlight"
+            >
+              Make link
+            </button>
+          </form>
+
+          <button
+            v-else-if="!addingLink"
+            type="button"
+            class="link-btn small link-add-trigger"
+            :disabled="actionInFlight"
+            @click="startAddingLink"
+          >
+            + Add link for another chat
+          </button>
+
+          <form v-else class="row" @submit.prevent="addLink">
+            <input
+              ref="newLinkInputEl"
+              v-model="newLabel"
+              class="input"
+              maxlength="80"
+              placeholder="Link name, e.g. Dorm group chat"
+              @keydown.escape.prevent="cancelAddingLink"
+            />
+            <button type="submit" class="btn btn-small" :disabled="actionInFlight">Make link</button>
+            <button type="button" class="link-btn small muted" :disabled="actionInFlight" @click="cancelAddingLink">
+              Cancel
+            </button>
+          </form>
+        </template>
+
+        <p v-if="linkError" class="error small" role="alert">{{ linkError }}</p>
+      </section>
+
+      <!-- 3. Location Poll (before TableRoster) -->
+      <TablePoll
+        v-if="isActiveTable(table.status)"
+        :poll="poll"
+        :loading="pollLoading"
+        :busy="pollBusy"
+        :error="pollError"
+        @add="addPollOption"
+        @vote="votePollOption"
+        @unvote="unvotePollOption"
+        @remove="removePollOption"
+        @choose-venue="choosePollVenue"
+      />
+
+      <!-- 4. Table Roster -->
+      <TableRoster
+        v-if="isActiveTable(table.status)"
+        :roster="roster"
+        :loading="rosterLoading"
+        :error="rosterError"
+        :edit-profile-to="profileReturnTo"
+      />
+    </template>
+
+    <section v-else-if="loaded && loadError" class="card stack">
+      <RouterLink to="/" class="muted back">← Your tables</RouterLink>
+      <p class="error" role="alert">{{ loadError }}</p>
+      <button type="button" class="btn" @click="initForTable">Try again</button>
     </section>
+
     <section v-else-if="loaded" class="card stack">
       <RouterLink to="/" class="muted back">← Your tables</RouterLink>
       <strong>No such table</strong>
       <p class="muted">This table does not exist, or you are not its host. Guests open a table from its share link.</p>
     </section>
+
+    <p v-else class="muted">Loading…</p>
 
     <p v-if="authState.user" class="muted small">
       Signed in as {{ authState.user.email }} ·
