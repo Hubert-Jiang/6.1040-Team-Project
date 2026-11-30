@@ -533,3 +533,44 @@ test("a host can mark a confirmed table booked by naming the venue, without a po
   expect(booked.status).toBe("BOOKED");
   expect(booked.confirmedVenue).toBe("Pho Pasteur");
 });
+
+test("the host and seated guests can search for venues near the table's area, and nobody else can", async () => {
+  const noah = await signIn("noah@mit.edu");
+  const bea = await signIn("bea@mit.edu");
+  const cal = await signIn("cal@mit.edu");
+  const table = await createTable(noah.session);
+  await accept(bea.session, table.token);
+
+  // stands in for Google, and passes every other request through so the test client still reaches the server
+  const realFetch = globalThis.fetch;
+  const oldKey = process.env.GOOGLE_PLACES_API_KEY;
+  const asked: string[] = [];
+  process.env.GOOGLE_PLACES_API_KEY = "test-key";
+  globalThis.fetch = (async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    if (!String(url).startsWith("https://places.googleapis.com/")) return realFetch(url, init);
+    asked.push(JSON.parse(String(init?.body)).textQuery);
+    return Response.json({ places: [{ id: "p1", displayName: { text: "Pho Pasteur" }, formattedAddress: "682 Washington St", googleMapsUri: "https://maps.google.com/?cid=1" }] });
+  }) as typeof fetch;
+  try {
+    const search = (session: string, query?: string) => client.api.tables.poll.search({ session, gathering: table.gathering, ...(query === undefined ? {} : { query }) });
+
+    const hostFound = await search(noah.session, "pho");
+    if ("error" in hostFound) throw new Error(hostFound.error);
+    expect(hostFound.found.venues).toEqual([{ id: "p1", name: "Pho Pasteur", address: "682 Washington St", mapsUrl: "https://maps.google.com/?cid=1" }]);
+    expect(asked).toEqual(["pho near Central Square"]);
+
+    // a seated guest can search too, and an empty search asks for restaurants in general
+    const guestFound = await search(bea.session);
+    if ("error" in guestFound) throw new Error(guestFound.error);
+    expect(guestFound.found.venues).toHaveLength(1);
+    expect(asked[1]).toBe("restaurants near Central Square");
+
+    // someone with no seat cannot use the table to run searches
+    expect("error" in (await search(cal.session, "pho"))).toBe(true);
+    expect(asked).toHaveLength(2);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (oldKey === undefined) delete process.env.GOOGLE_PLACES_API_KEY;
+    else process.env.GOOGLE_PLACES_API_KEY = oldKey;
+  }
+});

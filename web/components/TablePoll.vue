@@ -92,6 +92,7 @@ export function resolvePollActionError(
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { client, getStoredSession } from "../auth-client.ts";
 
 const props = defineProps<{
   poll: TablePollData | null;
@@ -99,6 +100,8 @@ const props = defineProps<{
   busy?: boolean;
   error?: string;
   embedded?: boolean;
+  // the table this poll belongs to, which turns on the nearby restaurant search
+  gathering?: string;
 }>();
 
 const emit = defineEmits<{
@@ -116,6 +119,28 @@ const confirmingVenueOption = ref<string | null>(null);
 function confirmVenue(option: string) {
   confirmingVenueOption.value = null;
   emit("chooseVenue", option);
+}
+
+// restaurants found near the table for the text typed so far. null until a search has run
+const found = ref<{ id: string; name: string; address: string; mapsUrl: string }[] | null>(null);
+const searching = ref(false);
+const inPoll = (name: string) => Boolean(props.poll?.options.some((opt) => opt.label.trim().toLowerCase() === name.trim().toLowerCase()));
+
+/** Looks up restaurants near the table that match what is typed, or restaurants in general when the box is empty. */
+async function searchNearby() {
+  if (searching.value || !props.gathering) return;
+  searching.value = true;
+  try {
+    const result = await client.api.tables.poll.search({ session: getStoredSession() ?? "", gathering: props.gathering, query: newLabel.value.trim() });
+    found.value = "error" in result ? [] : [...result.found.venues];
+  } finally {
+    searching.value = false;
+  }
+}
+
+function addFound(name: string) {
+  if (props.busy) return;
+  emit("add", name.slice(0, POLL_MAX_LABEL_LENGTH));
 }
 
 const showErrorOnly = computed(() => !props.poll && Boolean(props.error));
@@ -275,6 +300,26 @@ watch(
       />
       <button type="submit" class="btn btn-small" :disabled="busy">Add</button>
     </form>
+
+    <template v-if="gathering">
+      <button type="button" class="link-btn small quiet" :disabled="searching" @click="searchNearby">
+        {{ searching ? "Searching…" : newLabel.trim() ? `Find "${newLabel.trim()}" nearby` : "Find restaurants nearby" }}
+      </button>
+      <p v-if="found && found.length === 0" class="muted small">Nothing found nearby. You can still type a spot in and add it.</p>
+      <ul v-else-if="found" class="list">
+        <li v-for="venue in found" :key="venue.id" class="row">
+          <span>
+            <strong>{{ venue.name }}</strong>
+            <span class="muted small found-address">
+              {{ venue.address }}
+              <a v-if="venue.mapsUrl" :href="venue.mapsUrl" target="_blank" rel="noopener">Map</a>
+            </span>
+          </span>
+          <span v-if="inPoll(venue.name)" class="muted small">In the poll</span>
+          <button v-else type="button" class="btn btn-small" :disabled="busy" @click="addFound(venue.name)">Add</button>
+        </li>
+      </ul>
+    </template>
 
     <p v-if="error" class="error small" role="alert">{{ error }}</p>
   </section>

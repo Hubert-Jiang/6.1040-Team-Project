@@ -1071,3 +1071,8 @@ label.stack {
   background: var(--sunken);
   gap: 0.45rem;
 }
+
+/* a restaurant found by the nearby search: its address sits under its name */
+.found-address {
+  display: block;
+}

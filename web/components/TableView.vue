@@ -836,6 +836,7 @@ async function signOut() {
       <div v-if="isActiveTable(table.status)" class="col">
       <!-- 3. Location Poll (before TableRoster) -->
       <TablePoll
+        :gathering="table?.gathering"
         :poll="poll"
         :loading="pollLoading"
         :busy="pollBusy"

@@ -578,6 +578,7 @@ onUnmounted(() => {
 
     <div v-if="canViewRoster" class="col">
     <TablePoll
+      :gathering="table?.gathering"
       :poll="poll"
       :loading="pollLoading"
       :busy="pollBusy"

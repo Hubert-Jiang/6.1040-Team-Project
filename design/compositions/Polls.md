@@ -23,6 +23,16 @@ Polls.Voting.ClearVote at /api/tables/poll/unvote
 Polls.Editing.RemoveOption at /api/tables/poll/remove
 ```
 
+## Searching for venues to suggest
+
+A participant [searches for venues near the table](reaction:Polls.Searching.SearchVenues) with `session`, `gathering`, and optional `query` text, under exactly the same checks as adding an option, so only the host and seated guests of an active table with an open poll can search. The answer is [the venues near the gathering](former:Polls.Searching.NearbyVenues): the gathering's `area` from `Hosting._getDetails` and the search text go to the [venue lookup](computation:searchVenues), which asks Google Places for up to 5 matching restaurants. Nothing is stored and no poll state changes; a result only becomes a poll option when the participant adds it through `Polls.Editing.AddOption`.
+
+The venue lookup is a direct adapter to an outside service and not a concept, because it is inert: it adds no durable fact and makes no application decision, and a lookup that is switched off, times out, or fails answers an empty list, so the poll keeps working with typed-in options.
+
+```endpoints
+Polls.Searching.SearchVenues at /api/tables/poll/search
+```
+
 ## Selecting a confirmed venue from the poll
 
 A signed-in host [chooses a poll option as the confirmed venue](reaction:Polls.Venue.ChooseVenue) by sending `session`, `gathering`, and `option`. Binding [current time](computation:now), `Sessioning.current` resolves the caller to `viewer` (`UNKNOWN_SESSION`), and `Hosting._getDetails` reads `gathering` (`NO_SUCH_TABLE`). Using [user equality](computation:matchesUser), `viewer` must match the gathering's `host` (`NOT_HOST` otherwise). The endpoint checks [active table check](computation:isActiveTableStatus) (`TABLE_INACTIVE` for `CLOSED` or `CANCELLED`) and [editable poll check](computation:isPollOpen) (`POLL_CLOSED` when `BOOKED` or `confirmedVenue` is already set). It then reads `Polling._getOption` for `option` (refusing `NO_SUCH_OPTION` if missing or in another gathering) and invokes `Hosting.setVenue` with `gathering` and the option's `label`, returning `confirmedVenue` only after `Hosting.setVenue` commits. Under the venue selection from poll obligation, `Polling` is only read and not mutated: if `Hosting.setVenue` refuses (for example `CANNOT_SET_VENUE` on a concurrent status transition) before acknowledgement, neither `Hosting` nor `Polling` changes; once `Hosting.confirmedVenue` commits, subsequent poll mutations observe `confirmedVenue` via [editable poll check](computation:isPollOpen) and refuse `POLL_CLOSED`.
@@ -43,6 +53,9 @@ matchesUser(a: String, b: String) : Flag
 
 isPollOpen(status: String, confirmedVenue?: String) : Flag
   Returns true when status is OPEN or CONFIRMED and confirmedVenue is absent or blank after trimming, otherwise false.
+
+searchVenues(query?: String, area: String) : VenueList
+  Returns up to 5 venues from Google Places matching query near area, or restaurants in general when query is blank. Returns an empty list when no API key is configured, area is blank, or the lookup fails.
 
 canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag
   Returns true when hosting is true or proposedBy equals viewer, otherwise false.

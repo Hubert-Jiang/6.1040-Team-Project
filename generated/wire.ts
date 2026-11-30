@@ -261,6 +261,19 @@ export type AppWire = {
     };
     error: { error: AppWideError | "INVALID_INPUT" | "NOT_AUTHORIZED" | "NOT_PARTICIPANT" | "NO_SUCH_OPTION" | "NO_SUCH_TABLE" | "POLL_CLOSED" | "TABLE_INACTIVE" | "UNKNOWN_SESSION" };
   };
+  "/api/tables/poll/search": {
+    input: {
+      "gathering": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>>;
+      "query"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["searchVenues"]["fn"]>[0], ["query"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+    };
+    output: {
+      "found": {
+        "venues": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["searchVenues"]["fn"]>>, []>>;
+      };
+    };
+    error: { error: AppWideError | "INVALID_INPUT" | "NOT_PARTICIPANT" | "NO_SUCH_TABLE" | "POLL_CLOSED" | "TABLE_INACTIVE" | "UNKNOWN_SESSION" };
+  };
   "/api/tables/poll/unvote": {
     input: {
       "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["clearVote"]>[0], ["scope"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>]>>;
@@ -781,6 +794,19 @@ export type AppWireHttp = {
     };
     output: {
       "removed": true;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/api/tables/poll/search": {
+    input: {
+      "gathering": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>>;
+      "query"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["searchVenues"]["fn"]>[0], ["query"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+    };
+    output: {
+      "found": {
+        "venues": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["searchVenues"]["fn"]>>, []>>;
+      };
     };
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };

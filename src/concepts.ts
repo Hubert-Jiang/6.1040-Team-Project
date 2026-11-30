@@ -9,6 +9,7 @@ import profilingSpec from "@design/concepts/Profiling.md" with { type: "text" };
 import reservingSpec from "@design/concepts/Reserving.md" with { type: "text" };
 import sessioningSpec from "@design/concepts/Sessioning.md" with { type: "text" };
 import { buildPetrockAuthorizationUrl, type PetrockClient } from "./auth/petrock.ts";
+import { searchVenues } from "./venues/places.ts";
 import {
   AuthenticatingConcept,
   EmailConflict,
@@ -245,6 +246,8 @@ export const applicationConceptSet = conceptSet(
     matchesUser: ({ a, b }: { a: string; b: string }) => a === b,
     isPollOpen: ({ status, confirmedVenue }: { status: string; confirmedVenue?: string | null }) =>
       (status === "OPEN" || status === "CONFIRMED") && (confirmedVenue == null || confirmedVenue.trim().length === 0),
+    // a thin adapter over Google Places: it keeps nothing and decides nothing, and answers no venues when the lookup is off or fails
+    searchVenues: ({ query, area }: { query?: string | null; area: string }) => searchVenues({ query: query ?? "", area }),
     canRemovePollOption: ({ hosting, proposedBy, viewer }: { hosting: boolean; proposedBy: string; viewer: string }) =>
       hosting || proposedBy === viewer,
   },

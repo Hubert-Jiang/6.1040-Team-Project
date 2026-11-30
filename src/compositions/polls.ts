@@ -154,6 +154,25 @@ const ViewPoll = endpoint(
   { input: { required: ["session", "gathering"] } },
 );
 
+/** Restaurants near a gathering's area that match the search text, from the Google Places lookup. */
+const NearbyVenues = former("the venues near a gathering", ({ gathering, query }, { area, venues }) =>
+  where(Hosting._getDetails({ gathering }).is({ area }), compute(computations.searchVenues, { query, area }, venues)).form({ venues }),
+);
+
+// searching is open to the same people, under the same conditions, as adding an option, since a result is only useful as one
+const SearchVenues = endpoint(
+  "/api/tables/poll/search",
+  ({ session, gathering, query, now, viewer, host, status, active, hosting, reserved, confirmedVenue, pollOpen }) =>
+    receive({ session, gathering, query })
+      .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: viewer })))
+      .then(
+        ...editablePollBranches({ gathering, viewer, host, status, active, hosting, reserved, confirmedVenue, pollOpen }, (checks) =>
+          checks.then(respond({ found: NearbyVenues({ gathering, query }) })),
+        ),
+      ),
+  { input: { required: ["session", "gathering"], defaults: { query: null } } },
+);
+
 const AddOption = endpoint(
   "/api/tables/poll/add",
   ({ session, gathering, label, now, viewer, option, host, status, active, hosting, reserved, confirmedVenue, pollOpen }) =>
@@ -371,6 +390,7 @@ const ClearVoteOnSeatCancel = reaction(({ gathering, user }) =>
 export const pollsComposition = {
   Viewing: { ViewPoll, PollOptions },
   Editing: { AddOption, RemoveOption },
+  Searching: { SearchVenues, NearbyVenues },
   Voting: { VoteOption, ClearVote },
   Venue: { ChooseVenue },
   Clearing: { ClearVoteOnSeatCancel },
