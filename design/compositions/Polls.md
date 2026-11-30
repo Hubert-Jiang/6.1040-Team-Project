@@ -29,8 +29,13 @@ A participant [searches for venues near the table](reaction:Polls.Searching.Sear
 
 The venue lookup is a direct adapter to an outside service and not a concept, because it is inert: it adds no durable fact and makes no application decision, and a lookup that is switched off, times out, or fails answers an empty list, so the poll keeps working with typed-in options.
 
+A participant can also [ask for venues that suit the group](reaction:Polls.Searching.SuggestVenues) with `session`, `gathering`, and `diners`, the dietary restrictions, budget tiers, and cuisines of the people on the table's roster, under the same checks. The answer is [the venues suggested for the gathering](former:Polls.Searching.GroupVenues): the gathering's `title` and `area` from `Hosting._getDetails` and the `diners` go to the [group suggestion](computation:suggestVenues), which writes up to 3 restaurant searches for the group, runs each through the venue lookup, and answers the `queries` it used with the top venues from each. The searches are written by a language model when one is configured and by a fixed rule otherwise (the most named cuisines, every dietary need at the table, and "cheap" when every stated budget is low), so the feature works without a model.
+
+The `diners` come from the caller, who already sees the same preferences on the roster, and not from `Profiling`, because a composition has no way to gather one row per seated guest into a single computation input. They only shape search text, and the computation drops anything that is not a known dietary tag, a known budget tier, or a short cuisine name before using them, so a caller can change their own suggestions and nothing else.
+
 ```endpoints
 Polls.Searching.SearchVenues at /api/tables/poll/search
+Polls.Searching.SuggestVenues at /api/tables/poll/suggest
 ```
 
 ## Selecting a confirmed venue from the poll
@@ -56,6 +61,9 @@ isPollOpen(status: String, confirmedVenue?: String) : Flag
 
 searchVenues(query?: String, area: String) : VenueList
   Returns up to 5 venues from Google Places matching query near area, or restaurants in general when query is blank. Returns an empty list when no API key is configured, area is blank, or the lookup fails.
+
+suggestVenues(title: String, area: String, diners?: DinerList) : (queries: QueryList, venues: VenueList)
+  Returns up to 3 restaurant searches suited to the diners' dietary restrictions, budget tiers, and cuisines, and the top 2 venues near area for each search without repeats. Unknown tags and oversized entries in diners are ignored. Never fails: with no language model, or an unusable answer from one, the searches come from a fixed rule.
 
 canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag
   Returns true when hosting is true or proposedBy equals viewer, otherwise false.

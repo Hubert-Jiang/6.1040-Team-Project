@@ -237,22 +237,23 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 ## Computations
 
 - `buildPetrockAuthUrl(state: String) : String` — [Auth](../design/compositions/Auth.md), line 39.
-- `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 60.
+- `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 68.
 - `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 61.
 - `hasSession(session?: String) : Flag` — [Auth](../design/compositions/Auth.md), line 33.
 - `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 52.
 - `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
-- `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 54.
+- `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 59.
 - `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 55.
 - `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 58.
-- `matchesUser(a: String, b: String) : Flag` — [Polls](../design/compositions/Polls.md), line 51.
+- `matchesUser(a: String, b: String) : Flag` — [Polls](../design/compositions/Polls.md), line 56.
 - `normalizeReturnTo(raw?: String) : String` — [Auth](../design/compositions/Auth.md), line 36.
 - `now() : DateTime` — [Auth](../design/compositions/Auth.md), line 27.
 - `parseTime(raw: String) : DateTime` — [Gatherings](../design/compositions/Gatherings.md), line 33.
 - `resolveDisplayName(preferredName?: String, accountName?: String, email: String) : String` — [Profiles](../design/compositions/Profiles.md), line 30.
-- `searchVenues(query?: String, area: String) : VenueList` — [Polls](../design/compositions/Polls.md), line 57.
+- `searchVenues(query?: String, area: String) : VenueList` — [Polls](../design/compositions/Polls.md), line 62.
 - `sessionLifetimeMs() : Number` — [Auth](../design/compositions/Auth.md), line 30.
+- `suggestVenues(title: String, area: String, diners?: DinerList) : (queries: QueryList, venues: VenueList)` — [Polls](../design/compositions/Polls.md), line 65.
 - `testAccountAffiliation(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 54.
 - `testAccountEmail(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 48.
 - `testAccountExternalId(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 45.
@@ -424,6 +425,20 @@ Former "the venues near a gathering" — inputs (gathering, query); bindings (ar
   a record of
     where Hosting._getDetails (gathering) has (area)
     where venues is searchVenues (area, query)
+    venues
+```
+
+### the venues suggested for a gathering
+
+Authored path: `Polls.Searching.GroupVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+
+```former
+Former "the venues suggested for a gathering" — inputs (gathering, diners); bindings (title, area, queries, venues); promises exactly one record — forms:
+  a record of
+    where Hosting._getDetails (gathering) has (area, title)
+    where (queries, venues) is suggestVenues (area, diners, title)
+    queries
     venues
 ```
 
@@ -1124,7 +1139,7 @@ then
 ### Polls.Clearing.ClearVoteOnSeatCancel
 
 Authored path: `Polls.Clearing.ClearVoteOnSeatCancel`.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 51.
 
 ```reaction
 when Reserving.cancel (resource: gathering, user)
@@ -1591,7 +1606,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 33.
+- Covered by [Polls](../design/compositions/Polls.md), line 37.
 
 ```reaction
 when RequestBoundary.request (gathering, path: "/api/tables/poll/search", query, requestId, session)
@@ -1605,7 +1620,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 33.
+- Covered by [Polls](../design/compositions/Polls.md), line 37.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1627,7 +1642,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 33.
+- Covered by [Polls](../design/compositions/Polls.md), line 37.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1642,7 +1657,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 33.
+- Covered by [Polls](../design/compositions/Polls.md), line 37.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1663,7 +1678,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 33.
+- Covered by [Polls](../design/compositions/Polls.md), line 37.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1685,7 +1700,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 33.
+- Covered by [Polls](../design/compositions/Polls.md), line 37.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1709,7 +1724,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 33.
+- Covered by [Polls](../design/compositions/Polls.md), line 37.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1733,7 +1748,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 33.
+- Covered by [Polls](../design/compositions/Polls.md), line 37.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1746,11 +1761,170 @@ then
   RequestBoundary.respond (error: "TABLE_INACTIVE", requestId)
 ```
 
+### Polls.Searching.SuggestVenues
+
+Authored path: `Polls.Searching.SuggestVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+- Covered by [Polls](../design/compositions/Polls.md), line 38.
+
+```reaction
+when RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
+where
+  now is now
+then
+  Sessioning.current (now, session)
+```
+
+### Polls.Searching.SuggestVenues:host-open#2
+
+Authored path: `Polls.Searching.SuggestVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+- Covered by [Polls](../design/compositions/Polls.md), line 38.
+
+```reaction
+when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
+where
+  earlier, RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
+  Hosting._getDetails (gathering) has (host, status)
+  active is isActiveTableStatus (status)
+  active is among [true]
+  hosting is matchesUser (a: host, b: viewer)
+  hosting is among [true]
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  pollOpen is isPollOpen (confirmedVenue, status)
+  pollOpen is among [true]
+then
+  RequestBoundary.respond (requestId, suggested: former "the venues suggested for a gathering" with (diners, gathering))
+```
+
+### Polls.Searching.SuggestVenues:no-such-table#2
+
+Authored path: `Polls.Searching.SuggestVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+- Covered by [Polls](../design/compositions/Polls.md), line 38.
+
+```reaction
+when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
+where
+  earlier, RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
+  no Hosting._getDetails (gathering)
+then
+  RequestBoundary.respond (error: "NO_SUCH_TABLE", requestId)
+```
+
+### Polls.Searching.SuggestVenues:not-participant#2
+
+Authored path: `Polls.Searching.SuggestVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+- Covered by [Polls](../design/compositions/Polls.md), line 38.
+
+```reaction
+when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
+where
+  earlier, RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
+  Hosting._getDetails (gathering) has (host, status)
+  active is isActiveTableStatus (status)
+  active is among [true]
+  hosting is matchesUser (a: host, b: viewer)
+  hosting is among [false]
+  Reserving._hasReservation (resource: gathering, user: viewer) has (reserved)
+  reserved is among [false]
+then
+  RequestBoundary.respond (error: "NOT_PARTICIPANT", requestId)
+```
+
+### Polls.Searching.SuggestVenues:poll-closed-host#2
+
+Authored path: `Polls.Searching.SuggestVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+- Covered by [Polls](../design/compositions/Polls.md), line 38.
+
+```reaction
+when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
+where
+  earlier, RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
+  Hosting._getDetails (gathering) has (host, status)
+  active is isActiveTableStatus (status)
+  active is among [true]
+  hosting is matchesUser (a: host, b: viewer)
+  hosting is among [true]
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  pollOpen is isPollOpen (confirmedVenue, status)
+  pollOpen is among [false]
+then
+  RequestBoundary.respond (error: "POLL_CLOSED", requestId)
+```
+
+### Polls.Searching.SuggestVenues:poll-closed-seated#2
+
+Authored path: `Polls.Searching.SuggestVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+- Covered by [Polls](../design/compositions/Polls.md), line 38.
+
+```reaction
+when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
+where
+  earlier, RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
+  Hosting._getDetails (gathering) has (host, status)
+  active is isActiveTableStatus (status)
+  active is among [true]
+  hosting is matchesUser (a: host, b: viewer)
+  hosting is among [false]
+  Reserving._hasReservation (resource: gathering, user: viewer) has (reserved)
+  reserved is among [true]
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  pollOpen is isPollOpen (confirmedVenue, status)
+  pollOpen is among [false]
+then
+  RequestBoundary.respond (error: "POLL_CLOSED", requestId)
+```
+
+### Polls.Searching.SuggestVenues:seated-open#2
+
+Authored path: `Polls.Searching.SuggestVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+- Covered by [Polls](../design/compositions/Polls.md), line 38.
+
+```reaction
+when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
+where
+  earlier, RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
+  Hosting._getDetails (gathering) has (host, status)
+  active is isActiveTableStatus (status)
+  active is among [true]
+  hosting is matchesUser (a: host, b: viewer)
+  hosting is among [false]
+  Reserving._hasReservation (resource: gathering, user: viewer) has (reserved)
+  reserved is among [true]
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  pollOpen is isPollOpen (confirmedVenue, status)
+  pollOpen is among [true]
+then
+  RequestBoundary.respond (requestId, suggested: former "the venues suggested for a gathering" with (diners, gathering))
+```
+
+### Polls.Searching.SuggestVenues:table-inactive#2
+
+Authored path: `Polls.Searching.SuggestVenues`.
+- Covered by [Polls](../design/compositions/Polls.md), line 32.
+- Covered by [Polls](../design/compositions/Polls.md), line 38.
+
+```reaction
+when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
+where
+  earlier, RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
+  Hosting._getDetails (gathering) has (status)
+  active is isActiveTableStatus (status)
+  active is among [false]
+then
+  RequestBoundary.respond (error: "TABLE_INACTIVE", requestId)
+```
+
 ### Polls.Venue.ChooseVenue
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
-- Covered by [Polls](../design/compositions/Polls.md), line 41.
+- Covered by [Polls](../design/compositions/Polls.md), line 43.
+- Covered by [Polls](../design/compositions/Polls.md), line 46.
 
 ```reaction
 when RequestBoundary.request (gathering, option, path: "/api/tables/poll/choose-venue", requestId, session)
@@ -1763,8 +1937,8 @@ then
 ### Polls.Venue.ChooseVenue:choose-venue#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
-- Covered by [Polls](../design/compositions/Polls.md), line 41.
+- Covered by [Polls](../design/compositions/Polls.md), line 43.
+- Covered by [Polls](../design/compositions/Polls.md), line 46.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -1786,8 +1960,8 @@ then
 ### Polls.Venue.ChooseVenue:choose-venue#3
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
-- Covered by [Polls](../design/compositions/Polls.md), line 41.
+- Covered by [Polls](../design/compositions/Polls.md), line 43.
+- Covered by [Polls](../design/compositions/Polls.md), line 46.
 
 ```reaction
 when Hosting.setVenue (confirmedVenue: label, gathering), asked by Polls.Venue.ChooseVenue:choose-venue#2
@@ -1800,8 +1974,8 @@ then
 ### Polls.Venue.ChooseVenue:no-such-option#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
-- Covered by [Polls](../design/compositions/Polls.md), line 41.
+- Covered by [Polls](../design/compositions/Polls.md), line 43.
+- Covered by [Polls](../design/compositions/Polls.md), line 46.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -1823,8 +1997,8 @@ then
 ### Polls.Venue.ChooseVenue:no-such-table#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
-- Covered by [Polls](../design/compositions/Polls.md), line 41.
+- Covered by [Polls](../design/compositions/Polls.md), line 43.
+- Covered by [Polls](../design/compositions/Polls.md), line 46.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -1838,8 +2012,8 @@ then
 ### Polls.Venue.ChooseVenue:not-host#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
-- Covered by [Polls](../design/compositions/Polls.md), line 41.
+- Covered by [Polls](../design/compositions/Polls.md), line 43.
+- Covered by [Polls](../design/compositions/Polls.md), line 46.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -1855,8 +2029,8 @@ then
 ### Polls.Venue.ChooseVenue:poll-closed#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
-- Covered by [Polls](../design/compositions/Polls.md), line 41.
+- Covered by [Polls](../design/compositions/Polls.md), line 43.
+- Covered by [Polls](../design/compositions/Polls.md), line 46.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -1877,8 +2051,8 @@ then
 ### Polls.Venue.ChooseVenue:table-inactive#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
-- Covered by [Polls](../design/compositions/Polls.md), line 41.
+- Covered by [Polls](../design/compositions/Polls.md), line 43.
+- Covered by [Polls](../design/compositions/Polls.md), line 46.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -3485,6 +3659,7 @@ not listed here have no explicit input contract.
 - `/api/tables/poll/choose-venue` — requires `session`, `gathering`, `option`
 - `/api/tables/poll/remove` — requires `session`, `gathering`, `option`
 - `/api/tables/poll/search` — requires `session`, `gathering`; fills `query` with null when absent
+- `/api/tables/poll/suggest` — requires `session`, `gathering`; fills `diners` with null when absent
 - `/api/tables/poll/unvote` — requires `session`, `gathering`
 - `/api/tables/poll/vote` — requires `session`, `gathering`, `option`
 - `/api/tables/profiles` — requires `session`, `gathering`

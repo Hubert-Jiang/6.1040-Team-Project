@@ -102,6 +102,8 @@ const props = defineProps<{
   embedded?: boolean;
   // the table this poll belongs to, which turns on the nearby restaurant search
   gathering?: string;
+  // the dining preferences of everyone on the roster, which the group suggestions are written from
+  diners?: readonly { dietaryRestrictions?: readonly string[] | null; budgetPreferences?: readonly string[] | null; cuisinePreferences?: readonly string[] | null }[];
 }>();
 
 const emit = defineEmits<{
@@ -124,15 +126,36 @@ function confirmVenue(option: string) {
 // restaurants found near the table for the text typed so far. null until a search has run
 const found = ref<{ id: string; name: string; address: string; mapsUrl: string }[] | null>(null);
 const searching = ref(false);
+// the searches behind the last group suggestion, shown so people can see why these places came up
+const usedQueries = ref<string[]>([]);
 const inPoll = (name: string) => Boolean(props.poll?.options.some((opt) => opt.label.trim().toLowerCase() === name.trim().toLowerCase()));
 
 /** Looks up restaurants near the table that match what is typed, or restaurants in general when the box is empty. */
 async function searchNearby() {
   if (searching.value || !props.gathering) return;
   searching.value = true;
+  usedQueries.value = [];
   try {
     const result = await client.api.tables.poll.search({ session: getStoredSession() ?? "", gathering: props.gathering, query: newLabel.value.trim() });
     found.value = "error" in result ? [] : [...result.found.venues];
+  } finally {
+    searching.value = false;
+  }
+}
+
+/** Asks for restaurants that suit everyone on the roster, based on their dining profiles. */
+async function suggestForGroup() {
+  if (searching.value || !props.gathering) return;
+  searching.value = true;
+  try {
+    const diners = (props.diners ?? []).map(({ dietaryRestrictions, budgetPreferences, cuisinePreferences }) => ({
+      dietaryRestrictions: [...(dietaryRestrictions ?? [])],
+      budgetPreferences: [...(budgetPreferences ?? [])],
+      cuisinePreferences: [...(cuisinePreferences ?? [])],
+    }));
+    const result = await client.api.tables.poll.suggest({ session: getStoredSession() ?? "", gathering: props.gathering, diners });
+    found.value = "error" in result ? [] : [...result.suggested.venues];
+    usedQueries.value = "error" in result ? [] : [...result.suggested.queries];
   } finally {
     searching.value = false;
   }
@@ -302,9 +325,13 @@ watch(
     </form>
 
     <template v-if="gathering">
-      <button type="button" class="link-btn small quiet" :disabled="searching" @click="searchNearby">
-        {{ searching ? "Searching…" : newLabel.trim() ? `Find "${newLabel.trim()}" nearby` : "Find restaurants nearby" }}
-      </button>
+      <div class="row find-row">
+        <button type="button" class="link-btn small" :disabled="searching" @click="searchNearby">
+          {{ searching ? "Searching…" : newLabel.trim() ? `Find "${newLabel.trim()}" nearby` : "Find restaurants nearby" }}
+        </button>
+        <button v-if="diners?.length" type="button" class="link-btn small" :disabled="searching" @click="suggestForGroup">Suggest for this group</button>
+      </div>
+      <p v-if="usedQueries.length" class="muted small">Based on everyone's profiles, searched for: {{ usedQueries.join(", ") }}</p>
       <p v-if="found && found.length === 0" class="muted small">Nothing found nearby. You can still type a spot in and add it.</p>
       <ul v-else-if="found" class="list">
         <li v-for="venue in found" :key="venue.id" class="row">

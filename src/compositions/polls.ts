@@ -173,6 +173,28 @@ const SearchVenues = endpoint(
   { input: { required: ["session", "gathering"], defaults: { query: null } } },
 );
 
+/** Restaurants picked for the people at a gathering, with the searches that found them. */
+const GroupVenues = former("the venues suggested for a gathering", ({ gathering, diners }, { title, area, queries, venues }) =>
+  where(Hosting._getDetails({ gathering }).is({ title, area }), compute(computations.suggestVenues, { title, area, diners }, { queries, venues })).form({
+    queries,
+    venues,
+  }),
+);
+
+// the same people who can add an option can ask for suggestions. the preferences come from the roster the caller already sees
+const SuggestVenues = endpoint(
+  "/api/tables/poll/suggest",
+  ({ session, gathering, diners, now, viewer, host, status, active, hosting, reserved, confirmedVenue, pollOpen }) =>
+    receive({ session, gathering, diners })
+      .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: viewer })))
+      .then(
+        ...editablePollBranches({ gathering, viewer, host, status, active, hosting, reserved, confirmedVenue, pollOpen }, (checks) =>
+          checks.then(respond({ suggested: GroupVenues({ gathering, diners }) })),
+        ),
+      ),
+  { input: { required: ["session", "gathering"], defaults: { diners: null } } },
+);
+
 const AddOption = endpoint(
   "/api/tables/poll/add",
   ({ session, gathering, label, now, viewer, option, host, status, active, hosting, reserved, confirmedVenue, pollOpen }) =>
@@ -390,7 +412,7 @@ const ClearVoteOnSeatCancel = reaction(({ gathering, user }) =>
 export const pollsComposition = {
   Viewing: { ViewPoll, PollOptions },
   Editing: { AddOption, RemoveOption },
-  Searching: { SearchVenues, NearbyVenues },
+  Searching: { SearchVenues, NearbyVenues, SuggestVenues, GroupVenues },
   Voting: { VoteOption, ClearVote },
   Venue: { ChooseVenue },
   Clearing: { ClearVoteOnSeatCancel },

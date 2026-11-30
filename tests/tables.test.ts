@@ -568,6 +568,22 @@ test("the host and seated guests can search for venues near the table's area, an
     // someone with no seat cannot use the table to run searches
     expect("error" in (await search(cal.session, "pho"))).toBe(true);
     expect(asked).toHaveLength(2);
+
+    // a group suggestion writes its searches from the roster's preferences and runs each one
+    const suggested = await client.api.tables.poll.suggest({
+      session: bea.session,
+      gathering: table.gathering,
+      diners: [
+        { dietaryRestrictions: ["VEGETARIAN"], budgetPreferences: ["BUDGET"], cuisinePreferences: ["Thai"] },
+        { dietaryRestrictions: ["NOT_A_TAG"], budgetPreferences: ["BUDGET"], cuisinePreferences: ["thai", "Ramen"] },
+      ],
+    });
+    if ("error" in suggested) throw new Error(suggested.error);
+    expect(suggested.suggested.queries).toEqual(["cheap vegetarian-friendly thai restaurant", "cheap vegetarian-friendly ramen restaurant"]);
+    expect(asked.slice(2)).toEqual(["cheap vegetarian-friendly thai restaurant near Central Square", "cheap vegetarian-friendly ramen restaurant near Central Square"]);
+    // both searches found the same place, which is only listed once
+    expect(suggested.suggested.venues).toHaveLength(1);
+    expect("error" in (await client.api.tables.poll.suggest({ session: cal.session, gathering: table.gathering, diners: [] }))).toBe(true);
   } finally {
     globalThis.fetch = realFetch;
     if (oldKey === undefined) delete process.env.GOOGLE_PLACES_API_KEY;

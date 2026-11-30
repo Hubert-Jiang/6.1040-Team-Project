@@ -1076,3 +1076,10 @@ label.stack {
 .found-address {
   display: block;
 }
+
+/* the two ways to look for a restaurant, side by side under the suggest box */
+.find-row {
+  justify-content: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}

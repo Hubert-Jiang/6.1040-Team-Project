@@ -837,6 +837,7 @@ async function signOut() {
       <!-- 3. Location Poll (before TableRoster) -->
       <TablePoll
         :gathering="table?.gathering"
+        :diners="roster ? [roster.host, ...roster.seated] : []"
         :poll="poll"
         :loading="pollLoading"
         :busy="pollBusy"
