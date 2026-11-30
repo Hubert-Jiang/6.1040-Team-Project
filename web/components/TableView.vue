@@ -10,6 +10,7 @@ import TablePoll, {
   type PollActionKind,
   type TablePollData,
 } from "./TablePoll.vue";
+import HostSteps from "./HostSteps.vue";
 import TableRoster, { type TableRosterData } from "./TableRoster.vue";
 
 interface Table {
@@ -461,6 +462,11 @@ async function signOut() {
         <div>RSVPs close {{ shown(table.cutoffTime) }}</div>
       </div>
       <p v-if="table.details">{{ table.details }}</p>
+      <HostSteps :status="table.status">
+        <template v-if="table.status === 'OPEN'">Guests see this as unconfirmed. Confirm it before RSVPs close, or it closes.</template>
+        <template v-else-if="table.status === 'CONFIRMED'">Guests see you've confirmed. Book the table and mark it booked.</template>
+        <template v-else>Guests see that you've booked the table.</template>
+      </HostSteps>
       <div class="seats">
         <div class="row">
           <span class="seat-count">{{ table.reservedCount }} of {{ table.capacity }} <small>guest spots taken</small></span>

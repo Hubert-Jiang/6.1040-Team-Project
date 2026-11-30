@@ -344,6 +344,9 @@ export type AppWire = {
       "details": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["details"]>>;
       "endTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["endTime"]>>;
       "gathering": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>[0], ["resource"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Linking"]["_resolve"]>>>, ["target"]>]>>;
+      "host": {
+        "name": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["firstName"]["fn"]>>, []>>;
+      };
       "locked": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["locked"]>>;
       "remaining": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["remaining"]>>;
       "reservedCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["reservedCount"]>>;
@@ -853,6 +856,9 @@ export type AppWireHttp = {
       "details": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["details"]>>;
       "endTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["endTime"]>>;
       "gathering": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>[0], ["resource"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Linking"]["_resolve"]>>>, ["target"]>]>>;
+      "host": {
+        "name": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["firstName"]["fn"]>>, []>>;
+      };
       "locked": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["locked"]>>;
       "remaining": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["remaining"]>>;
       "reservedCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["reservedCount"]>>;

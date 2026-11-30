@@ -408,6 +408,33 @@ label.stack {
   border-color: var(--ink);
 }
 
+/* how far the host has followed through: an outline is not yet, ink is done */
+.host-steps ol {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0 0 0.3rem;
+  padding: 0;
+  list-style: none;
+}
+
+.host-steps li {
+  flex: 1;
+  padding: 0.25rem 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.host-steps li.done {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
 /* where the guest stands: dashed is tentative, filled is held, ink is locked in */
 
 .commit {

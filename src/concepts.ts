@@ -215,6 +215,11 @@ export const applicationConceptSet = conceptSet(
       label == null || (typeof label === "string" && label.trim().length <= 80),
     isAcceptingGuests: ({ status, locked, cutoffTime, now }: { status: string; locked: boolean; cutoffTime: Date; now: Date }) =>
       (status === "OPEN" || status === "CONFIRMED") && !locked && now.getTime() <= new Date(cutoffTime).getTime(),
+    firstName: ({ preferredName, accountName }: { preferredName?: string | null; accountName?: string | null }) => {
+      // the first word of the name they chose, else of their account name. no email fallback, since this is shown to anyone with the link
+      const name = (typeof preferredName === "string" && preferredName.trim()) || (typeof accountName === "string" && accountName.trim()) || "";
+      return name.split(/\s+/)[0] || "Someone";
+    },
     resolveDisplayName: ({
       preferredName,
       accountName,

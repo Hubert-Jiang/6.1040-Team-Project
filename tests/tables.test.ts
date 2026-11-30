@@ -426,3 +426,28 @@ test("the guest test account is a second demo user next to the test student", as
   expect(guest.email).toBe("test-guest@mit.edu");
   expect(guest.user).not.toBe(student.user);
 });
+
+test("a table's link shows the host's first name, preferring the name they chose, and never their email or the guests", async () => {
+  const { user } = await new AuthenticatingConcept(database).authenticate({ externalId: "maya", email: "mayac@mit.edu", name: "Maya Chen" });
+  const { session } = await new SessioningConcept(database).start({ subject: user, lifetime: 60 * 60_000, now: new Date() });
+  const created = await createTable(session);
+  const guest = await signIn("guest@mit.edu");
+  await client.api.tables.accept({ session: guest.session, token: created.token });
+
+  const view = await client.api.tables.view({ token: created.token });
+  if ("error" in view) throw new Error(view.error);
+  expect(view.host).toEqual({ name: "Maya" });
+  expect(JSON.stringify(view)).not.toContain("@mit.edu");
+
+  await client.api.profiles.save({ session, preferredName: "May", dietaryRestrictions: [], budgetPreferences: [], cuisinePreferences: [] });
+  const renamed = await client.api.tables.view({ token: created.token });
+  if ("error" in renamed) throw new Error(renamed.error);
+  expect(renamed.host).toEqual({ name: "May" });
+
+  // a host with no name on their account is not shown by email
+  const noName = await signIn("noname@mit.edu");
+  const other = await createTable(noName.session);
+  const anonymous = await client.api.tables.view({ token: other.token });
+  if ("error" in anonymous) throw new Error(anonymous.error);
+  expect(anonymous.host).toEqual({ name: "Someone" });
+});

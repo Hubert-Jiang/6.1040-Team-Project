@@ -10,6 +10,7 @@ import TablePoll, {
   type PollActionKind,
   type TablePollData,
 } from "./TablePoll.vue";
+import HostSteps from "./HostSteps.vue";
 import TableRoster, { type TableRosterData } from "./TableRoster.vue";
 
 interface TableDetails {
@@ -28,6 +29,7 @@ interface TableDetails {
   remaining: number;
   waitlistCount: number;
   locked: boolean;
+  host: { name: string };
 }
 
 const route = useRoute();
@@ -470,6 +472,7 @@ onUnmounted(() => {
             <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
           </div>
           <div class="muted">{{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template></div>
+          <div v-if="!hosting">Hosted by <strong>{{ table.host.name }}</strong></div>
         </div>
         <div class="muted meta">
           <div>{{ when(table.startTime) }} to {{ when(table.endTime) }}</div>
@@ -478,6 +481,12 @@ onUnmounted(() => {
           <div v-if="table.scope">Only for @{{ table.scope }} emails</div>
         </div>
         <p v-if="table.details">{{ table.details }}</p>
+
+        <HostSteps v-if="!hosting" :status="table.status">
+          <template v-if="table.status === 'OPEN'">{{ table.host.name }} is still gathering people and hasn't confirmed yet.</template>
+          <template v-else-if="table.status === 'CONFIRMED'">{{ table.host.name }} confirmed this is happening and will book the table next.</template>
+          <template v-else>{{ table.host.name }} booked the table<template v-if="table.confirmedVenue"> at {{ table.confirmedVenue }}</template>.</template>
+        </HostSteps>
 
         <div class="seats">
           <div class="row">

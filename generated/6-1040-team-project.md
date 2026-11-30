@@ -236,9 +236,10 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 - `buildPetrockAuthUrl(state: String) : String` — [Auth](../design/compositions/Auth.md), line 39.
 - `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 47.
+- `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 61.
 - `hasSession(session?: String) : Flag` — [Auth](../design/compositions/Auth.md), line 33.
 - `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 52.
-- `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 61.
+- `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
 - `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 44.
 - `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 55.
@@ -295,6 +296,21 @@ Former "a participant's profile" — inputs (user); bindings (email, accountName
     preferredName
     user
     walkPreferenceMinutes
+```
+
+### a person's first name
+
+Authored path: `Tables.Viewing.FirstName`.
+- Covered by [Tables](../design/compositions/Tables.md), line 18.
+
+```former
+Former "a person's first name" — inputs (user); bindings (accountName, preferredName, name); promises exactly one record — forms:
+  a record of
+    where Authenticating._getUser (user)
+    where whether Authenticating._getUser (user) has (name: accountName)
+    where whether Profiling._getProfile (user) has (preferredName)
+    where name is firstName (accountName, preferredName)
+    name
 ```
 
 ### a table's links
@@ -3119,10 +3135,10 @@ when RequestBoundary.request (path: "/api/tables/view", requestId, token)
 where
   now is now
   Linking._resolve (now, token) has (target: gathering)
-  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, scope, startTime, status, title)
+  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host, scope, startTime, status, title)
   Reserving._getAvailability (resource: gathering) has (capacity, locked, remaining, reservedCount, waitlistCount)
 then
-  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, gathering, locked, remaining, requestId, reservedCount, scope, startTime, status, title, waitlistCount)
+  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, gathering, host: former "a person's first name" with (user: host), locked, remaining, requestId, reservedCount, scope, startTime, status, title, waitlistCount)
 ```
 
 ### Tables.Viewing.ViewTable:link-unknown

@@ -15,7 +15,7 @@ Tables.Hosting.MyTables at /api/tables/mine
 
 ## Viewing a table by link
 
-Anyone holding a link token can [view the table](reaction:Tables.Viewing.ViewTable) without signing in. Binding [current time](computation:now), `Linking._resolve` turns an active, unexpired token into its gathering; the endpoint then answers the gathering's details from `Hosting._getDetails` (title, status, times, details, scope, area, and confirmed venue) and the live seat counts from `Reserving._getAvailability` (capacity, reserved count, remaining seats, waitlist count, and whether seats are locked). A revoked, expired, or made-up token answers `LINK_NOT_FOUND` and reveals nothing about any table.
+Anyone holding a link token can [view the table](reaction:Tables.Viewing.ViewTable) without signing in. Binding [current time](computation:now), `Linking._resolve` turns an active, unexpired token into its gathering; the endpoint then answers the gathering's details from `Hosting._getDetails` (title, status, times, details, scope, area, and confirmed venue) and the live seat counts from `Reserving._getAvailability` (capacity, reserved count, remaining seats, waitlist count, and whether seats are locked). It also answers the `host` as [a person's first name](former:Tables.Viewing.FirstName), so a guest can see whose table it is before joining: the [first name](computation:firstName) of the host's preferred name from `Profiling._getProfile` when they set one, and otherwise of their account name from `Authenticating._getUser`, never their email. The guests at the table are not named here. A revoked, expired, or made-up token answers `LINK_NOT_FOUND` and reveals nothing about any table.
 
 ```endpoints
 Tables.Viewing.ViewTable at /api/tables/view
@@ -57,6 +57,9 @@ isValidCapacity(capacity?: Number) : Flag
 
 isValidLabel(label?: String) : Flag
   Returns true when label is absent or trimmed label is at most 80 characters, otherwise false.
+
+firstName(preferredName?: String, accountName?: String) : String
+  Returns the first word of preferredName when it is not blank, otherwise the first word of accountName, otherwise "Someone".
 
 isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag
   Returns true when status is OPEN or CONFIRMED, locked is false, and now is not after cutoffTime, otherwise false.
