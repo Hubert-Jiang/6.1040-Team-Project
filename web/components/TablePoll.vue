@@ -98,6 +98,7 @@ const props = defineProps<{
   loading?: boolean;
   busy?: boolean;
   error?: string;
+  embedded?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -163,11 +164,13 @@ watch(
 </script>
 
 <template>
-  <section v-if="showErrorOnly" class="card stack">
+  <p v-if="embedded && loading && !poll" class="muted">Loading poll…</p>
+
+  <section v-else-if="showErrorOnly" :class="embedded ? 'stack' : 'card stack'">
     <p class="error" role="alert">{{ error }}</p>
   </section>
 
-  <details v-else-if="showClosedSummary && poll" class="card poll-summary">
+  <details v-else-if="showClosedSummary && poll" :class="embedded ? 'poll-summary' : 'card poll-summary'" :open="embedded || undefined">
     <summary class="poll-summary-toggle">
       {{ poll.confirmedVenue ? `Location poll · Venue set: ${poll.confirmedVenue}` : "Location poll closed" }}
     </summary>
@@ -184,11 +187,15 @@ watch(
     </div>
   </details>
 
-  <section v-else-if="showOpenPoll && poll" class="card stack">
+  <section v-else-if="showOpenPoll && poll" :class="embedded ? 'stack' : 'card stack'">
     <div>
       <strong>Location poll</strong>
       <div class="muted small">
-        {{ poll.options.length > 0 ? "Vote on where to go" : "No locations yet — suggest a spot below." }}
+        {{
+          poll.options.length > 0
+            ? "Vote on where to go — seated guests can suggest spots too."
+            : "No spots yet — add an option below or let seated guests pitch ideas."
+        }}
       </div>
     </div>
 
