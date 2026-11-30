@@ -250,7 +250,7 @@ async function signOut() {
 <template>
   <main class="shell stack">
     <section class="card stack">
-      <RouterLink :to="backTo" class="muted">← {{ backLabel }}</RouterLink>
+      <RouterLink :to="backTo" class="muted back">← {{ backLabel }}</RouterLink>
       <div>
         <strong class="title">Dining profile</strong>
         <p class="muted small">All fields are optional. Hosts and seated tablemates can see your preferences on active tables.</p>
@@ -379,7 +379,7 @@ async function signOut() {
           <button type="submit" class="btn btn-primary" :disabled="busy">
             {{ busy ? "Saving…" : "Save profile" }}
           </button>
-          <button type="button" class="btn" :disabled="busy" @click="clearProfile">
+          <button type="button" class="link-btn danger small quiet" :disabled="busy" @click="clearProfile">
             Clear profile
           </button>
 

@@ -442,7 +442,7 @@ onUnmounted(() => {
 <template>
   <main class="shell stack">
     <section class="card stack">
-      <RouterLink v-if="signedIn" to="/" class="muted">← Your tables</RouterLink>
+      <RouterLink v-if="signedIn" to="/" class="muted back">← Your tables</RouterLink>
 
       <template v-if="notFound">
         <strong>This link doesn't work</strong>
@@ -451,10 +451,13 @@ onUnmounted(() => {
 
       <template v-else-if="table">
         <div>
-          <strong class="title">{{ table.title }}</strong>
+          <div class="row">
+            <strong class="title">{{ table.title }}</strong>
+            <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+          </div>
           <div class="muted">{{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template></div>
         </div>
-        <div class="muted">
+        <div class="muted meta">
           <div>{{ when(table.startTime) }} to {{ when(table.endTime) }}</div>
           <div>RSVP by {{ when(table.cutoffTime) }}</div>
           <div v-if="table.scope">Only for @{{ table.scope }} emails</div>
@@ -462,26 +465,43 @@ onUnmounted(() => {
         <p v-if="table.details">{{ table.details }}</p>
 
         <div class="seats">
-          <strong>{{ table.remaining }} of {{ table.capacity }} seats left</strong>
-          <span v-if="table.waitlistCount" class="muted"> · {{ table.waitlistCount }} on the waitlist</span>
-          <div v-if="table.status !== 'OPEN' && table.status !== 'CONFIRMED'" class="muted">This table is {{ table.status.toLowerCase() }}.</div>
-          <div v-else-if="table.locked" class="muted">Seats are locked.</div>
+          <div class="row">
+            <span class="seat-count">{{ table.remaining }} of {{ table.capacity }} <small>seats left</small></span>
+            <span v-if="table.locked" class="status status-locked">Locked</span>
+          </div>
+          <div :class="['pips', { locked: table.locked }]" aria-hidden="true">
+            <span v-for="n in table.capacity" :key="n" :class="['pip', { taken: n <= table.capacity - table.remaining }]" />
+          </div>
+          <div v-if="table.waitlistCount" class="muted">{{ table.waitlistCount }} on the waitlist</div>
         </div>
 
         <template v-if="hosting">
           <p v-if="hostAcceptAttempted" class="error">You're hosting this table, so no seat was accepted.</p>
-          <p v-else class="muted">You're hosting this table.</p>
+          <p v-else class="commit commit-host"><strong>You're hosting this table.</strong></p>
           <RouterLink class="btn" :to="`/tables/${table.gathering}`">Manage this table and its links</RouterLink>
         </template>
 
         <template v-else-if="seated">
-          <p><strong>You have a seat.</strong></p>
-          <button type="button" class="btn" :disabled="busy" @click="withdraw">Withdraw</button>
+          <p v-if="!isActiveTable(table.status)" class="muted">You had a seat at this table.</p>
+          <p v-else-if="table.locked" class="commit commit-locked">
+            <strong>✓ You're locked in.</strong>
+            <span class="small">RSVPs have closed and your seat is final.</span>
+          </p>
+          <template v-else>
+            <p class="commit commit-seated">
+              <strong>✓ You have a seat.</strong>
+              <span class="small">You can give it up until RSVPs close on {{ when(table.cutoffTime) }}. After that it's locked in.</span>
+            </p>
+            <button type="button" class="link-btn small quiet" :disabled="busy" @click="withdraw">Give up my seat</button>
+          </template>
         </template>
 
         <template v-else-if="waitlisted">
-          <p><strong>You're #{{ place?.position }} on the waitlist.</strong> You'll get the next seat that frees up.</p>
-          <button type="button" class="btn" :disabled="busy" @click="withdraw">Leave the waitlist</button>
+          <p class="commit commit-waitlist">
+            <strong>You're #{{ place?.position }} on the waitlist.</strong>
+            <span class="small">No seat yet. You'll get the next one that frees up.</span>
+          </p>
+          <button type="button" class="link-btn small quiet" :disabled="busy" @click="withdraw">Leave the waitlist</button>
         </template>
 
         <template v-else>

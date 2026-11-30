@@ -100,7 +100,7 @@ function hasPreferences(participant: RosterParticipant): boolean {
         <li v-for="entry in entries" :key="`${entry.role}-${entry.user}`" class="roster-item">
           <div class="row">
             <strong>{{ entry.displayName }}</strong>
-            <span class="badge">{{ entry.role }}</span>
+            <span :class="['badge', `badge-${entry.role.toLowerCase()}`]">{{ entry.role }}</span>
           </div>
 
           <template v-if="hasPreferences(entry)">

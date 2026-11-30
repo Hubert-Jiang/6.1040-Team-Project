@@ -103,15 +103,18 @@ async function signOut() {
     <section class="card stack">
       <div class="row">
         <div>
-          <strong>My tables</strong>
+          <strong class="title">My tables</strong>
           <div v-if="authState.user" class="muted">{{ shownName }}</div>
         </div>
         <RouterLink to="/profile" class="link-btn small">Dining profile</RouterLink>
       </div>
       <p v-if="tables.length === 0" class="muted">You have not created a table yet.</p>
-      <RouterLink v-for="table in tables" :key="table.gathering" class="btn" :to="`/tables/${table.gathering}`">
-        {{ table.title }}
-        <span class="muted">· {{ table.status }} · {{ shown(table.startTime) }}</span>
+      <RouterLink v-for="table in tables" :key="table.gathering" class="table-link" :to="`/tables/${table.gathering}`">
+        <span class="row">
+          <strong>{{ table.title }}</strong>
+          <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+        </span>
+        <span class="muted">{{ shown(table.startTime) }}</span>
       </RouterLink>
     </section>
 
@@ -129,6 +132,6 @@ async function signOut() {
       <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
     </form>
 
-    <button type="button" class="btn" @click="signOut">Sign out</button>
+    <button type="button" class="link-btn small quiet" @click="signOut">Sign out</button>
   </main>
 </template>
