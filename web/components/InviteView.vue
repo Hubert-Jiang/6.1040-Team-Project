@@ -495,9 +495,8 @@ onUnmounted(() => {
         </div>
         <div class="muted meta">
           <div>{{ when(table.startTime) }}</div>
-          <div>
-            {{ takingGuests ? "RSVP by" : "RSVPs closed" }} {{ when(table.cutoffTime) }}<span v-if="cutoffLeft" class="closes"> · {{ cutoffLeft }}</span>
-          </div>
+          <div>{{ takingGuests ? "RSVP by" : "RSVPs closed" }} {{ when(table.cutoffTime) }}</div>
+          <div v-if="cutoffLeft" class="closes">{{ cutoffLeft }}</div>
           <div v-if="table.scope">Only for @{{ table.scope }} emails</div>
         </div>
         <p v-if="table.details">{{ table.details }}</p>

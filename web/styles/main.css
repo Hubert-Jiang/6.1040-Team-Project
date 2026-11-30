@@ -544,6 +544,10 @@ label.stack {
   font-weight: 600;
 }
 
+.closes::first-letter {
+  text-transform: uppercase;
+}
+
 .commit-host {
   border-color: var(--line-strong);
 }
