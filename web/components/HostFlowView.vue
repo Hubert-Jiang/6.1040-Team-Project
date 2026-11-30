@@ -15,16 +15,14 @@ export interface HostFlowDraft {
   cutoffPreset: CutoffPreset;
   cutoffTime: string;
   seatsInput: number;
-  includeSelf: boolean;
   hasVenue: boolean;
   confirmedVenue: string;
   seedOptions: string[];
   details: string;
   linkLabel: string;
-  restrictDomain: boolean;
 }
 
-export function computeGuestCapacity(seatsInput: number, includeSelf: boolean): number {
+export function computeGuestCapacity(seatsInput: number, includeSelf = true): number {
   return includeSelf ? seatsInput - 1 : seatsInput;
 }
 
@@ -38,7 +36,6 @@ export function hasDraftContent(draft: Partial<HostFlowDraft> | null | undefined
   if (Array.isArray(draft.seedOptions) && draft.seedOptions.length > 0) return true;
   if (typeof draft.details === "string" && draft.details.trim().length > 0) return true;
   if (typeof draft.linkLabel === "string" && draft.linkLabel.trim().length > 0) return true;
-  if (draft.restrictDomain === true) return true;
   return false;
 }
 
@@ -70,7 +67,7 @@ import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authState, client, getStoredSession, setStoredSession } from "../auth-client.ts";
 
-const AREA_CHIPS = ["Central Square", "Kendall Square", "Harvard Square", "On campus"] as const;
+const AREA_CHIPS = ["On campus", "Central Square", "Kendall Square"] as const;
 const DURATION_CHIPS: readonly { key: DurationPreset; label: string; minutes: number | null }[] = [
   { key: "60", label: "1 hr", minutes: 60 },
   { key: "90", label: "1.5 hrs", minutes: 90 },
@@ -157,14 +154,12 @@ function createEmptyDraft(): HostFlowDraft {
     durationPreset: "90",
     cutoffPreset: "4h",
     cutoffTime: "",
-    seatsInput: 5,
-    includeSelf: true,
+    seatsInput: 4,
     hasVenue: false,
     confirmedVenue: "",
     seedOptions: [],
     details: "",
     linkLabel: "",
-    restrictDomain: false,
   };
 }
 
@@ -176,12 +171,10 @@ function loadDraft(): HostFlowDraft {
     const parsed = JSON.parse(raw) as Partial<HostFlowDraft>;
     if (!parsed || typeof parsed !== "object") return base;
     const step = typeof parsed.step === "number" && Number.isInteger(parsed.step) ? Math.min(4, Math.max(0, parsed.step)) : 0;
-    const includeSelf = typeof parsed.includeSelf === "boolean" ? parsed.includeSelf : true;
-    const defaultSeats = includeSelf ? 5 : 4;
     const seatsInput =
       typeof parsed.seatsInput === "number" && Number.isInteger(parsed.seatsInput)
-        ? Math.min(includeSelf ? 51 : 50, Math.max(includeSelf ? 2 : 1, parsed.seatsInput))
-        : defaultSeats;
+        ? Math.min(51, Math.max(2, parsed.seatsInput))
+        : 4;
     const durationPreset: DurationPreset =
       parsed.durationPreset === "60" || parsed.durationPreset === "90" || parsed.durationPreset === "120" || parsed.durationPreset === "custom"
         ? parsed.durationPreset
@@ -207,13 +200,11 @@ function loadDraft(): HostFlowDraft {
       cutoffPreset,
       cutoffTime: typeof parsed.cutoffTime === "string" && parseLocalInput(parsed.cutoffTime) ? parsed.cutoffTime : "",
       seatsInput,
-      includeSelf,
       hasVenue: typeof parsed.hasVenue === "boolean" ? parsed.hasVenue : false,
       confirmedVenue: typeof parsed.confirmedVenue === "string" ? parsed.confirmedVenue.slice(0, 100) : "",
       seedOptions,
       details: typeof parsed.details === "string" ? parsed.details.slice(0, 300) : "",
       linkLabel: typeof parsed.linkLabel === "string" ? parsed.linkLabel.slice(0, 80) : "",
-      restrictDomain: typeof parsed.restrictDomain === "boolean" ? parsed.restrictDomain : false,
     };
 
     if (loaded.step >= 1 && (!loaded.startTime || !loaded.endTime || !loaded.cutoffTime)) {
@@ -379,41 +370,18 @@ function onCutoffChange(event: Event) {
   errorMessage.value = "";
 }
 
-// Step 2: Seats & Include-me toggle
-const guestCapacity = computed(() => computeGuestCapacity(Number(draft.seatsInput), draft.includeSelf));
-const clampedGuestCapacity = computed(() => {
-  const raw = guestCapacity.value;
+// Step 2: Total party size (including host)
+const clampedTotalSeats = computed(() => {
+  const raw = Number(draft.seatsInput);
   if (!Number.isFinite(raw)) return 4;
-  return Math.min(50, Math.max(1, Math.round(raw)));
+  return Math.min(51, Math.max(2, Math.round(raw)));
 });
-const quickSeatChoices = computed(() => (draft.includeSelf ? [4, 5, 6, 8] : [3, 4, 5, 7]));
-
-function setIncludeSelf(next: boolean) {
-  if (draft.includeSelf === next) return;
-  errorMessage.value = "";
-  const rawSeats = Number(draft.seatsInput);
-  if (Number.isFinite(rawSeats)) {
-    const adjusted = next ? rawSeats + 1 : rawSeats - 1;
-    const min = next ? 2 : 1;
-    const max = next ? 51 : 50;
-    draft.seatsInput = Math.min(max, Math.max(min, Math.round(adjusted)));
-  } else {
-    draft.seatsInput = next ? 5 : 4;
-  }
-  draft.includeSelf = next;
-}
+const clampedGuestCapacity = computed(() => clampedTotalSeats.value - 1);
 
 function stepSeats(delta: number) {
   errorMessage.value = "";
-  const min = draft.includeSelf ? 2 : 1;
-  const max = draft.includeSelf ? 51 : 50;
-  const current = Number.isFinite(Number(draft.seatsInput)) ? Math.round(Number(draft.seatsInput)) : draft.includeSelf ? 5 : 4;
-  draft.seatsInput = Math.min(max, Math.max(min, current + delta));
-}
-
-function pickSeatsChip(value: number) {
-  errorMessage.value = "";
-  draft.seatsInput = value;
+  const current = Number.isFinite(Number(draft.seatsInput)) ? Math.round(Number(draft.seatsInput)) : 4;
+  draft.seatsInput = Math.min(51, Math.max(2, current + delta));
 }
 
 // Step 3: Venue vs Poll + Seed options
@@ -512,8 +480,7 @@ const summaryChips = computed(() => {
     if (formatted) chips.push({ step: 1, label: formatted });
   }
   if (draft.step > 2) {
-    const cap = clampedGuestCapacity.value;
-    chips.push({ step: 2, label: `${cap} guest ${cap === 1 ? "spot" : "spots"}` });
+    chips.push({ step: 2, label: `Table of ${clampedTotalSeats.value}` });
   }
   if (draft.step > 3) {
     if (draft.hasVenue && draft.confirmedVenue.trim()) {
@@ -549,9 +516,9 @@ function validateStep(step: number): string | null {
   }
   if (step === 2) {
     const seatsNum = Number(draft.seatsInput);
-    const cap = computeGuestCapacity(seatsNum, draft.includeSelf);
+    const cap = computeGuestCapacity(seatsNum);
     if (!Number.isInteger(seatsNum) || !Number.isInteger(cap) || cap < 1 || cap > 50) {
-      return "Guest spots must be a whole number from 1 to 50.";
+      return "Total party size must be a whole number from 2 to 51.";
     }
     return null;
   }
@@ -660,10 +627,9 @@ async function submitCreateTable() {
   errorMessage.value = "";
   try {
     const session = getStoredSession() ?? "";
-    const capacity = computeGuestCapacity(Number(draft.seatsInput), draft.includeSelf);
+    const capacity = computeGuestCapacity(Number(draft.seatsInput));
     const confirmedVenue = draft.hasVenue ? draft.confirmedVenue.trim() || undefined : undefined;
     const details = draft.details.trim() || undefined;
-    const scope = draft.restrictDomain && authState.user?.domain ? authState.user.domain : undefined;
     const linkLabel = draft.linkLabel.trim() || undefined;
 
     const result = await client.api.tables.create({
@@ -676,7 +642,6 @@ async function submitCreateTable() {
       capacity,
       confirmedVenue,
       details,
-      scope,
       linkLabel,
     });
 
@@ -849,79 +814,40 @@ async function submitCreateTable() {
       <form v-else-if="draft.step === 2" class="stack" @submit.prevent="advanceStep">
         <strong class="step-title">How many seats?</strong>
 
-        <div class="segment-group" role="group" aria-label="How to count seats">
-          <button
-            type="button"
-            :class="['segment-btn', { active: draft.includeSelf }]"
-            :aria-pressed="draft.includeSelf"
-            @click="setIncludeSelf(true)"
-          >
-            Including me
-          </button>
-          <button
-            type="button"
-            :class="['segment-btn', { active: !draft.includeSelf }]"
-            :aria-pressed="!draft.includeSelf"
-            @click="setIncludeSelf(false)"
-          >
-            Guest spots only
-          </button>
-        </div>
-
         <div class="field">
-          <span>{{ draft.includeSelf ? "Total party size (2–51)" : "Guest spots (1–50)" }}</span>
+          <span>Total party size (including you)</span>
           <div class="stepper">
             <button
               type="button"
               class="stepper-btn"
               aria-label="Decrease seats"
-              :disabled="clampedGuestCapacity <= 1"
+              :disabled="clampedTotalSeats <= 2"
               @click="stepSeats(-1)"
             >
               −
             </button>
             <input
-              v-if="draft.includeSelf"
               v-model.number="draft.seatsInput"
               type="number"
               class="stepper-input"
               min="2" max="51" step="1"
               required
             />
-            <input
-              v-else
-              v-model.number="draft.seatsInput"
-              type="number"
-              class="stepper-input"
-              min="1" max="50" step="1"
-              required
-            />
             <button
               type="button"
               class="stepper-btn"
               aria-label="Increase seats"
-              :disabled="clampedGuestCapacity >= 50"
+              :disabled="clampedTotalSeats >= 51"
               @click="stepSeats(1)"
             >
               +
-            </button>
-          </div>
-          <div class="chip-group" aria-label="Quick seat counts">
-            <button
-              v-for="count in quickSeatChoices"
-              :key="count"
-              type="button"
-              :class="['chip', { selected: Number(draft.seatsInput) === count }]"
-              @click="pickSeatsChip(count)"
-            >
-              {{ draft.includeSelf ? `${count} total` : `${count} guests` }}
             </button>
           </div>
         </div>
 
         <div class="seats">
           <div>
-            <strong>{{ clampedGuestCapacity }} guest {{ clampedGuestCapacity === 1 ? "spot" : "spots" }} · {{ clampedGuestCapacity + 1 }} total including you</strong>
+            <strong>Table of {{ clampedTotalSeats }} ({{ clampedGuestCapacity }} guest {{ clampedGuestCapacity === 1 ? "spot" : "spots" }} + you)</strong>
           </div>
           <div v-if="clampedGuestCapacity <= 20" class="pips" aria-hidden="true">
             <span class="pip taken" title="You (host)" />
@@ -1046,8 +972,8 @@ async function submitCreateTable() {
             <div>RSVP by {{ formattedCutoffPreview }}</div>
           </div>
           <div class="small">
-            <strong>{{ clampedGuestCapacity }} guest {{ clampedGuestCapacity === 1 ? "spot" : "spots" }}</strong>
-            <span class="muted"> ({{ clampedGuestCapacity + 1 }} total including you)</span>
+            <strong>Table of {{ clampedTotalSeats }}</strong>
+            <span class="muted"> ({{ clampedGuestCapacity }} guest {{ clampedGuestCapacity === 1 ? "spot" : "spots" }} + you)</span>
           </div>
         </div>
 
@@ -1070,11 +996,6 @@ async function submitCreateTable() {
             maxlength="80"
             placeholder="e.g. Dorm group chat, Lab Slack"
           />
-        </label>
-
-        <label v-if="authState.user?.domain" class="check">
-          <input v-model="draft.restrictDomain" type="checkbox" class="check-box" />
-          <span>Only allow @{{ authState.user.domain }} emails</span>
         </label>
 
         <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>

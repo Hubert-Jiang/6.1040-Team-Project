@@ -111,6 +111,12 @@ const emit = defineEmits<{
 
 const newLabel = ref("");
 const pendingAdd = ref(false);
+const confirmingVenueOption = ref<string | null>(null);
+
+function confirmVenue(option: string) {
+  confirmingVenueOption.value = null;
+  emit("chooseVenue", option);
+}
 
 const showErrorOnly = computed(() => !props.poll && Boolean(props.error));
 const showClosedSummary = computed(() => Boolean(props.poll && !props.poll.open && props.poll.options.length > 0));
@@ -216,13 +222,32 @@ watch(
             </button>
           </span>
         </div>
-        <div v-if="poll.hosting || opt.canRemove" class="poll-option-actions">
+        <div v-if="poll.hosting && confirmingVenueOption === opt.option" class="poll-option-actions">
+          <span class="small muted">Set {{ opt.label }} as the venue? This closes the poll and cannot be undone.</span>
+          <button
+            type="button"
+            class="link-btn small"
+            :disabled="busy"
+            @click="confirmVenue(opt.option)"
+          >
+            Confirm venue
+          </button>
+          <button
+            type="button"
+            class="link-btn small muted"
+            :disabled="busy"
+            @click="confirmingVenueOption = null"
+          >
+            Cancel
+          </button>
+        </div>
+        <div v-else-if="poll.hosting || opt.canRemove" class="poll-option-actions">
           <button
             v-if="poll.hosting"
             type="button"
             class="link-btn small"
             :disabled="busy"
-            @click="emit('chooseVenue', opt.option)"
+            @click="confirmingVenueOption = opt.option"
           >
             Set as venue
           </button>

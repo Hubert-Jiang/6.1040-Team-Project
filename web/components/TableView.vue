@@ -614,17 +614,16 @@ async function signOut() {
         <div class="seats">
           <div class="row">
             <span class="seat-count">
-              {{ table.reservedCount }} of {{ table.capacity }}
-              <small>guest spots</small>
+              {{ table.reservedCount + 1 }} of {{ table.capacity + 1 }}
+              <small>seats taken</small>
             </span>
             <span v-if="table.locked" class="status status-locked">Locked</span>
           </div>
           <div :class="['pips', { locked: table.locked }]" aria-hidden="true">
-            <span v-for="n in table.capacity" :key="n" :class="['pip', { taken: n <= table.reservedCount }]" />
+            <span v-for="n in table.capacity + 1" :key="n" :class="['pip', { taken: n <= table.reservedCount + 1 }]" />
           </div>
-          <div v-if="isActiveTable(table.status) || table.waitlistCount" class="row">
-            <span v-if="isActiveTable(table.status)" class="muted small">Party of {{ table.reservedCount + 1 }} including you</span>
-            <span v-if="table.waitlistCount" class="muted small">{{ table.waitlistCount }} waiting</span>
+          <div v-if="table.waitlistCount" class="row">
+            <span class="muted small">{{ table.waitlistCount }} waiting</span>
           </div>
         </div>
 

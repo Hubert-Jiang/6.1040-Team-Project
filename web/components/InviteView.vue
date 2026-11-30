@@ -507,11 +507,11 @@ onUnmounted(() => {
 
         <div v-if="isActiveTable(table.status)" class="seats">
           <div class="row">
-            <span class="seat-count">{{ table.remaining }} of {{ table.capacity }} <small>seats left</small></span>
+            <span class="seat-count">{{ table.remaining }} of {{ table.capacity + 1 }} <small>seats left</small></span>
             <span v-if="table.locked" class="status status-locked">Locked</span>
           </div>
           <div :class="['pips', { locked: table.locked }]" aria-hidden="true">
-            <span v-for="n in table.capacity" :key="n" :class="['pip', { taken: n <= table.capacity - table.remaining }]" />
+            <span v-for="n in table.capacity + 1" :key="n" :class="['pip', { taken: n <= table.capacity - table.remaining + 1 }]" />
           </div>
           <div v-if="table.waitlistCount" class="muted">{{ table.waitlistCount }} on the waitlist</div>
         </div>

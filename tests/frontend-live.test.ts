@@ -988,9 +988,10 @@ describe("live occupancy HTTP readback", () => {
 
     expect(hostFlowSource).toContain("seat.hostDraft");
     expect(hostFlowSource).toContain("computeGuestCapacity");
-    expect(hostFlowSource).toContain("Including me");
-    expect(hostFlowSource).toContain("Guest spots only");
-    expect(hostFlowSource).toContain('min="1" max="50"');
+    expect(hostFlowSource).toContain('["On campus", "Central Square", "Kendall Square"]');
+    expect(hostFlowSource).not.toContain("Guest spots only");
+    expect(hostFlowSource).not.toContain("quickSeatChoices");
+    expect(hostFlowSource).not.toContain("Only allow @");
     expect(hostFlowSource).toContain('min="2" max="51"');
     expect(hostFlowSource).toContain("vote on where to go");
     expect(hostFlowSource).toContain("suggestions from dining profiles are coming soon");
@@ -1006,6 +1007,12 @@ describe("live occupancy HTTP readback", () => {
     expect(tableSource).toContain("+ Add link for another chat");
     expect(tableSource).toContain("copy-btn-primary");
     expect(tableSource).toContain("Already booked a venue directly?");
+    expect(tableSource).toContain("table.reservedCount + 1");
+    expect(tableSource).toContain("table.capacity + 1");
+    expect(tableSource).toContain("seats taken");
+    expect(inviteSource).toContain("table.capacity + 1");
+    expect(inviteSource).toContain("seats left");
+    expect(inviteSource).toContain("table.capacity - table.remaining + 1");
     const tableTemplate = tableSource.slice(tableSource.indexOf("<template>"));
     const inviteTemplate = inviteSource.slice(inviteSource.indexOf("<template>"));
     expect(tableTemplate.indexOf("Invite links")).toBeGreaterThan(-1);
@@ -1016,6 +1023,8 @@ describe("live occupancy HTTP readback", () => {
     expect(inviteTemplate.indexOf("<TablePoll")).toBeLessThan(inviteTemplate.indexOf("<TableRoster"));
     expect(pollSource).toContain('maxlength="100"');
     expect(pollSource).toContain("poll-summary");
+    expect(pollSource).toContain("This closes the poll and cannot be undone.");
+    expect(pollSource).toContain("Confirm venue");
     expect(rosterSource).toContain("roster.seated.length === 0");
     expect(profileSource).toContain('min="1" max="1440"');
     expect(profileSource).toContain("Max travel time must be a positive number up to 1440 minutes.");
