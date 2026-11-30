@@ -413,10 +413,17 @@ onUnmounted(() => {
   clearCopied();
 });
 
+// where the host booked, typed in when the poll never settled a venue
+const bookedVenue = ref("");
+
 async function act(action: "confirm" | "book" | "cancel") {
   actionInFlight.value = true;
   try {
-    const result = await client.gatherings[action]({ session: getStoredSession() ?? "", gathering: tableId.value });
+    const input = { session: getStoredSession() ?? "", gathering: tableId.value };
+    const result =
+      action === "book" && bookedVenue.value.trim()
+        ? await client.gatherings.book({ ...input, venue: bookedVenue.value.trim() })
+        : await client.gatherings[action](input);
     if ("error" in result) {
       if (result.error === "UNAUTHORIZED") {
         await handleUnauthorized();
@@ -464,7 +471,7 @@ async function signOut() {
       <p v-if="table.details">{{ table.details }}</p>
       <HostSteps :status="table.status">
         <template v-if="table.status === 'OPEN'">Guests see this as unconfirmed. Confirm it before RSVPs close, or it closes.</template>
-        <template v-else-if="table.status === 'CONFIRMED'">Guests see you've confirmed. Book the table and mark it booked.</template>
+        <template v-else-if="table.status === 'CONFIRMED'">Guests see you've confirmed. Book the table, then mark it booked here.</template>
         <template v-else>Guests see that you've booked the table.</template>
       </HostSteps>
       <div class="seats">
@@ -485,6 +492,14 @@ async function signOut() {
       <button v-if="table.status === 'CONFIRMED' && table.confirmedVenue" type="button" class="btn btn-primary" @click="act('book')">
         Mark as booked
       </button>
+      <form v-else-if="table.status === 'CONFIRMED'" class="stack" @submit.prevent="act('book')">
+        <label class="stack">
+          Where did you book?
+          <input v-model="bookedVenue" required maxlength="100" placeholder="Restaurant name" />
+        </label>
+        <button type="submit" class="btn btn-primary" :disabled="!bookedVenue.trim()">Mark as booked</button>
+        <span class="muted small">Or pick a spot from the poll below with "Set as venue".</span>
+      </form>
       <button v-if="['OPEN', 'CONFIRMED', 'BOOKED'].includes(table.status)" type="button" class="link-btn danger small quiet" @click="act('cancel')">Cancel table</button>
       <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
     </section>

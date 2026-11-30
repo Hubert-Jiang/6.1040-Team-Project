@@ -60,6 +60,7 @@ test("a signed-in host creates a table, sees it in their list, and views it with
 
   expect(await client.gatherings.mine({ session: host })).toEqual({
     hosted: { tables: [{ gathering, title: "Break dinner", status: "OPEN", startTime: input.startTime }] },
+    joined: { tables: [] },
   });
   expect(await client.gatherings.view({ session: host, gathering })).toEqual({
     title: "Break dinner",
@@ -112,7 +113,7 @@ test("a refused create leaves nothing behind", async () => {
     { ...dinner(), title: 7 as unknown as string },
   ];
   for (const input of refused) expect(await client.gatherings.create(input)).toEqual({ error: "INVALID_REQUEST" });
-  expect(await client.gatherings.mine({ session: host })).toEqual({ hosted: { tables: [] } });
+  expect(await client.gatherings.mine({ session: host })).toEqual({ hosted: { tables: [] }, joined: { tables: [] } });
 });
 
 test("a host keeps at most 3 active tables", async () => {
@@ -128,7 +129,7 @@ test("another user cannot view a host's table or see it in their own list", asyn
   const other = await ben();
   expect(await client.gatherings.view({ session: other, gathering })).toEqual({ error: "NOT_FOUND" });
   expect(await client.gatherings.view({ session: host, gathering: "no-such-table" })).toEqual({ error: "NOT_FOUND" });
-  expect(await client.gatherings.mine({ session: other })).toEqual({ hosted: { tables: [] } });
+  expect(await client.gatherings.mine({ session: other })).toEqual({ hosted: { tables: [] }, joined: { tables: [] } });
 });
 
 /** Returns the status and lock of the host's table. */

@@ -476,3 +476,60 @@ test("a host whose name is really an email address is not shown by it, and a tra
   const lastFirst = await hostNamed("e3", "chen@mit.edu", "Chen, Maya");
   expect(lastFirst.view.host).toEqual({ name: "Chen" });
 });
+
+test("a guest's own list shows the tables they hold a seat or waitlist place at, with a link back, and drops them on leaving", async () => {
+  const noah = await signIn("noah@mit.edu");
+  const bea = await signIn("bea@mit.edu");
+  const cal = await signIn("cal@mit.edu");
+  const dinner1 = await createTable(noah.session, { capacity: 1 });
+  await accept(bea.session, dinner1.token);
+  await accept(cal.session, dinner1.token);
+
+  const beas = await client.gatherings.mine({ session: bea.session });
+  if ("error" in beas) throw new Error(beas.error);
+  expect(beas.hosted.tables).toEqual([]);
+  expect(beas.joined.tables).toHaveLength(1);
+  expect(beas.joined.tables[0]).toMatchObject({ gathering: dinner1.gathering, seated: true, title: "Thanksgiving dinner", status: "OPEN", token: dinner1.token });
+
+  const cals = await client.gatherings.mine({ session: cal.session });
+  if ("error" in cals) throw new Error(cals.error);
+  expect(cals.joined.tables[0]).toMatchObject({ gathering: dinner1.gathering, seated: false });
+
+  // the host's own table is hosted, not joined
+  const noahs = await client.gatherings.mine({ session: noah.session });
+  if ("error" in noahs) throw new Error(noahs.error);
+  expect(noahs.hosted.tables).toHaveLength(1);
+  expect(noahs.joined.tables).toEqual([]);
+
+  await client.api.tables.withdraw({ session: bea.session, gathering: dinner1.gathering });
+  const after = await client.gatherings.mine({ session: bea.session });
+  if ("error" in after) throw new Error(after.error);
+  expect(after.joined.tables).toEqual([]);
+});
+
+test("a host can mark a confirmed table booked by naming the venue, without a poll", async () => {
+  const noah = await signIn("noah@mit.edu");
+  const bea = await signIn("bea@mit.edu");
+  const table = await createTable(noah.session);
+  const book = (session: string, venue?: string) => client.gatherings.book({ session, gathering: table.gathering, ...(venue === undefined ? {} : { venue }) });
+  const view = async () => {
+    const seen = await client.api.tables.view({ token: table.token });
+    if ("error" in seen) throw new Error(seen.error);
+    return seen;
+  };
+
+  // not while it is still open, and the refusal leaves no venue behind
+  expect(await book(noah.session, "Pho Pasteur")).toEqual({ error: "CONFLICT" });
+  expect((await view()).confirmedVenue ?? null).toBeNull();
+
+  await client.gatherings.confirm({ session: noah.session, gathering: table.gathering });
+  // still needs a venue from somewhere, and only the host can name it
+  expect(await book(noah.session)).toEqual({ error: "CONFLICT" });
+  expect("error" in (await book(bea.session, "Somewhere else"))).toBe(true);
+  expect((await view()).confirmedVenue ?? null).toBeNull();
+
+  expect(await book(noah.session, "Pho Pasteur")).toEqual({});
+  const booked = await view();
+  expect(booked.status).toBe("BOOKED");
+  expect(booked.confirmedVenue).toBe("Pho Pasteur");
+});

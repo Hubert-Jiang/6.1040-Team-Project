@@ -1,8 +1,8 @@
 import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
-import { compute, each, form, former, no, where } from "@mit-sdg/sync-engine/language";
+import { compute, each, form, former, is, no, where } from "@mit-sdg/sync-engine/language";
 import { computations, concepts } from "../concepts.ts";
 
-const { Sessioning, Hosting, Reserving } = concepts;
+const { Sessioning, Hosting, Linking, Reserving } = concepts;
 
 // Every endpoint here starts with Sessioning.current, so the host is always the signed-in user
 // and a request can never name someone else as the host.
@@ -55,12 +55,21 @@ const Hosted = former("the gatherings hosted by (host)", ({ host }, { gathering,
   }),
 );
 
+/** The tables a guest holds a seat or waitlist place at, each with a link token to get back to it. A table with no working link is left out. */
+const Joined = former("the gatherings joined by (guest)", ({ guest, now }, { gathering, seated, title, status, startTime, token }) =>
+  form({
+    tables: each(Reserving._getPlacesOf({ user: guest }).is({ resource: gathering, seated }))
+      .where(Hosting._getDetails({ gathering }).is({ title, status, startTime }), Linking._getActiveToken({ target: gathering, now }).is({ token }))
+      .form({ gathering, seated, title, status, startTime, token }),
+  }),
+);
+
 const Mine = endpoint(
   "/gatherings/mine",
   ({ session, now, user }) =>
     receive({ session })
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: user })))
-      .then(respond({ hosted: Hosted({ host: user }) })),
+      .then(respond({ hosted: Hosted({ host: user }), joined: Joined({ guest: user, now }) })),
   { input: { required: ["session"] }, validators: { input: inputOf(["session"]) } },
 );
 
@@ -98,14 +107,44 @@ const Confirm = endpoint(
   { input: { required: ["session", "gathering"] }, validators: { input: tableInput } },
 );
 
+// a host who booked somewhere without running the poll names the venue here, and it is set in the same step
 const MarkBooked = endpoint(
   "/gatherings/book",
-  ({ session, gathering, now, user }) =>
-    receive({ session, gathering })
+  ({ session, gathering, venue, now, user, named, status }) =>
+    receive({ session, gathering, venue })
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: user })))
-      .then(Hosting.markBooked({ gathering, host: user }).responds({}))
-      .then(respond({})),
-  { input: { required: ["session", "gathering"] }, validators: { input: tableInput } },
+      .then(
+        // the venue is only written for the host's own confirmed table, so a refused booking never leaves a venue behind
+        where(
+          compute(computations.hasText, { value: venue }, named),
+          is.among(named, [true]),
+          Hosting._getDetails({ gathering }).is({ host: user, status }),
+          is.among(status, ["CONFIRMED"]),
+        )
+          .then(Hosting.setVenue({ gathering, confirmedVenue: venue }).responds({}))
+          .then(Hosting.markBooked({ gathering, host: user }).responds({}))
+          .then(respond({}))
+          .named("naming-venue"),
+        // every other case goes straight to markBooked, which refuses NOT_HOST or CANNOT_BOOK as before
+        where(compute(computations.hasText, { value: venue }, named), is.among(named, [false]))
+          .then(Hosting.markBooked({ gathering, host: user }).responds({}))
+          .then(respond({}))
+          .named("venue-already-set"),
+        where(compute(computations.hasText, { value: venue }, named), is.among(named, [true]), no(Hosting._getDetails({ gathering }).is({ host: user })))
+          .then(Hosting.markBooked({ gathering, host: user }).responds({}))
+          .then(respond({}))
+          .named("not-host"),
+        where(
+          compute(computations.hasText, { value: venue }, named),
+          is.among(named, [true]),
+          Hosting._getDetails({ gathering }).is({ host: user, status }),
+          is.among(status, ["OPEN", "BOOKED", "CLOSED", "CANCELLED"]),
+        )
+          .then(Hosting.markBooked({ gathering, host: user }).responds({}))
+          .then(respond({}))
+          .named("not-confirmed"),
+      ),
+  { input: { required: ["session", "gathering"], defaults: { venue: null } }, validators: { input: tableInput } },
 );
 
 // a cancelled table takes no more reservations, so its pool is locked before the answer goes out
@@ -122,6 +161,6 @@ const Cancel = endpoint(
 
 export const gatheringsComposition = {
   Creating: { Create },
-  Viewing: { Hosted, Mine, View },
+  Viewing: { Hosted, Joined, Mine, View },
   Managing: { Confirm, MarkBooked, Cancel },
 };

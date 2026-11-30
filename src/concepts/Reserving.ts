@@ -182,6 +182,13 @@ export class ReservingConcept {
     return (pool?.reserved ?? []).map(({ user }) => ({ user }));
   }
 
+  /** Returns every resource where the user holds a reservation or a waitlist place, with seated true for a reservation. */
+  async _getPlacesOf({ user }: { user: string }) {
+    // ponytail: scans pools for the user, add indexes on reserved.user and waitlist if pools grow
+    const pools = await this.pools.find({ $or: [{ "reserved.user": user }, { waitlist: user }] }).sort({ _id: 1 }).toArray();
+    return pools.map((pool) => ({ resource: pool._id, seated: pool.reserved.some((r) => r.user === user) }));
+  }
+
   /** Returns the user's 1-based place on the waitlist in one row, or no rows when they are not on it. */
   async _getWaitlistPosition({ resource, user }: { resource: string; user: string }) {
     const pool = await this.pools.findOne({ _id: resource });

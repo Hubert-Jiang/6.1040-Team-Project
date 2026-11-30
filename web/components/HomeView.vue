@@ -6,6 +6,8 @@ import { authState, client, getStoredSession, logoutCurrentSession, setStoredSes
 const route = useRoute();
 const router = useRouter();
 const tables = ref<{ gathering: string; title: string; status: string; startTime: string }[]>([]);
+// tables this person holds a seat or waitlist place at, reached through the invite link
+const joined = ref<{ gathering: string; title: string; status: string; startTime: string; seated: boolean; token: string }[]>([]);
 const displayName = ref("");
 const form = reactive({ title: "", area: "", startTime: "", endTime: "", cutoffTime: "", capacity: 4, confirmedVenue: "", details: "" });
 const busy = ref(false);
@@ -47,6 +49,8 @@ async function loadTables() {
     return;
   }
   tables.value = result.hosted.tables;
+  // soonest first, since these are the dinners they're going to
+  joined.value = [...result.joined.tables].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 }
 
 async function loadProfile() {
@@ -115,6 +119,17 @@ async function signOut() {
           <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
         </span>
         <span class="muted">{{ shown(table.startTime) }}</span>
+      </RouterLink>
+    </section>
+
+    <section v-if="joined.length" class="card stack">
+      <strong>Tables I'm in</strong>
+      <RouterLink v-for="table in joined" :key="table.gathering" class="table-link" :to="`/invite/${table.token}`">
+        <span class="row">
+          <strong>{{ table.title }}</strong>
+          <span :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+        </span>
+        <span class="muted">{{ shown(table.startTime) }} · {{ table.seated ? "You have a seat" : "On the waitlist" }}</span>
       </RouterLink>
     </section>
 

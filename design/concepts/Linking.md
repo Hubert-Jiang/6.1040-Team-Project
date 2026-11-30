@@ -80,6 +80,10 @@ _resolve (token: String, now: DateTime) : optional (target: Target, link: Link)
   answers target and link when a Link has token, is active, and has no expiresAt or now < expiresAt
   answers no row otherwise
 
+_getActiveToken (target: Target, now: DateTime) : optional (token: String)
+  answers the token of the oldest Link for target that is active and has no expiresAt or now < expiresAt
+  answers no row when target has no such link
+
 _listForTarget (target: Target) : many (link: Link, token: String, label?: String, active: Flag, expiresAt?: DateTime)
   answers every link for target, active links first and then oldest first, or no rows if there are none
 ```
