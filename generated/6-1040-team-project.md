@@ -123,6 +123,27 @@ Defined in [Linking](../design/concepts/Linking.md), line 1.
   - `Creator` is `Authenticating.User` — [Application Types and Instances](../design/types.md), line 17.
   - `Target` is `Hosting.Gathering` — [Application Types and Instances](../design/types.md), line 16.
 
+### Notifying
+
+Defined in [Notifying](../design/concepts/Notifying.md), line 1.
+
+#### Actions
+
+- `sendInviteBatch(scope: Scope, sender: Sender, senderName: String, eventTitle: String, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, invitePath: String, recipients: RecipientList, note?: String, now: DateTime) : returns (sentCount: Number)`
+  - Refuses `INVALID_INVITE_EMAIL`: Provide 1 to 20 valid recipient names and email addresses, with an optional note of at most 300 characters.
+  - Refuses `EMAIL_DELIVERY_FAILED`: Could not send invite emails right now; please try again.
+- `notifyEventUpdate(scope: Scope, recipientEmail: String, recipientName: String, updateKind: UpdateKind, eventTitle: String, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, invitePath?: String, now: DateTime) : returns ()`
+
+#### Queries
+
+- `_listDeliveries(scope: Scope) : many (delivery: Delivery, kind: String, recipientEmail: String, recipientName: String, status: String, createdAt: DateTime)`
+
+#### Instances
+
+- `Notifying` — instance of `Notifying` — [Application Types and Instances](../design/types.md), line 26.
+  - `Scope` is `Hosting.Gathering` — [Application Types and Instances](../design/types.md), line 27.
+  - `Sender` is `Authenticating.User` — [Application Types and Instances](../design/types.md), line 28.
+
 ### Polling
 
 Defined in [Polling](../design/concepts/Polling.md), line 1.
@@ -236,6 +257,7 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 ## Computations
 
+- `buildInvitePath(token: String) : String` — [Notifications](../design/compositions/Notifications.md), line 32.
 - `buildPetrockAuthUrl(state: String) : String` — [Auth](../design/compositions/Auth.md), line 39.
 - `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 68.
 - `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 61.
@@ -243,9 +265,11 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 - `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 52.
 - `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
+- `isInviteSendableStatus(status: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 29.
 - `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 59.
 - `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 55.
 - `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 58.
+- `matchesScope(a: String, b: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 35.
 - `matchesUser(a: String, b: String) : Flag` — [Polls](../design/compositions/Polls.md), line 56.
 - `normalizeReturnTo(raw?: String) : String` — [Auth](../design/compositions/Auth.md), line 36.
 - `now() : DateTime` — [Auth](../design/compositions/Auth.md), line 27.
@@ -1134,6 +1158,249 @@ where
   Reserving._getAvailability (resource: gathering) has (capacity, locked, remaining, reservedCount, waitlistCount)
 then
   RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, locked, remaining, requestId, reservedCount, startTime, status, title, waitlistCount)
+```
+
+### Notifications.Inviting.SendInviteEmails
+
+Authored path: `Notifications.Inviting.SendInviteEmails`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 5.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 12.
+
+```reaction
+when RequestBoundary.request (gathering, note, path: "/api/links/send-invites", recipients, requestId, session, token)
+where
+  now is now
+then
+  Sessioning.current (now, session)
+```
+
+### Notifications.Inviting.SendInviteEmails:link-not-found-missing#2
+
+Authored path: `Notifications.Inviting.SendInviteEmails`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 5.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 12.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Notifications.Inviting.SendInviteEmails
+where
+  earlier, RequestBoundary.request (gathering, note, path: "/api/links/send-invites", recipients, requestId, session, token)
+  Hosting._getDetails (gathering) has (host: tableHost, status)
+  isHost is matchesUser (a: tableHost, b: host)
+  isHost is among [true]
+  sendable is isInviteSendableStatus (status)
+  sendable is among [true]
+  no Linking._resolve (now, token)
+then
+  RequestBoundary.respond (error: "LINK_NOT_FOUND", requestId)
+```
+
+### Notifications.Inviting.SendInviteEmails:link-not-found-wrong-scope#2
+
+Authored path: `Notifications.Inviting.SendInviteEmails`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 5.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 12.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Notifications.Inviting.SendInviteEmails
+where
+  earlier, RequestBoundary.request (gathering, note, path: "/api/links/send-invites", recipients, requestId, session, token)
+  Hosting._getDetails (gathering) has (host: tableHost, status)
+  isHost is matchesUser (a: tableHost, b: host)
+  isHost is among [true]
+  sendable is isInviteSendableStatus (status)
+  sendable is among [true]
+  Linking._resolve (now, token) has (target)
+  sameScope is matchesScope (a: target, b: gathering)
+  sameScope is among [false]
+then
+  RequestBoundary.respond (error: "LINK_NOT_FOUND", requestId)
+```
+
+### Notifications.Inviting.SendInviteEmails:no-such-table#2
+
+Authored path: `Notifications.Inviting.SendInviteEmails`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 5.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 12.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Notifications.Inviting.SendInviteEmails
+where
+  earlier, RequestBoundary.request (gathering, note, path: "/api/links/send-invites", recipients, requestId, session, token)
+  no Hosting._getDetails (gathering)
+then
+  RequestBoundary.respond (error: "NO_SUCH_TABLE", requestId)
+```
+
+### Notifications.Inviting.SendInviteEmails:not-host#2
+
+Authored path: `Notifications.Inviting.SendInviteEmails`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 5.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 12.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Notifications.Inviting.SendInviteEmails
+where
+  earlier, RequestBoundary.request (gathering, note, path: "/api/links/send-invites", recipients, requestId, session, token)
+  Hosting._getDetails (gathering) has (host: tableHost)
+  isHost is matchesUser (a: tableHost, b: host)
+  isHost is among [false]
+then
+  RequestBoundary.respond (error: "NOT_HOST", requestId)
+```
+
+### Notifications.Inviting.SendInviteEmails:send-invites#2
+
+Authored path: `Notifications.Inviting.SendInviteEmails`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 5.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 12.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Notifications.Inviting.SendInviteEmails
+where
+  Authenticating._getUser (user: host) has (email: senderEmail)
+  whether Authenticating._getUser (user: host) has (name: accountName)
+  whether Profiling._getProfile (user: host) has (preferredName)
+  senderName is resolveDisplayName (accountName, email: senderEmail, preferredName)
+  earlier, RequestBoundary.request (gathering, note, path: "/api/links/send-invites", recipients, requestId, session, token)
+  Hosting._getDetails (gathering) has (area, cutoffTime, endTime, host: tableHost, startTime, status, title)
+  isHost is matchesUser (a: tableHost, b: host)
+  isHost is among [true]
+  sendable is isInviteSendableStatus (status)
+  sendable is among [true]
+  Linking._resolve (now, token) has (target)
+  sameScope is matchesScope (a: target, b: gathering)
+  sameScope is among [true]
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Hosting._getDetails (gathering) has (details)
+  invitePath is buildInvitePath (token)
+then
+  Notifying.sendInviteBatch (area, confirmedVenue, cutoffTime, details, endTime, eventTitle: title, invitePath, note, now, recipients, scope: gathering, sender: host, senderName, startTime)
+```
+
+### Notifications.Inviting.SendInviteEmails:send-invites#3
+
+Authored path: `Notifications.Inviting.SendInviteEmails`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 5.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 12.
+
+```reaction
+when Notifying.sendInviteBatch (area, confirmedVenue, cutoffTime, details, endTime, eventTitle: title, invitePath, note, now, recipients, scope: gathering, sender: host, senderName, startTime, sentCount), asked by Notifications.Inviting.SendInviteEmails:send-invites#2
+where
+  earlier, RequestBoundary.request (gathering, note, path: "/api/links/send-invites", recipients, requestId, session, token)
+then
+  RequestBoundary.respond (requestId, sentCount)
+```
+
+### Notifications.Inviting.SendInviteEmails:table-closed#2
+
+Authored path: `Notifications.Inviting.SendInviteEmails`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 5.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 12.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Notifications.Inviting.SendInviteEmails
+where
+  earlier, RequestBoundary.request (gathering, note, path: "/api/links/send-invites", recipients, requestId, session, token)
+  Hosting._getDetails (gathering) has (host: tableHost, status)
+  isHost is matchesUser (a: tableHost, b: host)
+  isHost is among [true]
+  sendable is isInviteSendableStatus (status)
+  sendable is among [false]
+then
+  RequestBoundary.respond (error: "TABLE_CLOSED", requestId)
+```
+
+### Notifications.Updates.OnTableBooked
+
+Authored path: `Notifications.Updates.OnTableBooked`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 20.
+
+```reaction
+when Hosting.markBooked (gathering)
+at the flow's settlement frontier
+where
+  now is now
+  Hosting._getDetails (gathering) has (area, endTime, startTime, title)
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Linking._getActiveToken (now, target: gathering) has (token)
+  invitePath is buildInvitePath (token)
+  Reserving._getReservedUsers (resource: gathering) has (user)
+  Authenticating._getUser (user) has (email)
+  whether Authenticating._getUser (user) has (name: accountName)
+  whether Profiling._getProfile (user) has (preferredName)
+  recipientName is resolveDisplayName (accountName, email, preferredName)
+then
+  Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "BOOKED")
+```
+
+### Notifications.Updates.OnTableCancelled
+
+Authored path: `Notifications.Updates.OnTableCancelled`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 21.
+
+```reaction
+when Hosting.cancel (gathering)
+at the flow's settlement frontier
+where
+  now is now
+  Hosting._getDetails (gathering) has (area, endTime, startTime, title)
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Linking._getActiveToken (now, target: gathering) has (token)
+  invitePath is buildInvitePath (token)
+  Reserving._getReservedUsers (resource: gathering) has (user)
+  Authenticating._getUser (user) has (email)
+  whether Authenticating._getUser (user) has (name: accountName)
+  whether Profiling._getProfile (user) has (preferredName)
+  recipientName is resolveDisplayName (accountName, email, preferredName)
+then
+  Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "CANCELLED")
+```
+
+### Notifications.Updates.OnTableConfirmed
+
+Authored path: `Notifications.Updates.OnTableConfirmed`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 19.
+
+```reaction
+when Hosting.confirm (gathering)
+at the flow's settlement frontier
+where
+  now is now
+  Hosting._getDetails (gathering) has (area, endTime, startTime, title)
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Linking._getActiveToken (now, target: gathering) has (token)
+  invitePath is buildInvitePath (token)
+  Reserving._getReservedUsers (resource: gathering) has (user)
+  Authenticating._getUser (user) has (email)
+  whether Authenticating._getUser (user) has (name: accountName)
+  whether Profiling._getProfile (user) has (preferredName)
+  recipientName is resolveDisplayName (accountName, email, preferredName)
+then
+  Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "CONFIRMED")
+```
+
+### Notifications.Updates.OnWaitlistPromoted
+
+Authored path: `Notifications.Updates.OnWaitlistPromoted`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 22.
+
+```reaction
+when Reserving.cancel (promoted, resource: gathering)
+at the flow's settlement frontier
+where
+  hasPromoted is hasText (value: promoted)
+  hasPromoted is among [true]
+  now is now
+  Hosting._getDetails (gathering) has (area, endTime, startTime, title)
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Linking._getActiveToken (now, target: gathering) has (token)
+  invitePath is buildInvitePath (token)
+  Authenticating._getUser (user: promoted) has (email)
+  whether Authenticating._getUser (user: promoted) has (name: accountName)
+  whether Profiling._getProfile (user: promoted) has (preferredName)
+  recipientName is resolveDisplayName (accountName, email, preferredName)
+then
+  Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "PROMOTED")
 ```
 
 ### Polls.Clearing.ClearVoteOnSeatCancel
@@ -3647,6 +3914,7 @@ not listed here have no explicit input contract.
 - `/api/links/create` — requires `session`, `gathering`; fills `label` with null when absent
 - `/api/links/list` — requires `session`, `gathering`
 - `/api/links/revoke` — requires `session`, `link`
+- `/api/links/send-invites` — requires `session`, `gathering`, `token`, `recipients`; fills `note` with "" when absent
 - `/api/profiles/clear` — requires `session`
 - `/api/profiles/me` — requires `session`
 - `/api/profiles/save` — requires `session`; fills `budgetPreferences` with [] when absent; fills `cuisinePreferences` with [] when absent; fills `dietaryRestrictions` with [] when absent; fills `notes` with null when absent; fills `preferredName` with null when absent; fills `walkPreferenceMinutes` with null when absent

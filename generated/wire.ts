@@ -64,6 +64,19 @@ export type AppWire = {
     };
     error: { error: AppWideError | "INVALID_INPUT" | "NOT_CREATOR" | "UNKNOWN_SESSION" };
   };
+  "/api/links/send-invites": {
+    input: {
+      "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Notifying"]["sendInviteBatch"]>[0], ["scope"]>]>>;
+      "note"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Notifying"]["sendInviteBatch"]>[0], ["note"]>>;
+      "recipients": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Notifying"]["sendInviteBatch"]>[0], ["recipients"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+      "token": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Linking"]["_resolve"]>[0], ["token"]>>;
+    };
+    output: {
+      "sentCount": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Notifying"]["sendInviteBatch"]>>, ["sentCount"]>>;
+    };
+    error: { error: AppWideError | "EMAIL_DELIVERY_FAILED" | "INVALID_INPUT" | "INVALID_INVITE_EMAIL" | "LINK_NOT_FOUND" | "NOT_HOST" | "NO_SUCH_TABLE" | "TABLE_CLOSED" | "UNKNOWN_SESSION" };
+  };
   "/api/profiles/clear": {
     input: {
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
@@ -613,6 +626,19 @@ export type AppWireHttp = {
       "revoked": true;
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "UNAUTHORIZED" };
+  };
+  "/api/links/send-invites": {
+    input: {
+      "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Notifying"]["sendInviteBatch"]>[0], ["scope"]>]>>;
+      "note"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Notifying"]["sendInviteBatch"]>[0], ["note"]>>;
+      "recipients": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Notifying"]["sendInviteBatch"]>[0], ["recipients"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+      "token": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Linking"]["_resolve"]>[0], ["token"]>>;
+    };
+    output: {
+      "sentCount": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Notifying"]["sendInviteBatch"]>>, ["sentCount"]>>;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/api/profiles/clear": {
     input: {

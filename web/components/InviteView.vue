@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authState, client, getStoredSession, logoutCurrentSession, refreshAuth, setStoredSession } from "../auth-client.ts";
-import { calendarHref, closesIn } from "../commitment.ts";
+import { calendarHref, closesIn, googleCalendarHref } from "../commitment.ts";
 import { createLiveRefresher } from "../live-refresh.ts";
 import TablePoll, {
   checkAddPollOption,
@@ -82,6 +82,18 @@ const calendarLink = computed(() =>
         start: table.value.startTime,
         end: table.value.endTime,
         location: table.value.confirmedVenue || table.value.area,
+        description: table.value.details ?? undefined,
+      })
+    : "",
+);
+const googleCalendarLink = computed(() =>
+  table.value
+    ? googleCalendarHref({
+        title: table.value.title,
+        start: table.value.startTime,
+        end: table.value.endTime,
+        location: table.value.confirmedVenue || table.value.area,
+        details: table.value.details ?? undefined,
       })
     : "",
 );
@@ -531,7 +543,10 @@ onUnmounted(() => {
           <p v-else-if="table.locked" class="commit commit-locked">
             <strong>✓ You're locked in.</strong>
             <span class="small">RSVPs have closed and your seat is final.</span>
-            <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Add to calendar</a>
+            <span v-if="calendarLink || googleCalendarLink" class="calendar-links">
+              <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Download .ics</a>
+              <a v-if="googleCalendarLink" class="small commit-link" :href="googleCalendarLink" target="_blank" rel="noopener">Add to Google Calendar</a>
+            </span>
           </p>
           <template v-else>
             <p class="commit commit-seated">
@@ -540,7 +555,10 @@ onUnmounted(() => {
                 If your plans change, please give it up before {{ when(table.cutoffTime) }} so someone else can have it. After that
                 it's locked in.
               </span>
-              <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Add to calendar</a>
+              <span v-if="calendarLink || googleCalendarLink" class="calendar-links">
+                <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Download .ics</a>
+                <a v-if="googleCalendarLink" class="small commit-link" :href="googleCalendarLink" target="_blank" rel="noopener">Add to Google Calendar</a>
+              </span>
             </p>
             <button type="button" class="link-btn small quiet" :disabled="busy" @click="withdraw">Give up my seat</button>
           </template>

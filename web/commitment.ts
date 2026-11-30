@@ -1,3 +1,5 @@
+import { buildGoogleCalendarUrl, buildIcsDataHref } from "../src/calendar/ics.ts";
+
 // milliseconds in an hour
 const HOUR_MS = 3_600_000;
 
@@ -13,25 +15,26 @@ export function closesIn(iso: string, now: number = Date.now()): string {
 }
 
 /** Returns a data link to an .ics calendar file for the event, which any calendar app can open, or an empty string when a time is unreadable. */
-export function calendarHref(event: { id: string; title: string; start: string; end: string; location?: string }): string {
-  if (Number.isNaN(new Date(event.start).getTime()) || Number.isNaN(new Date(event.end).getTime())) return "";
-  // calendar files want UTC times without punctuation, like 20261201T233000Z
-  const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, "");
-  // commas, semicolons and line breaks have to be escaped in calendar text
-  const text = (value: string) => value.replace(/[\\;,]/g, "\\$&").replace(/\r\n?|\n/g, "\\n");
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Seat//EN",
-    "BEGIN:VEVENT",
-    `UID:${event.id}@seat`,
-    `DTSTAMP:${stamp(new Date().toISOString())}`,
-    `DTSTART:${stamp(event.start)}`,
-    `DTEND:${stamp(event.end)}`,
-    `SUMMARY:${text(event.title)}`,
-    ...(event.location ? [`LOCATION:${text(event.location)}`] : []),
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ];
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join("\r\n"))}`;
+export function calendarHref(event: {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  location?: string;
+  description?: string;
+  url?: string;
+  status?: "CONFIRMED" | "CANCELLED";
+}): string {
+  return buildIcsDataHref(event);
+}
+
+/** Returns a Google Calendar template URL for the event, or an empty string when a time is unreadable. */
+export function googleCalendarHref(event: {
+  title: string;
+  start: string;
+  end: string;
+  location?: string;
+  details?: string;
+}): string {
+  return buildGoogleCalendarUrl(event);
 }

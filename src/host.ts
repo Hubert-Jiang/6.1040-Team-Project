@@ -6,6 +6,7 @@ import type { Db } from "mongodb";
 import type { AppWire } from "../generated/wire.ts";
 import { assembleApplication } from "./assembly.ts";
 import type { PetrockClient } from "./auth/petrock.ts";
+import type { EmailClient } from "./email/brevo.ts";
 import { appHttpPolicy } from "./http-policy.ts";
 
 const DEFAULT_WEB_DIST_DIR = path.resolve(import.meta.dir, "../web/dist");
@@ -39,11 +40,15 @@ function resolveSpaAsset(requestUrl: string, webDistDir: string): string | null 
 export function createApplicationHttpHandler({
   database,
   petrock,
+  emailClient,
+  publicOrigin,
 }: {
   database: Db;
   petrock?: PetrockClient;
+  emailClient?: EmailClient;
+  publicOrigin?: string;
 }) {
-  const application = assembleApplication({ database, petrock });
+  const application = assembleApplication({ database, petrock, emailClient, publicOrigin });
   const gateway = createGateway<AppWire>({ application });
   return createHttpHandler({ application, gateway, policy: appHttpPolicy });
 }
@@ -53,15 +58,19 @@ export function startHost({
   port = 8080,
   database,
   petrock,
+  emailClient,
+  publicOrigin,
   webDistDir = DEFAULT_WEB_DIST_DIR,
 }: {
   hostname?: string;
   port?: number;
   database: Db;
   petrock?: PetrockClient;
+  emailClient?: EmailClient;
+  publicOrigin?: string;
   webDistDir?: string;
 }) {
-  const handler = createApplicationHttpHandler({ database, petrock });
+  const handler = createApplicationHttpHandler({ database, petrock, emailClient, publicOrigin });
   return Bun.serve({
     hostname,
     port,

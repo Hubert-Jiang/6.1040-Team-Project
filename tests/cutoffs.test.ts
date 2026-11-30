@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { assembleApplication } from "../src/assembly.ts";
 import { sweepCutoffs } from "../src/cutoffs.ts";
+import type { EmailClient, EmailMessage } from "../src/email/brevo.ts";
 import { testDatabase } from "./support/mongo.ts";
 
 // a fixed clock: `at(h)` is h hours after noon on Dec 1
@@ -105,4 +106,54 @@ test("a table with no pool does not stop the rest of the sweep", async () => {
   await sweepCutoffs(app, at(5));
   expect(await state(broken.gathering)).toEqual({ status: "CLOSED", locked: undefined });
   expect(await state(gathering)).toEqual({ status: "CLOSED", locked: true });
+});
+
+test("sweepCutoffs emails seated guests EXPIRED on expireUnconfirmed and sends zero emails on closeEnded", async () => {
+  const sentEmails: EmailMessage[] = [];
+  const emailClient: EmailClient = {
+    async sendEmail(message) {
+      sentEmails.push(message);
+      return "SENT";
+    },
+  };
+  const emailApp = assembleApplication({
+    database: await testDatabase(),
+    emailClient,
+    publicOrigin: "https://seat.mit.edu",
+  });
+
+  const auth = await emailApp.concepts.Authenticating.authenticate({
+    externalId: "ana-ext",
+    email: "ana@mit.edu",
+    name: "Ana",
+    affiliation: "student",
+  });
+  if ("error" in auth) throw new Error(auth.error);
+
+  const openRes = await emailApp.concepts.Hosting.create(dinner);
+  if ("error" in openRes) throw new Error(openRes.error);
+  await emailApp.concepts.Reserving.openPool({ resource: openRes.gathering, capacity: 2 });
+  await emailApp.concepts.Reserving.claim({ resource: openRes.gathering, user: auth.user });
+
+  const confirmedRes = await emailApp.concepts.Hosting.create(dinner);
+  if ("error" in confirmedRes) throw new Error(confirmedRes.error);
+  await emailApp.concepts.Reserving.openPool({ resource: confirmedRes.gathering, capacity: 2 });
+  await emailApp.concepts.Reserving.claim({ resource: confirmedRes.gathering, user: auth.user });
+  await emailApp.concepts.Hosting.confirm({ gathering: confirmedRes.gathering, host: "noah", now: at(1) });
+
+  // Clear the confirmation email from Hosting.confirm before testing sweepCutoffs
+  sentEmails.length = 0;
+
+  // At hour 5, openRes expires (sends EXPIRED email), confirmedRes locks without emailing
+  await sweepCutoffs(emailApp, at(5));
+  expect(sentEmails).toHaveLength(1);
+  expect(sentEmails[0].to.email).toBe("ana@mit.edu");
+  expect(sentEmails[0].subject).toContain("Expired:");
+  expect(sentEmails[0].attachments?.[0]?.content).toContain("STATUS:CANCELLED");
+
+  sentEmails.length = 0;
+
+  // At hour 8, confirmedRes closes via closeEnded -> sends ZERO emails
+  await sweepCutoffs(emailApp, at(8));
+  expect(sentEmails).toHaveLength(0);
 });
