@@ -496,6 +496,10 @@ onUnmounted(() => {
           </template>
         </template>
 
+        <p v-else-if="waitlisted && (table.locked || !isActiveTable(table.status))" class="muted">
+          You were on the waitlist, and no seat freed up before this table stopped taking guests.
+        </p>
+
         <template v-else-if="waitlisted">
           <p class="commit commit-waitlist">
             <strong>You're #{{ place?.position }} on the waitlist.</strong>
@@ -503,6 +507,8 @@ onUnmounted(() => {
           </p>
           <button type="button" class="link-btn small quiet" :disabled="busy" @click="withdraw">Leave the waitlist</button>
         </template>
+
+        <p v-else-if="table.locked || !['OPEN', 'CONFIRMED'].includes(table.status)" class="muted">This table is no longer taking guests.</p>
 
         <template v-else>
           <button type="button" class="btn btn-primary" :disabled="busy" @click="accept">

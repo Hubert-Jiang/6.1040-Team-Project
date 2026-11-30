@@ -17,9 +17,9 @@
 
   /* one tint and one text color per table status */
   --open-bg: #fbdcc8;
-  --open-ink: #8a3d12;
+  --open-ink: #7a3410;
   --waitlist-bg: #f5e6b0;
-  --waitlist-ink: #6e5200;
+  --waitlist-ink: #5c4400;
   --confirmed-bg: #ecdfee;
   --confirmed-ink: #62396a;
   --cancelled-bg: #e9e1d3;
@@ -335,7 +335,7 @@ label.stack {
 
 .status-cancelled {
   background: var(--cancelled-bg);
-  color: var(--muted);
+  color: #574b41;
   text-decoration: line-through;
 }
 
