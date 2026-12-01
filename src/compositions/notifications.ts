@@ -169,7 +169,48 @@ function tableUpdateReaction(
   );
 }
 
+function tableHostUpdateReaction(
+  trigger: (gathering: string) => ReturnType<typeof when>,
+  updateKind: "CONFIRMED" | "BOOKED" | "CANCELLED",
+) {
+  return reaction(({ gathering, now, host, title, area, confirmedVenue, startTime, endTime, token, invitePath, email, accountName, preferredName, recipientName }) =>
+    trigger(gathering as unknown as string)
+      .afterFlowSettles()
+      .where(
+        compute(computations.now, {}, now),
+        Hosting._getDetails({ gathering }).is({ host, title, area, startTime, endTime }),
+        whether(Hosting._getDetails({ gathering }).is({ confirmedVenue })),
+        whether(Linking._getActiveToken({ target: gathering, now }).is({ token })),
+        compute(computations.buildInvitePath, { token }, invitePath),
+        Authenticating._getUser({ user: host }).is({ email }),
+        whether(Authenticating._getUser({ user: host }).is({ name: accountName })),
+        whether(Profiling._getProfile({ user: host }).is({ preferredName })),
+        compute(computations.resolveDisplayName, { preferredName, accountName, email }, recipientName),
+      )
+      .then(
+        Notifying.notifyEventUpdate({
+          scope: gathering,
+          recipientEmail: email,
+          recipientName,
+          updateKind,
+          eventTitle: title,
+          area,
+          confirmedVenue,
+          startTime,
+          endTime,
+          invitePath,
+          now,
+        }),
+      ),
+  );
+}
+
 const OnTableConfirmed = tableUpdateReaction(
+  (gathering) => when(Hosting.confirm({ gathering }).responds({})),
+  "CONFIRMED",
+);
+
+const OnHostTableConfirmed = tableHostUpdateReaction(
   (gathering) => when(Hosting.confirm({ gathering }).responds({})),
   "CONFIRMED",
 );
@@ -179,7 +220,17 @@ const OnTableBooked = tableUpdateReaction(
   "BOOKED",
 );
 
+const OnHostTableBooked = tableHostUpdateReaction(
+  (gathering) => when(Hosting.markBooked({ gathering }).responds({})),
+  "BOOKED",
+);
+
 const OnTableCancelled = tableUpdateReaction(
+  (gathering) => when(Hosting.cancel({ gathering }).responds({})),
+  "CANCELLED",
+);
+
+const OnHostTableCancelled = tableHostUpdateReaction(
   (gathering) => when(Hosting.cancel({ gathering }).responds({})),
   "CANCELLED",
 );
@@ -221,8 +272,11 @@ export const notificationsComposition = {
   Inviting: { SendInviteEmails },
   Updates: {
     OnTableConfirmed,
+    OnHostTableConfirmed,
     OnTableBooked,
+    OnHostTableBooked,
     OnTableCancelled,
+    OnHostTableCancelled,
     OnWaitlistPromoted,
   },
 };

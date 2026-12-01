@@ -1310,6 +1310,72 @@ then
   RequestBoundary.respond (error: "TABLE_CLOSED", requestId)
 ```
 
+### Notifications.Updates.OnHostTableBooked
+
+Authored path: `Notifications.Updates.OnHostTableBooked`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 20.
+
+```reaction
+when Hosting.markBooked (gathering)
+at the flow's settlement frontier
+where
+  now is now
+  Hosting._getDetails (gathering) has (area, endTime, host, startTime, title)
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Linking._getActiveToken (now, target: gathering) has (token)
+  invitePath is buildInvitePath (token)
+  Authenticating._getUser (user: host) has (email)
+  whether Authenticating._getUser (user: host) has (name: accountName)
+  whether Profiling._getProfile (user: host) has (preferredName)
+  recipientName is resolveDisplayName (accountName, email, preferredName)
+then
+  Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "BOOKED")
+```
+
+### Notifications.Updates.OnHostTableCancelled
+
+Authored path: `Notifications.Updates.OnHostTableCancelled`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 21.
+
+```reaction
+when Hosting.cancel (gathering)
+at the flow's settlement frontier
+where
+  now is now
+  Hosting._getDetails (gathering) has (area, endTime, host, startTime, title)
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Linking._getActiveToken (now, target: gathering) has (token)
+  invitePath is buildInvitePath (token)
+  Authenticating._getUser (user: host) has (email)
+  whether Authenticating._getUser (user: host) has (name: accountName)
+  whether Profiling._getProfile (user: host) has (preferredName)
+  recipientName is resolveDisplayName (accountName, email, preferredName)
+then
+  Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "CANCELLED")
+```
+
+### Notifications.Updates.OnHostTableConfirmed
+
+Authored path: `Notifications.Updates.OnHostTableConfirmed`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 19.
+
+```reaction
+when Hosting.confirm (gathering)
+at the flow's settlement frontier
+where
+  now is now
+  Hosting._getDetails (gathering) has (area, endTime, host, startTime, title)
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Linking._getActiveToken (now, target: gathering) has (token)
+  invitePath is buildInvitePath (token)
+  Authenticating._getUser (user: host) has (email)
+  whether Authenticating._getUser (user: host) has (name: accountName)
+  whether Profiling._getProfile (user: host) has (preferredName)
+  recipientName is resolveDisplayName (accountName, email, preferredName)
+then
+  Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "CONFIRMED")
+```
+
 ### Notifications.Updates.OnTableBooked
 
 Authored path: `Notifications.Updates.OnTableBooked`.

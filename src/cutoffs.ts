@@ -49,8 +49,9 @@ async function notifyExpiredGuests(
     const [link] = await Linking._getActiveToken({ target: gathering, now });
     const invitePath = link ? `/invite/${link.token}` : undefined;
     const reserved = await Reserving._getReservedUsers({ resource: gathering });
+    const recipients = [...new Set([details.host, ...reserved.map((r) => r.user)])];
 
-    for (const { user } of reserved) {
+    for (const user of recipients) {
       try {
         const [account] = await Authenticating._getUser({ user });
         if (!account) continue;

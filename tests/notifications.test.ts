@@ -234,12 +234,14 @@ test("confirm, book, cancel, and waitlist promotion automatically notify seated/
   expect((await post("/api/tables/accept", { session: guest2.session, token })).status).toBe(200);
   expect(sentEmails).toHaveLength(0);
 
-  // Confirming notifies seated guest1 (not waitlisted guest2)
+  // Confirming notifies both host and seated guest1 (not waitlisted guest2)
   expect((await post("/gatherings/confirm", { session: host.session, gathering })).status).toBe(200);
-  expect(sentEmails).toHaveLength(1);
-  expect(sentEmails[0].to.email).toBe("guest1@mit.edu");
-  expect(sentEmails[0].subject).toContain("Confirmed:");
-  expect(sentEmails[0].attachments?.[0]?.content).toContain("STATUS:CONFIRMED");
+  expect(sentEmails).toHaveLength(2);
+  expect(sentEmails.map((m) => m.to.email).sort()).toEqual(["guest1@mit.edu", "host4@mit.edu"]);
+  for (const m of sentEmails) {
+    expect(m.subject).toContain("Confirmed:");
+    expect(m.attachments?.[0]?.content).toContain("STATUS:CONFIRMED");
+  }
 
   sentEmails = [];
 
@@ -256,21 +258,25 @@ test("confirm, book, cancel, and waitlist promotion automatically notify seated/
   expect((await post("/api/tables/withdraw", { session: guest3.session, gathering })).status).toBe(200);
   expect(sentEmails).toHaveLength(0);
 
-  // Marking booked notifies seated guest2
+  // Marking booked notifies both host and seated guest2
   expect((await post("/gatherings/book", { session: host.session, gathering, venue: "Cafe Luna" })).status).toBe(200);
-  expect(sentEmails).toHaveLength(1);
-  expect(sentEmails[0].to.email).toBe("guest2@mit.edu");
-  expect(sentEmails[0].subject).toContain("Booked:");
+  expect(sentEmails).toHaveLength(2);
+  expect(sentEmails.map((m) => m.to.email).sort()).toEqual(["guest2@mit.edu", "host4@mit.edu"]);
+  for (const m of sentEmails) {
+    expect(m.subject).toContain("Booked:");
+  }
 
   sentEmails = [];
 
-  // Cancelling notifies seated guest2 with STATUS:CANCELLED .ics
+  // Cancelling notifies both host and seated guest2 with STATUS:CANCELLED .ics
   expect((await post("/gatherings/cancel", { session: host.session, gathering })).status).toBe(200);
-  expect(sentEmails).toHaveLength(1);
-  expect(sentEmails[0].to.email).toBe("guest2@mit.edu");
-  expect(sentEmails[0].subject).toContain("Cancelled:");
-  expect(sentEmails[0].attachments?.[0]?.content).toContain("STATUS:CANCELLED");
-  expect(sentEmails[0].attachments?.[0]?.content).toContain("METHOD:CANCEL");
+  expect(sentEmails).toHaveLength(2);
+  expect(sentEmails.map((m) => m.to.email).sort()).toEqual(["guest2@mit.edu", "host4@mit.edu"]);
+  for (const m of sentEmails) {
+    expect(m.subject).toContain("Cancelled:");
+    expect(m.attachments?.[0]?.content).toContain("STATUS:CANCELLED");
+    expect(m.attachments?.[0]?.content).toContain("METHOD:CANCEL");
+  }
 });
 
 test("poll edits, votes, removals, and ChooseVenue trigger zero emails", async () => {
