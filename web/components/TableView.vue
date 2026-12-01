@@ -875,7 +875,7 @@ async function signOut() {
         <p v-if="linkError" class="error small" role="alert">{{ linkError }}</p>
 
         <InviteEmailPanel
-          v-if="canAcceptGuests && activeLinks.length > 0"
+          v-if="canAcceptGuests"
           :gathering="tableId"
           :table-title="table.title"
           :area="table.area"
@@ -885,7 +885,7 @@ async function signOut() {
           :cutoff-time="table.cutoffTime"
           :details="table.details"
           :host-name="hostName"
-          :active-links="activeLinks"
+          @sent="loadLinks()"
           @unauthorized="handleUnauthorized"
         />
       </section>

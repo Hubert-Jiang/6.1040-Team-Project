@@ -1,12 +1,45 @@
-<script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { client, getStoredSession } from "../auth-client.ts";
+<script lang="ts">
+export function inviteLinkLabel(recipients: readonly { name: string }[]): string {
+  const seen = new Set<string>();
+  const firstNames: string[] = [];
+  for (const r of recipients) {
+    const trimmed = r.name.trim();
+    if (!trimmed) continue;
+    const first = trimmed.split(/\s+/)[0] ?? trimmed;
+    const key = first.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      firstNames.push(first);
+    }
+  }
+  if (firstNames.length === 0) return "Email invite";
+  const prefix = "Email: ";
+  const full = `${prefix}${firstNames.join(", ")}`;
+  if (full.length <= 80) return full;
 
-interface ActiveLinkOption {
-  link: string;
-  token: string;
-  label?: string | null;
+  let shown: string[] = [];
+  for (let i = 0; i < firstNames.length; i += 1) {
+    const candidate = [...shown, firstNames[i]];
+    const remaining = firstNames.length - candidate.length;
+    const suffix = remaining > 0 ? ` +${remaining}` : "";
+    const text = `${prefix}${candidate.join(", ")}${suffix}`;
+    if (text.length <= 80) {
+      shown = candidate;
+    } else {
+      break;
+    }
+  }
+  if (shown.length === 0) {
+    return `${prefix}${firstNames[0].slice(0, 80 - prefix.length)}`;
+  }
+  const remaining = firstNames.length - shown.length;
+  return `${prefix}${shown.join(", ")}${remaining > 0 ? ` +${remaining}` : ""}`;
 }
+</script>
+
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { client, getStoredSession } from "../auth-client.ts";
 
 interface RecipientRow {
   name: string;
@@ -23,11 +56,11 @@ const props = defineProps<{
   cutoffTime: string;
   details?: string | null;
   hostName: string;
-  activeLinks: ActiveLinkOption[];
 }>();
 
 const emit = defineEmits<{
   unauthorized: [];
+  sent: [];
 }>();
 
 const MAX_RECIPIENTS = 20;
@@ -35,40 +68,25 @@ const MAX_NOTE_LENGTH = 300;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const open = ref(false);
-const selectedToken = ref(props.activeLinks[0]?.token ?? "");
 const recipients = ref<RecipientRow[]>([{ name: "", email: "" }]);
 const note = ref("");
 const sending = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
 
-watch(
-  () => props.activeLinks,
-  (links) => {
-    if (!links.some((item) => item.token === selectedToken.value)) {
-      selectedToken.value = links[0]?.token ?? "";
-    }
-  },
-  { immediate: true },
-);
-
-const selectedLink = computed(
-  () => props.activeLinks.find((item) => item.token === selectedToken.value) ?? props.activeLinks[0] ?? null,
-);
-
 const previewRecipientName = computed(() => {
   const firstNamed = recipients.value.find((row) => row.name.trim().length > 0);
   return firstNamed ? firstNamed.name.trim() : "Alex";
 });
 
+const previewLinkLabel = computed(() => {
+  const named = recipients.value.filter((row) => row.name.trim().length > 0);
+  return named.length > 0 ? inviteLinkLabel(named) : "Email: Alex";
+});
+
 const previewLocation = computed(() =>
   props.confirmedVenue?.trim() ? `${props.confirmedVenue.trim()} (${props.area})` : props.area,
 );
-
-const previewInviteUrl = computed(() => {
-  const token = selectedLink.value?.token ?? "";
-  return token ? `/invite/${token}` : "/invite/...";
-});
 
 function formatNewYorkDateTime(iso: string): string {
   const date = new Date(iso);
@@ -166,22 +184,32 @@ async function sendInvites() {
   errorMessage.value = "";
   successMessage.value = "";
 
-  const activeToken = selectedLink.value?.token;
-  if (!activeToken) {
-    errorMessage.value = "Turn on an invite link before sending emails.";
-    return;
-  }
-
   const normalizedRecipients = validateRecipients();
   if (!normalizedRecipients) return;
 
   const trimmedNote = note.value.trim();
+  const session = getStoredSession() ?? "";
+  const linkLabel = inviteLinkLabel(normalizedRecipients);
   sending.value = true;
   try {
-    const result = await client.api.links["send-invites"]({
-      session: getStoredSession() ?? "",
+    const createdLink = await client.api.links.create({
+      session,
       gathering: props.gathering,
-      token: activeToken,
+      label: linkLabel,
+    });
+    if ("error" in createdLink) {
+      if (createdLink.error === "UNAUTHORIZED") {
+        emit("unauthorized");
+        return;
+      }
+      errorMessage.value = "Could not create an invite link for this email batch. Please try again.";
+      return;
+    }
+
+    const result = await client.api.links["send-invites"]({
+      session,
+      gathering: props.gathering,
+      token: createdLink.token,
       recipients: normalizedRecipients,
       ...(trimmedNote ? { note: trimmedNote } : {}),
     });
@@ -194,7 +222,7 @@ async function sendInvites() {
       if (result.error === "INVALID_REQUEST") {
         errorMessage.value = "Check each recipient's name and email address and try again.";
       } else if (result.error === "NOT_FOUND") {
-        errorMessage.value = "This invite link is no longer active. Pick another active link and try again.";
+        errorMessage.value = "Could not find this table or its new invite link. Please try again.";
       } else if (result.error === "CONFLICT") {
         errorMessage.value = "Could not send invite emails right now. Check that this table is still open and try again.";
       } else if (result.error === "TIMEOUT") {
@@ -208,9 +236,10 @@ async function sendInvites() {
     }
 
     const count = result.sentCount;
-    successMessage.value = `Sent ${count} personalized ${count === 1 ? "email" : "emails"}.`;
+    successMessage.value = `Sent ${count} personalized ${count === 1 ? "email" : "emails"} (link: ${linkLabel}).`;
     recipients.value = [{ name: "", email: "" }];
     note.value = "";
+    emit("sent");
   } finally {
     sending.value = false;
   }
@@ -229,16 +258,8 @@ async function sendInvites() {
     </button>
 
     <form v-if="open" class="stack invite-email-form" @submit.prevent="sendInvites">
-      <label v-if="activeLinks.length > 1" class="field">
-        <span>Invite link to include</span>
-        <select v-model="selectedToken" class="input" :disabled="sending">
-          <option v-for="item in activeLinks" :key="item.link" :value="item.token">
-            {{ item.label || "Invite link" }}
-          </option>
-        </select>
-      </label>
-      <div v-else-if="selectedLink" class="muted small">
-        Using link: <strong>{{ selectedLink.label || "Invite link" }}</strong>
+      <div class="muted small">
+        Creates a dedicated invite link for this batch: <strong>{{ previewLinkLabel }}</strong>
       </div>
 
       <div class="stack">
@@ -309,7 +330,7 @@ async function sendInvites() {
           <p v-if="details" class="muted">{{ details }}</p>
           <p v-if="note.trim()" class="email-preview-note">“{{ note.trim() }}”</p>
           <p class="muted">
-            Invite link: <code>{{ previewInviteUrl }}</code>
+            Invite link: <code>/invite/…</code> (new link: {{ previewLinkLabel }})
           </p>
           <p class="muted">
             Includes a <code>.ics</code> calendar attachment and an Add to Google Calendar link.
