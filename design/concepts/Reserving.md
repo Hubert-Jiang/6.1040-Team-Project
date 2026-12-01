@@ -139,4 +139,7 @@ _getPlacesOf(user: User) : many (resource: Resource, seated: Flag)
 
 _getWaitlistPosition(resource: Resource, user: User) : optional (position: Number)
   Returns 1-based position of user in waitlist for resource, or no row if not waitlisted.
+
+_getWaitlistedUsers(resource: Resource) : many (user: User)
+  Returns all users currently on the waitlist for resource in waitlist order, or no rows if none/unknown.
 ```

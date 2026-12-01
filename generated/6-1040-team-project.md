@@ -64,6 +64,7 @@ Defined in [Hosting](../design/concepts/Hosting.md), line 1.
 - `_getHosted(host: Host) : many (gathering: Gathering, title: String, status: GatheringStatus, startTime: DateTime)`
 - `_getPastCutoff(now: DateTime) : many (gathering: Gathering, status: GatheringStatus)`
 - `_getEnded(now: DateTime) : many (gathering: Gathering)`
+- `_getReminderCandidates(now: DateTime, horizon: DateTime) : many (gathering: Gathering, host: Host, title: String, status: GatheringStatus, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime)`
 
 #### Instances
 
@@ -130,13 +131,14 @@ Defined in [Notifying](../design/concepts/Notifying.md), line 1.
 #### Actions
 
 - `sendInviteBatch(scope: Scope, sender: Sender, senderName: String, eventTitle: String, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, invitePath: String, recipients: RecipientList, note?: String, now: DateTime) : returns (sentCount: Number)`
-  - Refuses `INVALID_INVITE_EMAIL`: Provide 1 to 20 valid recipient names and email addresses, with an optional note of at most 300 characters.
+  - Refuses `INVALID_INVITE_EMAIL`: Provide 1 to 20 valid recipient names and @mit.edu email addresses, with an optional note of at most 300 characters.
   - Refuses `EMAIL_DELIVERY_FAILED`: Could not send invite emails right now; please try again.
-- `notifyEventUpdate(scope: Scope, recipientEmail: String, recipientName: String, updateKind: UpdateKind, eventTitle: String, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, invitePath?: String, now: DateTime) : returns ()`
+- `notifyEventUpdate(scope: Scope, recipientEmail: String, recipientName: String, updateKind: UpdateKind, eventTitle: String, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime?: DateTime, invitePath?: String, now: DateTime) : returns ()`
 
 #### Queries
 
 - `_listDeliveries(scope: Scope) : many (delivery: Delivery, kind: String, recipientEmail: String, recipientName: String, status: String, createdAt: DateTime)`
+- `_hasDelivery(scope: Scope, kind: String, recipientEmail: String) : one (delivered: Flag)`
 
 #### Instances
 
@@ -226,6 +228,7 @@ Defined in [Reserving](../design/concepts/Reserving.md), line 1.
 - `_getReservedUsers(resource: Resource) : many (user: User)`
 - `_getPlacesOf(user: User) : many (resource: Resource, seated: Flag)`
 - `_getWaitlistPosition(resource: Resource, user: User) : optional (position: Number)`
+- `_getWaitlistedUsers(resource: Resource) : many (user: User)`
 
 #### Instances
 
@@ -257,7 +260,7 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 ## Computations
 
-- `buildInvitePath(token: String) : String` — [Notifications](../design/compositions/Notifications.md), line 32.
+- `buildInvitePath(token: String) : String` — [Notifications](../design/compositions/Notifications.md), line 41.
 - `buildPetrockAuthUrl(state: String) : String` — [Auth](../design/compositions/Auth.md), line 39.
 - `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 68.
 - `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 61.
@@ -265,11 +268,11 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 - `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 52.
 - `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
-- `isInviteSendableStatus(status: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 29.
+- `isInviteSendableStatus(status: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 38.
 - `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 59.
 - `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 55.
 - `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 58.
-- `matchesScope(a: String, b: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 35.
+- `matchesScope(a: String, b: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 44.
 - `matchesUser(a: String, b: String) : Flag` — [Polls](../design/compositions/Polls.md), line 56.
 - `normalizeReturnTo(raw?: String) : String` — [Auth](../design/compositions/Auth.md), line 36.
 - `now() : DateTime` — [Auth](../design/compositions/Auth.md), line 27.

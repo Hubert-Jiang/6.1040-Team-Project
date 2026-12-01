@@ -135,7 +135,11 @@ test("sweepCutoffs emails seated guests EXPIRED on expireUnconfirmed and sends z
   await emailApp.concepts.Reserving.openPool({ resource: openRes.gathering, capacity: 2 });
   await emailApp.concepts.Reserving.claim({ resource: openRes.gathering, user: auth.user });
 
-  const confirmedRes = await emailApp.concepts.Hosting.create(dinner);
+  const confirmedRes = await emailApp.concepts.Hosting.create({
+    ...dinner,
+    startTime: at(36),
+    endTime: at(38),
+  });
   if ("error" in confirmedRes) throw new Error(confirmedRes.error);
   await emailApp.concepts.Reserving.openPool({ resource: confirmedRes.gathering, capacity: 2 });
   await emailApp.concepts.Reserving.claim({ resource: confirmedRes.gathering, user: auth.user });
@@ -153,7 +157,142 @@ test("sweepCutoffs emails seated guests EXPIRED on expireUnconfirmed and sends z
 
   sentEmails.length = 0;
 
-  // At hour 8, confirmedRes closes via closeEnded -> sends ZERO emails
-  await sweepCutoffs(emailApp, at(8));
+  // At hour 38, confirmedRes closes via closeEnded -> sends ZERO emails
+  await sweepCutoffs(emailApp, at(38));
   expect(sentEmails).toHaveLength(0);
+});
+
+test("sweepCutoffs sends 24h deadline and event reminders once per recipient and skips already-RSVP'd guests", async () => {
+  const sentEmails: EmailMessage[] = [];
+  const emailClient: EmailClient = {
+    async sendEmail(message) {
+      sentEmails.push(message);
+      return "SENT";
+    },
+  };
+  const emailApp = assembleApplication({
+    database: await testDatabase(),
+    emailClient,
+    publicOrigin: "https://seat.mit.edu",
+  });
+
+  const makeUser = async (externalId: string, email: string, name: string) => {
+    const auth = await emailApp.concepts.Authenticating.authenticate({
+      externalId,
+      email,
+      name,
+      affiliation: "student",
+    });
+    if ("error" in auth) throw new Error(auth.error);
+    return auth.user;
+  };
+
+  const host = await makeUser("host-r", "host@mit.edu", "Host");
+  const seatedGuest = await makeUser("seated-r", "seated@mit.edu", "Seated");
+  const waitlistedGuest = await makeUser("wait-r", "wait@mit.edu", "Waitlisted");
+
+  // Schedule: cutoff at hour 48, event from hour 72 to hour 74.
+  const created = await emailApp.concepts.Hosting.create({
+    host,
+    title: "Finals Ramen",
+    area: "Central Square",
+    confirmedVenue: "Tsurumen",
+    cutoffTime: at(48),
+    startTime: at(72),
+    endTime: at(74),
+    now: at(0),
+  });
+  if ("error" in created) throw new Error(created.error);
+  const gathering = created.gathering;
+  await emailApp.concepts.Reserving.openPool({ resource: gathering, capacity: 1 });
+  const link = await emailApp.concepts.Linking.createLink({
+    target: gathering,
+    creator: host,
+    now: at(0),
+  });
+
+  // Send email invites to seatedGuest, waitlistedGuest, and unreservedGuest.
+  await emailApp.concepts.Notifying.sendInviteBatch({
+    scope: gathering,
+    sender: host,
+    senderName: "Host",
+    eventTitle: "Finals Ramen",
+    area: "Central Square",
+    confirmedVenue: "Tsurumen",
+    startTime: at(72),
+    endTime: at(74),
+    cutoffTime: at(48),
+    invitePath: `/invite/${link.token}`,
+    recipients: [
+      { name: "Seated", email: "seated@mit.edu" },
+      { name: "Waitlisted", email: "wait@mit.edu" },
+      { name: "Pending Friend", email: "pending@mit.edu" },
+    ],
+    now: at(1),
+  });
+  await emailApp.concepts.Reserving.claim({ resource: gathering, user: seatedGuest });
+  await emailApp.concepts.Reserving.claim({ resource: gathering, user: waitlistedGuest });
+
+  sentEmails.length = 0;
+
+  // At hour 20 (>24h before cutoff at 48), no reminders should be sent.
+  await sweepCutoffs(emailApp, at(20));
+  expect(sentEmails).toHaveLength(0);
+
+  // At hour 24 (exactly 24h before cutoff at 48):
+  // - Host receives HOST_CONFIRM_REMINDER
+  // - Only pending@mit.edu receives RSVP_REMINDER (seated@mit.edu & wait@mit.edu already RSVP'd)
+  await sweepCutoffs(emailApp, at(24));
+  expect(sentEmails).toHaveLength(2);
+  expect(sentEmails.map((m) => [m.to.email, m.subject])).toEqual([
+    ["host@mit.edu", "Reminder: Confirm before RSVPs close: Finals Ramen"],
+    ["pending@mit.edu", "Reminder: RSVP closes soon: Finals Ramen"],
+  ]);
+
+  // Running another sweep at hour 25 does not duplicate reminders.
+  sentEmails.length = 0;
+  await sweepCutoffs(emailApp, at(25));
+  expect(sentEmails).toHaveLength(0);
+
+  // Host confirms the table, then sweeps at hour 48 (24h before startTime at 72):
+  // - Host receives HOST_BOOK_REMINDER
+  // - Seated guest receives EVENT_REMINDER
+  await emailApp.concepts.Hosting.confirm({ gathering, host, now: at(26) });
+  sentEmails.length = 0;
+  await sweepCutoffs(emailApp, at(48));
+  expect(sentEmails).toHaveLength(2);
+  expect(sentEmails.map((m) => [m.to.email, m.subject])).toEqual([
+    ["host@mit.edu", "Reminder: Book your table: Finals Ramen"],
+    ["seated@mit.edu", "Reminder: Tomorrow: Finals Ramen"],
+  ]);
+
+  // Re-sweeping at hour 49 does not duplicate HOST_BOOK_REMINDER or EVENT_REMINDER.
+  sentEmails.length = 0;
+  await sweepCutoffs(emailApp, at(49));
+  expect(sentEmails).toHaveLength(0);
+
+  // If the table is marked BOOKED before the 24h window and swept, host receives EVENT_REMINDER.
+  const bookedCreated = await emailApp.concepts.Hosting.create({
+    host,
+    title: "Booked Brunch",
+    area: "Kendall Square",
+    confirmedVenue: "Tatte",
+    cutoffTime: at(2),
+    startTime: at(30),
+    endTime: at(32),
+    now: at(0),
+  });
+  if ("error" in bookedCreated) throw new Error(bookedCreated.error);
+  await emailApp.concepts.Reserving.openPool({ resource: bookedCreated.gathering, capacity: 2 });
+  await emailApp.concepts.Reserving.claim({ resource: bookedCreated.gathering, user: seatedGuest });
+  await emailApp.concepts.Hosting.confirm({ gathering: bookedCreated.gathering, host, now: at(1) });
+  await emailApp.concepts.Hosting.markBooked({ gathering: bookedCreated.gathering, host });
+
+  sentEmails.length = 0;
+  await sweepCutoffs(emailApp, at(6));
+  expect(sentEmails).toHaveLength(2);
+  expect(sentEmails.map((m) => [m.to.email, m.subject])).toEqual([
+    ["host@mit.edu", "Reminder: Tomorrow: Booked Brunch"],
+    ["seated@mit.edu", "Reminder: Tomorrow: Booked Brunch"],
+  ]);
 });

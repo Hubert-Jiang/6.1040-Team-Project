@@ -166,6 +166,15 @@ test("/api/links/send-invites enforces validation, host auth, table status, toke
   expect(badRecipients.status).toBe(400);
   expect(badRecipients.body).toMatchObject({ error: "INVALID_REQUEST" });
 
+  const nonMitRecipient = await post("/api/links/send-invites", {
+    session: host.session,
+    gathering: tableA.gathering,
+    token: tableA.token,
+    recipients: [{ name: "Outside", email: "outside@gmail.com" }],
+  });
+  expect(nonMitRecipient.status).toBe(400);
+  expect(nonMitRecipient.body).toMatchObject({ error: "INVALID_REQUEST" });
+
   // Non-host -> NOT_FOUND
   const notHost = await post("/api/links/send-invites", {
     session: other.session,

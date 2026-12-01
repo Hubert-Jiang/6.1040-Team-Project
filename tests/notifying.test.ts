@@ -167,20 +167,20 @@ describe("NotifyingConcept", () => {
         ...baseInput,
         recipients: Array.from({ length: 21 }, (_, i) => ({
           name: `Guest ${i}`,
-          email: `g${i}@example.com`,
+          email: `g${i}@mit.edu`,
         })),
       }),
     ).rejects.toThrow(InvalidInviteEmail);
     await expect(
       concept.sendInviteBatch({
         ...baseInput,
-        recipients: [{ name: "   ", email: "a@example.com" }],
+        recipients: [{ name: "   ", email: "a@mit.edu" }],
       }),
     ).rejects.toThrow(InvalidInviteEmail);
     await expect(
       concept.sendInviteBatch({
         ...baseInput,
-        recipients: [{ name: "x".repeat(81), email: "a@example.com" }],
+        recipients: [{ name: "x".repeat(81), email: "a@mit.edu" }],
       }),
     ).rejects.toThrow(InvalidInviteEmail);
     await expect(
@@ -192,7 +192,31 @@ describe("NotifyingConcept", () => {
     await expect(
       concept.sendInviteBatch({
         ...baseInput,
-        recipients: [{ name: "Alice", email: "alice@example.com" }],
+        recipients: [{ name: "Alice", email: "alice@gmail.com" }],
+      }),
+    ).rejects.toThrow(InvalidInviteEmail);
+    await expect(
+      concept.sendInviteBatch({
+        ...baseInput,
+        recipients: [{ name: "Alice", email: "alice@sub.mit.edu" }],
+      }),
+    ).rejects.toThrow(InvalidInviteEmail);
+    await expect(
+      concept.sendInviteBatch({
+        ...baseInput,
+        recipients: [{ name: "Alice", email: ".alice@mit.edu" }],
+      }),
+    ).rejects.toThrow(InvalidInviteEmail);
+    await expect(
+      concept.sendInviteBatch({
+        ...baseInput,
+        recipients: [{ name: "Alice", email: `${"a".repeat(250)}@mit.edu` }],
+      }),
+    ).rejects.toThrow(InvalidInviteEmail);
+    await expect(
+      concept.sendInviteBatch({
+        ...baseInput,
+        recipients: [{ name: "Alice", email: "alice@mit.edu" }],
         note: "n".repeat(301),
       }),
     ).rejects.toThrow(InvalidInviteEmail);
@@ -224,9 +248,9 @@ describe("NotifyingConcept", () => {
       details: "Casual dinner before finals",
       invitePath: "/invite/abc123",
       recipients: [
-        { name: "  Alice  ", email: " Alice@Example.com " },
-        { name: "Alice Duplicate", email: "alice@example.com" },
-        { name: "Bob", email: "bob@example.com" },
+        { name: "  Alice  ", email: " Alice@MIT.edu " },
+        { name: "Alice Duplicate", email: "alice@mit.edu" },
+        { name: "Bob", email: "bob@mit.edu" },
       ],
       note: "  Hope you can make it!  ",
       now: "2026-11-30T15:00:00Z",
@@ -235,7 +259,7 @@ describe("NotifyingConcept", () => {
     expect(result).toEqual({ sentCount: 2 });
     expect(sent).toHaveLength(2);
 
-    expect(sent[0].to).toEqual({ email: "Alice@Example.com", name: "Alice" });
+    expect(sent[0].to).toEqual({ email: "Alice@MIT.edu", name: "Alice" });
     expect(sent[0].subject).toBe("Maya invited you to Ramen Night");
     expect(sent[0].textContent).toContain("Hi Alice,");
     expect(sent[0].textContent).toContain("EST");
@@ -248,14 +272,14 @@ describe("NotifyingConcept", () => {
     expect(sent[0].attachments![0].content).toContain("DTSTART:20261202T000000Z");
     expect(sent[0].attachments![0].content).toContain("STATUS:CONFIRMED");
 
-    expect(sent[1].to).toEqual({ email: "bob@example.com", name: "Bob" });
+    expect(sent[1].to).toEqual({ email: "bob@mit.edu", name: "Bob" });
     expect(sent[1].textContent).toContain("Hi Bob,");
 
     const rows = await concept._listDeliveries({ scope: "gath-1" });
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => [r.kind, r.recipientEmail, r.recipientName, r.status])).toEqual([
-      ["INVITE", "Alice@Example.com", "Alice", "SENT"],
-      ["INVITE", "bob@example.com", "Bob", "SENT"],
+      ["INVITE", "Alice@MIT.edu", "Alice", "SENT"],
+      ["INVITE", "bob@mit.edu", "Bob", "SENT"],
     ].sort((a, b) => {
       const idA = rows.find((r) => r.recipientEmail === a[1])!.delivery;
       const idB = rows.find((r) => r.recipientEmail === b[1])!.delivery;
@@ -288,9 +312,9 @@ describe("NotifyingConcept", () => {
         cutoffTime: "2026-12-01T15:00:00-05:00",
         invitePath: "/invite/xyz",
         recipients: [
-          { name: "First", email: "first@example.com" },
-          { name: "Second", email: "second@example.com" },
-          { name: "Third", email: "third@example.com" },
+          { name: "First", email: "first@mit.edu" },
+          { name: "Second", email: "second@mit.edu" },
+          { name: "Third", email: "third@mit.edu" },
         ],
         now: "2026-11-30T15:00:00Z",
       }),
@@ -299,9 +323,23 @@ describe("NotifyingConcept", () => {
     const rows = await concept._listDeliveries({ scope: "gath-flaky" });
     expect(rows).toHaveLength(2);
     const byEmail = new Map(rows.map((r) => [r.recipientEmail, r.status]));
-    expect(byEmail.get("first@example.com")).toBe("SENT");
-    expect(byEmail.get("second@example.com")).toBe("FAILED");
-    expect(byEmail.has("third@example.com")).toBe(false);
+    expect(byEmail.get("first@mit.edu")).toBe("SENT");
+    expect(byEmail.get("second@mit.edu")).toBe("FAILED");
+    expect(byEmail.has("third@mit.edu")).toBe(false);
+    expect(
+      await concept._hasDelivery({
+        scope: "gath-flaky",
+        kind: "INVITE",
+        recipientEmail: "FIRST@mit.edu",
+      }),
+    ).toEqual([{ delivered: true }]);
+    expect(
+      await concept._hasDelivery({
+        scope: "gath-flaky",
+        kind: "INVITE",
+        recipientEmail: "second@mit.edu",
+      }),
+    ).toEqual([{ delivered: false }]);
   });
 
   it("records SKIPPED when email client is unconfigured", async () => {
@@ -324,7 +362,7 @@ describe("NotifyingConcept", () => {
       endTime: "2026-12-01T13:00:00-05:00",
       cutoffTime: "2026-12-01T10:00:00-05:00",
       invitePath: "/invite/skip",
-      recipients: [{ name: "Cara", email: "cara@example.com" }],
+      recipients: [{ name: "Cara", email: "cara@mit.edu" }],
       now: "2026-11-30T12:00:00Z",
     });
 

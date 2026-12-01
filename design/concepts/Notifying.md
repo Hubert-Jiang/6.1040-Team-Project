@@ -17,7 +17,7 @@ external Scope
 external Sender
   An authenticated user initiating an outbound invite batch.
 
-UpdateKind is CONFIRMED or BOOKED or CANCELLED or EXPIRED or PROMOTED
+UpdateKind is CONFIRMED or BOOKED or CANCELLED or EXPIRED or PROMOTED or HOST_CONFIRM_REMINDER or RSVP_REMINDER or HOST_BOOK_REMINDER or EVENT_REMINDER
 
 opaque RecipientList
   A non-empty list of 1 to 20 `{ name: String, email: String }` recipient pairs.
@@ -40,24 +40,24 @@ a set of Deliveries with
 
 ```actions
 sendInviteBatch (scope: Scope, sender: Sender, senderName: String, eventTitle: String, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, invitePath: String, recipients: RecipientList, note?: String, now: DateTime) : returns (sentCount: Number)
-  where recipients has fewer than 1 or more than 20 entries or any trimmed name is empty or exceeds 80 characters or any trimmed email is not well-formed or (note is present and trimmed note exceeds 300 characters)
+  where recipients has fewer than 1 or more than 20 entries or any trimmed name is empty or exceeds 80 characters or any trimmed email is not a valid @mit.edu address or (note is present and trimmed note exceeds 300 characters)
   then
-    refuses INVALID_INVITE_EMAIL "Provide 1 to 20 valid recipient names and email addresses, with an optional note of at most 300 characters."
-  where recipients has 1 to 20 valid entries and (note is absent or trimmed note is at most 300 characters) and external email delivery is configured and fails
+    refuses INVALID_INVITE_EMAIL "Provide 1 to 20 valid recipient names and @mit.edu email addresses, with an optional note of at most 300 characters."
+  where recipients has 1 to 20 valid @mit.edu entries and (note is absent or trimmed note is at most 300 characters) and external email delivery is configured and fails
   then
     record any deliveries attempted before the failure in Deliveries with status FAILED and createdAt now
     refuses EMAIL_DELIVERY_FAILED "Could not send invite emails right now; please try again."
-  where recipients has 1 to 20 valid entries and (note is absent or trimmed note is at most 300 characters) and external email delivery succeeds or is unconfigured
+  where recipients has 1 to 20 valid @mit.edu entries and (note is absent or trimmed note is at most 300 characters) and external email delivery succeeds or is unconfigured
   then
     deduplicate recipients case-insensitively by trimmed email and send one personalized invite email per recipient with UTC .ics attachment and Google Calendar link
     add one Delivery in Deliveries per deduplicated recipient with scope, kind "INVITE", recipientEmail, recipientName, status "SENT" or "SKIPPED", and createdAt now
     count the deduplicated recipients in this batch as sentCount
     returns sentCount
 
-notifyEventUpdate (scope: Scope, recipientEmail: String, recipientName: String, updateKind: UpdateKind, eventTitle: String, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, invitePath?: String, now: DateTime) : returns ()
+notifyEventUpdate (scope: Scope, recipientEmail: String, recipientName: String, updateKind: UpdateKind, eventTitle: String, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime?: DateTime, invitePath?: String, now: DateTime) : returns ()
   where true
   then
-    attempt best-effort delivery of a personalized status update email for updateKind with UTC .ics attachment and Google Calendar link
+    attempt best-effort delivery of a personalized status update or reminder email for updateKind with UTC .ics attachment and Google Calendar link
     add a Delivery in Deliveries with scope, kind updateKind, recipientEmail, recipientName, status "SENT" on success or "SKIPPED" when unconfigured or "FAILED" on delivery error, and createdAt now
     returns
 ```
@@ -69,4 +69,7 @@ _listDeliveries (scope: Scope) : many (delivery: Delivery, kind: String, recipie
   answers every Delivery in Deliveries for scope with its kind, recipientEmail, recipientName, status, and createdAt
   answers no rows when scope has no deliveries
   orders rows by createdAt descending, then Delivery identity
+
+_hasDelivery (scope: Scope, kind: String, recipientEmail: String) : one (delivered: Flag)
+  answers delivered true when Deliveries has a row matching scope, kind, and case-insensitive recipientEmail with status "SENT" or "SKIPPED", otherwise false
 ```

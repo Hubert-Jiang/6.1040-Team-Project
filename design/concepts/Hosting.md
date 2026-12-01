@@ -129,4 +129,7 @@ _getPastCutoff(now: DateTime) : many (gathering: Gathering, status: GatheringSta
 
 _getEnded(now: DateTime) : many (gathering: Gathering)
   Returns every CONFIRMED or BOOKED gathering with endTime <= now, earliest endTime first, or no rows if there are none.
+
+_getReminderCandidates(now: DateTime, horizon: DateTime) : many (gathering: Gathering, host: Host, title: String, status: GatheringStatus, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime)
+  Returns every OPEN gathering with now < cutoffTime <= horizon and every CONFIRMED or BOOKED gathering with (now < cutoffTime <= horizon or now < startTime <= horizon), earliest startTime first, or no rows if there are none.
 ```

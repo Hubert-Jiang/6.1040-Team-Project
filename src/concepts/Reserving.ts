@@ -195,4 +195,10 @@ export class ReservingConcept {
     const index = pool?.waitlist.indexOf(user) ?? -1;
     return index < 0 ? [] : [{ position: index + 1 }];
   }
+
+  /** Returns every user currently on the waitlist for the resource in waitlist order. */
+  async _getWaitlistedUsers({ resource }: { resource: string }) {
+    const pool = await this.pools.findOne({ _id: resource });
+    return (pool?.waitlist ?? []).map((user) => ({ user }));
+  }
 }

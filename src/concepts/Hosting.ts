@@ -215,4 +215,34 @@ export class HostingConcept {
       .toArray();
     return rows.map(({ _id }) => ({ gathering: _id }));
   }
+
+  /** Returns active gatherings whose cutoffTime or startTime falls within `(now, horizon]`, earliest startTime first. */
+  async _getReminderCandidates({ now, horizon }: { now: Date; horizon: Date }) {
+    const rows = await this.gatherings
+      .find({
+        $or: [
+          { status: "OPEN", cutoffTime: { $gt: now, $lte: horizon } },
+          {
+            status: { $in: ["CONFIRMED", "BOOKED"] },
+            $or: [
+              { cutoffTime: { $gt: now, $lte: horizon } },
+              { startTime: { $gt: now, $lte: horizon } },
+            ],
+          },
+        ],
+      })
+      .sort({ startTime: 1, _id: 1 })
+      .toArray();
+    return rows.map(({ _id, host, title, status, area, confirmedVenue, startTime, endTime, cutoffTime }) => ({
+      gathering: _id,
+      host,
+      title,
+      status,
+      area,
+      confirmedVenue,
+      startTime,
+      endTime,
+      cutoffTime,
+    }));
+  }
 }

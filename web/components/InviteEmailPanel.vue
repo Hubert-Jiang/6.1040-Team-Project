@@ -65,7 +65,18 @@ const emit = defineEmits<{
 
 const MAX_RECIPIENTS = 20;
 const MAX_NOTE_LENGTH = 300;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_EMAIL_LENGTH = 254;
+const MIT_EMAIL_PATTERN = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@mit\.edu$/i;
+const CONTROL_OR_SPACE_PATTERN = /[\s\x00-\x1f\x7f]/;
+
+function isValidMitEmail(email: string): boolean {
+  if (!email || email.length > MAX_EMAIL_LENGTH || CONTROL_OR_SPACE_PATTERN.test(email)) {
+    return false;
+  }
+  if (!MIT_EMAIL_PATTERN.test(email)) return false;
+  const localPart = email.slice(0, email.indexOf("@"));
+  return !localPart.startsWith(".") && !localPart.endsWith(".") && !localPart.includes("..");
+}
 
 const open = ref(false);
 const recipients = ref<RecipientRow[]>([{ name: "", email: "" }]);
@@ -166,8 +177,8 @@ function validateRecipients(): RecipientRow[] | null {
       errorMessage.value = `Enter a name (1–80 characters) for recipient ${i + 1}.`;
       return null;
     }
-    if (!email || !EMAIL_PATTERN.test(email)) {
-      errorMessage.value = `Enter a valid email address for ${name || `recipient ${i + 1}`}.`;
+    if (!email || !isValidMitEmail(email)) {
+      errorMessage.value = `Enter a valid @mit.edu email address for ${name || `recipient ${i + 1}`}.`;
       return null;
     }
     normalized.push({ name, email });
@@ -263,7 +274,7 @@ async function sendInvites() {
       </div>
 
       <div class="stack">
-        <span class="small"><strong>Recipients</strong></span>
+        <span class="small"><strong>Recipients</strong> <span class="muted">(@mit.edu only)</span></span>
         <div v-for="(row, index) in recipients" :key="index" class="recipient-row">
           <input
             v-model="row.name"
@@ -277,7 +288,7 @@ async function sendInvites() {
             v-model="row.email"
             type="email"
             class="input"
-            placeholder="Email"
+            placeholder="friend@mit.edu"
             aria-label="Recipient email"
             :disabled="sending"
           />

@@ -12,7 +12,7 @@ import {
 
 export class InvalidInviteEmail extends Error {
   constructor(
-    message = "Provide 1 to 20 valid recipient names and email addresses, with an optional note of at most 300 characters.",
+    message = "Provide 1 to 20 valid recipient names and @mit.edu email addresses, with an optional note of at most 300 characters.",
   ) {
     super(message);
     this.name = "InvalidInviteEmail";
@@ -52,10 +52,24 @@ interface DeliveryDoc {
   createdAt: Date;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIT_EMAIL_PATTERN = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@mit\.edu$/i;
+const CONTROL_OR_SPACE_PATTERN = /[\s\x00-\x1f\x7f]/;
+const MAX_EMAIL_LENGTH = 254;
 const MAX_RECIPIENTS = 20;
 const MAX_NAME_LENGTH = 80;
 const MAX_NOTE_LENGTH = 300;
+
+function isValidMitEmail(email: string): boolean {
+  if (!email || email.length > MAX_EMAIL_LENGTH || CONTROL_OR_SPACE_PATTERN.test(email)) {
+    return false;
+  }
+  if (!MIT_EMAIL_PATTERN.test(email)) return false;
+  const localPart = email.slice(0, email.indexOf("@"));
+  if (localPart.startsWith(".") || localPart.endsWith(".") || localPart.includes("..")) {
+    return false;
+  }
+  return true;
+}
 
 function toDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
@@ -141,7 +155,7 @@ export class NotifyingConcept {
     for (const entry of input.recipients) {
       const name = typeof entry?.name === "string" ? entry.name.trim() : "";
       const email = typeof entry?.email === "string" ? entry.email.trim() : "";
-      if (!name || name.length > MAX_NAME_LENGTH || !EMAIL_PATTERN.test(email)) {
+      if (!name || name.length > MAX_NAME_LENGTH || !isValidMitEmail(email)) {
         throw new InvalidInviteEmail();
       }
       validated.push({ name, email });
@@ -245,6 +259,7 @@ export class NotifyingConcept {
     confirmedVenue?: string;
     startTime: Date | string;
     endTime: Date | string;
+    cutoffTime?: Date | string;
     invitePath?: string;
     now: Date | string;
   }): Promise<Record<string, never>> {
@@ -278,6 +293,7 @@ export class NotifyingConcept {
       confirmedVenue: input.confirmedVenue,
       startTime: input.startTime,
       endTime: input.endTime,
+      cutoffTime: input.cutoffTime,
       inviteUrl,
       googleCalendarUrl,
       icsContent,
@@ -336,5 +352,31 @@ export class NotifyingConcept {
       status: doc.status,
       createdAt: doc.createdAt,
     }));
+  }
+
+  /** Returns whether a SENT or SKIPPED delivery already exists for `(scope, kind, recipientEmail)`. */
+  async _hasDelivery(input: {
+    scope: string;
+    kind: string;
+    recipientEmail: string;
+  }): Promise<Array<{ delivered: boolean }>> {
+    await this.#ready;
+    const targetEmail = input.recipientEmail.trim().toLowerCase();
+    const docs = this.#deliveries
+      ? await this.#deliveries
+          .find({
+            scope: input.scope,
+            kind: input.kind,
+            status: { $in: ["SENT", "SKIPPED"] },
+          })
+          .toArray()
+      : this.#memoryDeliveries.filter(
+          (doc) =>
+            doc.scope === input.scope &&
+            doc.kind === input.kind &&
+            (doc.status === "SENT" || doc.status === "SKIPPED"),
+        );
+
+    return [{ delivered: docs.some((doc) => doc.recipientEmail.trim().toLowerCase() === targetEmail) }];
   }
 }

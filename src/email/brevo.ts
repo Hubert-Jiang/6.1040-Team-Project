@@ -27,7 +27,16 @@ export interface BrevoConfig {
   publicAppUrl: string;
 }
 
-export type EventUpdateKind = "CONFIRMED" | "BOOKED" | "CANCELLED" | "EXPIRED" | "PROMOTED";
+export type EventUpdateKind =
+  | "CONFIRMED"
+  | "BOOKED"
+  | "CANCELLED"
+  | "EXPIRED"
+  | "PROMOTED"
+  | "HOST_CONFIRM_REMINDER"
+  | "RSVP_REMINDER"
+  | "HOST_BOOK_REMINDER"
+  | "EVENT_REMINDER";
 
 const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
 const DEFAULT_SENDER_NAME = "Seat";
@@ -333,41 +342,74 @@ export interface EventUpdateEmailInput {
   confirmedVenue?: string;
   startTime: Date | string;
   endTime: Date | string;
+  cutoffTime?: Date | string;
   inviteUrl?: string;
   googleCalendarUrl?: string;
   icsContent?: string;
 }
 
-const UPDATE_COPY: Record<EventUpdateKind, { subjectPrefix: string; headline: string }> = {
+const UPDATE_COPY: Record<
+  EventUpdateKind,
+  { subjectPrefix: string; headline: string; ctaLabel: string }
+> = {
   CONFIRMED: {
     subjectPrefix: "Confirmed",
     headline: "Your table is confirmed!",
+    ctaLabel: "View table details",
   },
   BOOKED: {
     subjectPrefix: "Booked",
     headline: "Your table reservation is booked!",
+    ctaLabel: "View table details",
   },
   CANCELLED: {
     subjectPrefix: "Cancelled",
     headline: "This table has been cancelled.",
+    ctaLabel: "View table details",
   },
   EXPIRED: {
     subjectPrefix: "Expired",
     headline: "This table did not reach confirmation before the RSVP cutoff and has expired.",
+    ctaLabel: "View table details",
   },
   PROMOTED: {
     subjectPrefix: "You're off the waitlist",
     headline: "A seat opened up and you have been promoted from the waitlist!",
+    ctaLabel: "View table details",
+  },
+  HOST_CONFIRM_REMINDER: {
+    subjectPrefix: "Reminder: Confirm before RSVPs close",
+    headline: "RSVPs close within 24 hours. Confirm your table before the cutoff so it stays open.",
+    ctaLabel: "Manage table",
+  },
+  RSVP_REMINDER: {
+    subjectPrefix: "Reminder: RSVP closes soon",
+    headline: "RSVPs for this table close within 24 hours. Claim your seat before the cutoff!",
+    ctaLabel: "View invite & RSVP",
+  },
+  HOST_BOOK_REMINDER: {
+    subjectPrefix: "Reminder: Book your table",
+    headline: "Your confirmed table is within 24 hours. Remember to book the restaurant and mark it booked.",
+    ctaLabel: "Manage table",
+  },
+  EVENT_REMINDER: {
+    subjectPrefix: "Reminder: Tomorrow",
+    headline: "Your upcoming table is within 24 hours!",
+    ctaLabel: "View table details",
   },
 };
 
-/** Builds a personalized HTML + plain-text status update email for seated/promoted guests. */
+/** Builds a personalized HTML + plain-text status update or reminder email. */
 export function buildEventUpdateEmail(input: EventUpdateEmailInput): RenderedEmailContent {
   const copy = UPDATE_COPY[input.updateKind];
   const locationText = input.confirmedVenue?.trim()
     ? `${input.confirmedVenue.trim()} (${input.area})`
     : input.area;
-  const { rangeText } = formatEmailDateTimeRange(input.startTime, input.endTime);
+  const { rangeText, cutoffText } = formatEmailDateTimeRange(
+    input.startTime,
+    input.endTime,
+    input.cutoffTime,
+  );
   const subject = `${copy.subjectPrefix}: ${input.eventTitle}`;
 
   const textLines: string[] = [
@@ -377,7 +419,8 @@ export function buildEventUpdateEmail(input: EventUpdateEmailInput): RenderedEma
   ];
   if (rangeText) textLines.push(`When: ${rangeText} (calendar attachments adjust to your local time)`);
   if (locationText) textLines.push(`Where: ${locationText}`);
-  if (input.inviteUrl) textLines.push("", `View table details: ${input.inviteUrl}`);
+  if (cutoffText) textLines.push(`RSVP cutoff: ${cutoffText}`);
+  if (input.inviteUrl) textLines.push("", `${copy.ctaLabel}: ${input.inviteUrl}`);
   if (input.googleCalendarUrl && input.updateKind !== "CANCELLED" && input.updateKind !== "EXPIRED") {
     textLines.push(`Add to Google Calendar: ${input.googleCalendarUrl}`);
   }
@@ -400,11 +443,14 @@ export function buildEventUpdateEmail(input: EventUpdateEmailInput): RenderedEma
   if (locationText) {
     htmlParts.push(`<li><strong>Where:</strong> ${escapeHtml(locationText)}</li>`);
   }
+  if (cutoffText) {
+    htmlParts.push(`<li><strong>RSVP cutoff:</strong> ${escapeHtml(cutoffText)}</li>`);
+  }
   htmlParts.push(`</ul>`);
 
   if (input.inviteUrl) {
     htmlParts.push(
-      `<p style="margin: 20px 0;"><a href="${escapeHtml(input.inviteUrl)}" style="display: inline-block; padding: 10px 18px; background: #111827; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600;">View table details</a></p>`,
+      `<p style="margin: 20px 0;"><a href="${escapeHtml(input.inviteUrl)}" style="display: inline-block; padding: 10px 18px; background: #111827; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600;">${escapeHtml(copy.ctaLabel)}</a></p>`,
     );
   }
 
