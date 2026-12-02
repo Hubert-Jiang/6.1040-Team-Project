@@ -174,11 +174,17 @@ const SearchVenues = endpoint(
 );
 
 /** Restaurants picked for the people at a gathering, with the searches that found them. */
-const GroupVenues = former("the venues suggested for a gathering", ({ gathering, diners }, { title, area, queries, venues }) =>
-  where(Hosting._getDetails({ gathering }).is({ title, area }), compute(computations.suggestVenues, { title, area, diners }, { queries, venues })).form({
-    queries,
-    venues,
-  }),
+const GroupVenues = former(
+  "the venues suggested for a gathering",
+  ({ gathering, diners }, { title, area, existingOptions, queries, venues }) =>
+    where(
+      Hosting._getDetails({ gathering }).is({ title, area }),
+      Polling._getOptionLabels({ scope: gathering }).is({ labels: existingOptions }),
+      compute(computations.suggestVenues, { title, area, diners, existingOptions }, { queries, venues }),
+    ).form({
+      queries,
+      venues,
+    }),
 );
 
 // the same people who can add an option can ask for suggestions. the preferences come from the roster the caller already sees

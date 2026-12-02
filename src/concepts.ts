@@ -12,7 +12,7 @@ import sessioningSpec from "@design/concepts/Sessioning.md" with { type: "text" 
 import { buildPetrockAuthorizationUrl, type PetrockClient } from "./auth/petrock.ts";
 import { searchVenues, type Venue } from "./venues/places.ts";
 import { geminiFromEnv } from "./venues/model.ts";
-import { cleanDiners, type Diner, groupQueries, rankVenues } from "./venues/queries.ts";
+import { cleanDiners, type Diner, filterFreshCandidates, groupQueries, rankVenues } from "./venues/queries.ts";
 import {
   AuthenticatingConcept,
   EmailConflict,
@@ -270,15 +270,27 @@ export const applicationConceptSet = conceptSet(
     // a language model writes restaurant searches that suit the group, Google runs them, and the model picks the best
     // few with a reason each. without GEMINI_API_KEY, or when the model fails, a fixed rule writes the searches and the
     // places come back in search order
-    suggestVenues: async ({ title, area, diners }: { title: string; area: string; diners?: Diner[] | null }) => {
+    suggestVenues: async ({
+      title,
+      area,
+      diners,
+      existingOptions,
+    }: {
+      title: string;
+      area: string;
+      diners?: Diner[] | null;
+      existingOptions?: string[] | null;
+    }) => {
       const ask = geminiFromEnv();
       const group = cleanDiners(diners);
-      const queries = await groupQueries(group, { title, area }, ask);
+      const existing = Array.isArray(existingOptions) ? existingOptions : [];
+      const queries = await groupQueries(group, { title, area, existingOptions: existing }, ask);
       const found = await Promise.all(queries.map((query) => searchVenues({ query, area })));
-      // the top few of each search, so one search doesn't crowd out the others, with repeats dropped
+      // the top few of each search, so one search doesn't crowd out the others, with repeats and existing poll options dropped
       const candidates = new Map<string, Venue>();
       for (const venue of found.flatMap((list) => list.slice(0, ask ? 4 : 2))) candidates.set(venue.id, venue);
-      const venues = await rankVenues(group, { title, area }, [...candidates.values()], ask);
+      const freshCandidates = filterFreshCandidates([...candidates.values()], existing);
+      const venues = await rankVenues(group, { title, area, existingOptions: existing }, freshCandidates, ask);
       return { queries, venues };
     },
     canRemovePollOption: ({ hosting, proposedBy, viewer }: { hosting: boolean; proposedBy: string; viewer: string }) =>

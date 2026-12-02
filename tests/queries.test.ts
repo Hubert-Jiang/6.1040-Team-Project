@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { geminiFromEnv } from "../src/venues/model.ts";
-import { cleanDiners, groupQueries, plainQueries, rankVenues } from "../src/venues/queries.ts";
+import { cleanDiners, filterFreshCandidates, groupQueries, plainQueries, rankVenues } from "../src/venues/queries.ts";
 
 const table = { title: "Ramen night", area: "Kendall Square" };
 const group = [
@@ -78,6 +78,24 @@ test("rankVenues returns the candidates unchanged without a model or with an unu
   expect(await rankVenues(group, table, candidates, async () => '[{"id": "nope"}]')).toEqual(candidates);
   expect(await rankVenues(group, table, candidates, async () => { throw new Error("offline"); })).toEqual(candidates);
   expect(await rankVenues(group, table, [], async () => "[]")).toEqual([]);
+});
+
+test("filterFreshCandidates drops venues already in the poll case-insensitively and passes existingOptions to prompts", async () => {
+  expect(
+    filterFreshCandidates(candidates, ["pho basil", "Tsurumen"]),
+  ).toEqual([candidates[1], candidates[2]]);
+
+  const prompts: string[] = [];
+  const ask = async (prompt: string) => {
+    prompts.push(prompt);
+    return prompts.length === 1 ? '["korean"]' : '[{"id": "b", "reason": "Fresh ramen option."}]';
+  };
+  await groupQueries(group, { ...table, existingOptions: ["Pho Basil"] }, ask);
+  await rankVenues(group, { ...table, existingOptions: ["Pho Basil"] }, [candidates[1]], ask);
+  expect(prompts[0]).toContain("existingOptions");
+  expect(prompts[0]).toContain("Pho Basil");
+  expect(prompts[1]).toContain("existingOptions");
+  expect(prompts[1]).toContain("Pho Basil");
 });
 
 test("rankVenues caps picks at 4 and reasons at 140 characters", async () => {

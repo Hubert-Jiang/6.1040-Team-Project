@@ -16,6 +16,9 @@ external Scope
 
 external Participant
   An authenticated user who may propose options and cast a single vote within a scope.
+
+opaque OptionLabels
+  An ordered list of option label strings in a scope.
 ```
 
 ## State
@@ -102,4 +105,8 @@ _getVoteCount (option: Option) : one (voteCount: Number)
 _getVote (scope: Scope, voter: Participant) : optional (option: Option)
   answers the voted option from Votes for (scope, voter)
   answers no row when voter has no vote in scope
+
+_getOptionLabels (scope: Scope) : one (labels: OptionLabels)
+  answers the ordered list of option labels in Options for scope
+  answers an empty list when scope has no options
 ```

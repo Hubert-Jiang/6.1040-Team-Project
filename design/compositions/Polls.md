@@ -64,8 +64,8 @@ isPollOpen(status: String, confirmedVenue?: String) : Flag
 searchVenues(query?: String, area: String) : VenueList
   Returns up to 5 venues from Google Places matching query near area, or restaurants in general when query is blank. Returns an empty list when no API key is configured, area is blank, or the lookup fails.
 
-suggestVenues(title: String, area: String, diners?: DinerList) : (queries: QueryList, venues: VenueList)
-  Returns up to 3 restaurant searches suited to the diners' dietary restrictions, budget tiers, and cuisines, and venues near area that suit the group. With a language model, the model writes the searches and picks up to 4 of the found venues, best first, each with a short reason; picks that were not found are dropped. Without one, the searches come from a fixed rule and the top 2 venues of each search are returned without repeats or reasons. Unknown tags and oversized entries in diners are ignored. Never fails: an unreachable model or an unusable answer falls back to the fixed rule.
+suggestVenues(title: String, area: String, diners?: DinerList, existingOptions?: OptionLabels) : (queries: QueryList, venues: VenueList)
+  Returns up to 3 restaurant searches suited to the diners' dietary restrictions, budget tiers, cuisines, and notes, and venues near area that suit the group while excluding candidates matching existingOptions. With a language model, the model writes the searches and picks up to 4 of the fresh found venues, best first, each with a short reason; picks that were not found are dropped. Without one, the searches come from a fixed rule and the top 2 fresh venues of each search are returned without repeats or reasons. Unknown tags and oversized entries in diners are ignored. Never fails: an unreachable model or an unusable answer falls back to the fixed rule.
 
 canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag
   Returns true when hosting is true or proposedBy equals viewer, otherwise false.

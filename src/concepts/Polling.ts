@@ -167,4 +167,15 @@ export class PollingConcept {
     const found = await this.votes.findOne({ scope, voter });
     return found ? [{ option: found.option }] : [];
   }
+
+  /** Returns the ordered list of option labels currently in `scope`. */
+  async _getOptionLabels({ scope }: { scope: string }) {
+    await this.#ready();
+    const rows = await this.options
+      .find({ scope })
+      .sort({ createdAt: 1, _id: 1 })
+      .project<{ label: string }>({ label: 1, _id: 0 })
+      .toArray();
+    return { labels: rows.map((row) => row.label) };
+  }
 }

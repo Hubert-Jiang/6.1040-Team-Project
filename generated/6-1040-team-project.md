@@ -168,6 +168,7 @@ Defined in [Polling](../design/concepts/Polling.md), line 1.
 - `_getOption(option: Option) : optional (scope: Scope, label: String, proposedBy: Participant)`
 - `_getVoteCount(option: Option) : one (voteCount: Number)`
 - `_getVote(scope: Scope, voter: Participant) : optional (option: Option)`
+- `_getOptionLabels(scope: Scope) : one (labels: OptionLabels)`
 
 #### Instances
 
@@ -280,7 +281,7 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 - `resolveDisplayName(preferredName?: String, accountName?: String, email: String) : String` — [Profiles](../design/compositions/Profiles.md), line 30.
 - `searchVenues(query?: String, area: String) : VenueList` — [Polls](../design/compositions/Polls.md), line 64.
 - `sessionLifetimeMs() : Number` — [Auth](../design/compositions/Auth.md), line 30.
-- `suggestVenues(title: String, area: String, diners?: DinerList) : (queries: QueryList, venues: VenueList)` — [Polls](../design/compositions/Polls.md), line 67.
+- `suggestVenues(title: String, area: String, diners?: DinerList, existingOptions?: OptionLabels) : (queries: QueryList, venues: VenueList)` — [Polls](../design/compositions/Polls.md), line 67.
 - `testAccountAffiliation(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 54.
 - `testAccountEmail(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 48.
 - `testAccountExternalId(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 45.
@@ -461,10 +462,11 @@ Authored path: `Polls.Searching.GroupVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
 
 ```former
-Former "the venues suggested for a gathering" — inputs (gathering, diners); bindings (title, area, queries, venues); promises exactly one record — forms:
+Former "the venues suggested for a gathering" — inputs (gathering, diners); bindings (title, area, existingOptions, queries, venues); promises exactly one record — forms:
   a record of
     where Hosting._getDetails (gathering) has (area, title)
-    where (queries, venues) is suggestVenues (area, diners, title)
+    where Polling._getOptionLabels (scope: gathering) has (labels: existingOptions)
+    where (queries, venues) is suggestVenues (area, diners, existingOptions, title)
     queries
     venues
 ```
