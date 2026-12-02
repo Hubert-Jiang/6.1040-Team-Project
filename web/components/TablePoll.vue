@@ -103,7 +103,7 @@ const props = defineProps<{
   // the table this poll belongs to, which turns on the nearby restaurant search
   gathering?: string;
   // the dining preferences of everyone on the roster, which the group suggestions are written from
-  diners?: readonly { dietaryRestrictions?: readonly string[] | null; budgetPreferences?: readonly string[] | null; cuisinePreferences?: readonly string[] | null }[];
+  diners?: readonly { dietaryRestrictions?: readonly string[] | null; budgetPreferences?: readonly string[] | null; cuisinePreferences?: readonly string[] | null; notes?: string | null }[];
 }>();
 
 const emit = defineEmits<{
@@ -150,10 +150,11 @@ async function suggestForGroup() {
   if (searching.value || !props.gathering) return;
   searching.value = true;
   try {
-    const diners = (props.diners ?? []).map(({ dietaryRestrictions, budgetPreferences, cuisinePreferences }) => ({
+    const diners = (props.diners ?? []).map(({ dietaryRestrictions, budgetPreferences, cuisinePreferences, notes }) => ({
       dietaryRestrictions: [...(dietaryRestrictions ?? [])],
       budgetPreferences: [...(budgetPreferences ?? [])],
       cuisinePreferences: [...(cuisinePreferences ?? [])],
+      ...(notes?.trim() ? { notes: notes.trim() } : {}),
     }));
     const result = await client.api.tables.poll.suggest({ session: getStoredSession() ?? "", gathering: props.gathering, diners });
     found.value = "error" in result ? [] : [...result.suggested.venues];
