@@ -80,7 +80,7 @@ const hostName = computed(
   () => roster.value?.host?.name || authState.user?.name || authState.user?.email || "Your host",
 );
 const showHostCalendarLinks = computed(() =>
-  Boolean(table.value && (table.value.status === "CONFIRMED" || table.value.status === "BOOKED")),
+  Boolean(table.value && isActiveTable(table.value.status)),
 );
 const calendarLink = computed(() =>
   table.value && showHostCalendarLinks.value
@@ -895,7 +895,7 @@ async function signOut() {
       <div v-if="isActiveTable(table.status)" class="col">
       <!-- 3. Location Poll (before TableRoster) -->
       <TablePoll
-        :gathering="table?.gathering"
+        :gathering="tableId"
         :diners="roster ? [roster.host, ...roster.seated] : []"
         :poll="poll"
         :loading="pollLoading"

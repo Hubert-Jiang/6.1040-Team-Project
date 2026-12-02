@@ -1020,6 +1020,8 @@ describe("live occupancy HTTP readback", () => {
     expect(tableTemplate.indexOf("Invite links")).toBeLessThan(tableTemplate.indexOf("<TablePoll"));
     expect(tableTemplate.indexOf("<TablePoll")).toBeGreaterThan(-1);
     expect(tableTemplate.indexOf("<TablePoll")).toBeLessThan(tableTemplate.indexOf("<TableRoster"));
+    expect(tableTemplate).toContain(':gathering="tableId"');
+    expect(tableTemplate).not.toContain('table?.gathering');
     expect(inviteTemplate.indexOf("<TablePoll")).toBeGreaterThan(-1);
     expect(inviteTemplate.indexOf("<TablePoll")).toBeLessThan(inviteTemplate.indexOf("<TableRoster"));
     expect(pollSource).toContain('maxlength="100"');
