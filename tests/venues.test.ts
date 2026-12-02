@@ -16,17 +16,22 @@ test("a venue search asks Google for only the fields it returns", async () => {
   const google = fakeGoogle({
     places: [
       { id: "abc", displayName: { text: "Oleana", languageCode: "en" }, formattedAddress: "134 Hampshire St, Cambridge, MA", googleMapsUri: "https://maps.google.com/?cid=1" },
+      // the kind of place is kept when Google gives one
+      { id: "ghi", displayName: { text: "Pammy's" }, formattedAddress: "928 Mass Ave", googleMapsUri: "", primaryTypeDisplayName: { text: "Italian restaurant" } },
       // a place with no name is left out
       { id: "def" },
     ],
   });
   const venues = await searchVenues({ query: " tapas ", area: "Kendall Square" }, { key: "test-key", fetch: google.fetch });
-  expect(venues).toEqual([{ id: "abc", name: "Oleana", address: "134 Hampshire St, Cambridge, MA", mapsUrl: "https://maps.google.com/?cid=1" }]);
+  expect(venues).toEqual([
+    { id: "abc", name: "Oleana", address: "134 Hampshire St, Cambridge, MA", mapsUrl: "https://maps.google.com/?cid=1" },
+    { id: "ghi", name: "Pammy's", address: "928 Mass Ave", mapsUrl: "", kind: "Italian restaurant" },
+  ]);
 
   const [{ url, init }] = google.calls;
   expect(url).toBe("https://places.googleapis.com/v1/places:searchText");
   expect(init.method).toBe("POST");
-  expect(init.headers).toMatchObject({ "X-Goog-Api-Key": "test-key", "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.googleMapsUri" });
+  expect(init.headers).toMatchObject({ "X-Goog-Api-Key": "test-key", "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.primaryTypeDisplayName" });
   expect(JSON.parse(init.body as string)).toEqual({ textQuery: "tapas near Kendall Square", pageSize: 5 });
 });
 

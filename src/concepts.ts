@@ -11,7 +11,8 @@ import reservingSpec from "@design/concepts/Reserving.md" with { type: "text" };
 import sessioningSpec from "@design/concepts/Sessioning.md" with { type: "text" };
 import { buildPetrockAuthorizationUrl, type PetrockClient } from "./auth/petrock.ts";
 import { searchVenues, type Venue } from "./venues/places.ts";
-import { cleanDiners, type Diner, groupQueries } from "./venues/queries.ts";
+import { geminiFromEnv } from "./venues/model.ts";
+import { cleanDiners, type Diner, groupQueries, rankVenues } from "./venues/queries.ts";
 import {
   AuthenticatingConcept,
   EmailConflict,
@@ -266,14 +267,19 @@ export const applicationConceptSet = conceptSet(
       (status === "OPEN" || status === "CONFIRMED") && (confirmedVenue == null || confirmedVenue.trim().length === 0),
     // a thin adapter over Google Places: it keeps nothing and decides nothing, and answers no venues when the lookup is off or fails
     searchVenues: ({ query, area }: { query?: string | null; area: string }) => searchVenues({ query: query ?? "", area }),
-    // writes restaurant searches that suit the group, runs each through the lookup, and answers the searches with the best few venues
+    // a language model writes restaurant searches that suit the group, Google runs them, and the model picks the best
+    // few with a reason each. without GEMINI_API_KEY, or when the model fails, a fixed rule writes the searches and the
+    // places come back in search order
     suggestVenues: async ({ title, area, diners }: { title: string; area: string; diners?: Diner[] | null }) => {
-      const queries = await groupQueries(cleanDiners(diners), { title, area });
+      const ask = geminiFromEnv();
+      const group = cleanDiners(diners);
+      const queries = await groupQueries(group, { title, area }, ask);
       const found = await Promise.all(queries.map((query) => searchVenues({ query, area })));
-      // the top two of each search, so one search doesn't crowd out the others, with repeats dropped
-      const venues = new Map<string, Venue>();
-      for (const venue of found.flatMap((list) => list.slice(0, 2))) venues.set(venue.id, venue);
-      return { queries, venues: [...venues.values()] };
+      // the top few of each search, so one search doesn't crowd out the others, with repeats dropped
+      const candidates = new Map<string, Venue>();
+      for (const venue of found.flatMap((list) => list.slice(0, ask ? 4 : 2))) candidates.set(venue.id, venue);
+      const venues = await rankVenues(group, { title, area }, [...candidates.values()], ask);
+      return { queries, venues };
     },
     canRemovePollOption: ({ hosting, proposedBy, viewer }: { hosting: boolean; proposedBy: string; viewer: string }) =>
       hosting || proposedBy === viewer,

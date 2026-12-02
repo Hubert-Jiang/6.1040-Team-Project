@@ -262,25 +262,25 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 - `buildInvitePath(token: String) : String` — [Notifications](../design/compositions/Notifications.md), line 41.
 - `buildPetrockAuthUrl(state: String) : String` — [Auth](../design/compositions/Auth.md), line 39.
-- `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 68.
+- `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 70.
 - `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 61.
 - `hasSession(session?: String) : Flag` — [Auth](../design/compositions/Auth.md), line 33.
 - `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 52.
 - `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
 - `isInviteSendableStatus(status: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 38.
-- `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 59.
+- `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 61.
 - `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 55.
 - `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 58.
 - `matchesScope(a: String, b: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 44.
-- `matchesUser(a: String, b: String) : Flag` — [Polls](../design/compositions/Polls.md), line 56.
+- `matchesUser(a: String, b: String) : Flag` — [Polls](../design/compositions/Polls.md), line 58.
 - `normalizeReturnTo(raw?: String) : String` — [Auth](../design/compositions/Auth.md), line 36.
 - `now() : DateTime` — [Auth](../design/compositions/Auth.md), line 27.
 - `parseTime(raw: String) : DateTime` — [Gatherings](../design/compositions/Gatherings.md), line 33.
 - `resolveDisplayName(preferredName?: String, accountName?: String, email: String) : String` — [Profiles](../design/compositions/Profiles.md), line 30.
-- `searchVenues(query?: String, area: String) : VenueList` — [Polls](../design/compositions/Polls.md), line 62.
+- `searchVenues(query?: String, area: String) : VenueList` — [Polls](../design/compositions/Polls.md), line 64.
 - `sessionLifetimeMs() : Number` — [Auth](../design/compositions/Auth.md), line 30.
-- `suggestVenues(title: String, area: String, diners?: DinerList) : (queries: QueryList, venues: VenueList)` — [Polls](../design/compositions/Polls.md), line 65.
+- `suggestVenues(title: String, area: String, diners?: DinerList) : (queries: QueryList, venues: VenueList)` — [Polls](../design/compositions/Polls.md), line 67.
 - `testAccountAffiliation(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 54.
 - `testAccountEmail(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 48.
 - `testAccountExternalId(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 45.
@@ -1475,7 +1475,7 @@ then
 ### Polls.Clearing.ClearVoteOnSeatCancel
 
 Authored path: `Polls.Clearing.ClearVoteOnSeatCancel`.
-- Covered by [Polls](../design/compositions/Polls.md), line 51.
+- Covered by [Polls](../design/compositions/Polls.md), line 53.
 
 ```reaction
 when Reserving.cancel (resource: gathering, user)
@@ -1942,7 +1942,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 37.
+- Covered by [Polls](../design/compositions/Polls.md), line 39.
 
 ```reaction
 when RequestBoundary.request (gathering, path: "/api/tables/poll/search", query, requestId, session)
@@ -1956,7 +1956,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 37.
+- Covered by [Polls](../design/compositions/Polls.md), line 39.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1978,7 +1978,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 37.
+- Covered by [Polls](../design/compositions/Polls.md), line 39.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -1993,7 +1993,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 37.
+- Covered by [Polls](../design/compositions/Polls.md), line 39.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -2014,7 +2014,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 37.
+- Covered by [Polls](../design/compositions/Polls.md), line 39.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -2036,7 +2036,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 37.
+- Covered by [Polls](../design/compositions/Polls.md), line 39.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -2060,7 +2060,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 37.
+- Covered by [Polls](../design/compositions/Polls.md), line 39.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -2084,7 +2084,7 @@ then
 
 Authored path: `Polls.Searching.SearchVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 28.
-- Covered by [Polls](../design/compositions/Polls.md), line 37.
+- Covered by [Polls](../design/compositions/Polls.md), line 39.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SearchVenues
@@ -2101,7 +2101,7 @@ then
 
 Authored path: `Polls.Searching.SuggestVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
+- Covered by [Polls](../design/compositions/Polls.md), line 40.
 
 ```reaction
 when RequestBoundary.request (diners, gathering, path: "/api/tables/poll/suggest", requestId, session)
@@ -2115,7 +2115,7 @@ then
 
 Authored path: `Polls.Searching.SuggestVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
+- Covered by [Polls](../design/compositions/Polls.md), line 40.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
@@ -2137,7 +2137,7 @@ then
 
 Authored path: `Polls.Searching.SuggestVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
+- Covered by [Polls](../design/compositions/Polls.md), line 40.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
@@ -2152,7 +2152,7 @@ then
 
 Authored path: `Polls.Searching.SuggestVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
+- Covered by [Polls](../design/compositions/Polls.md), line 40.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
@@ -2173,7 +2173,7 @@ then
 
 Authored path: `Polls.Searching.SuggestVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
+- Covered by [Polls](../design/compositions/Polls.md), line 40.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
@@ -2195,7 +2195,7 @@ then
 
 Authored path: `Polls.Searching.SuggestVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
+- Covered by [Polls](../design/compositions/Polls.md), line 40.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
@@ -2219,7 +2219,7 @@ then
 
 Authored path: `Polls.Searching.SuggestVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
+- Covered by [Polls](../design/compositions/Polls.md), line 40.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
@@ -2243,7 +2243,7 @@ then
 
 Authored path: `Polls.Searching.SuggestVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
-- Covered by [Polls](../design/compositions/Polls.md), line 38.
+- Covered by [Polls](../design/compositions/Polls.md), line 40.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Searching.SuggestVenues
@@ -2259,8 +2259,8 @@ then
 ### Polls.Venue.ChooseVenue
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 43.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 45.
+- Covered by [Polls](../design/compositions/Polls.md), line 48.
 
 ```reaction
 when RequestBoundary.request (gathering, option, path: "/api/tables/poll/choose-venue", requestId, session)
@@ -2273,8 +2273,8 @@ then
 ### Polls.Venue.ChooseVenue:choose-venue#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 43.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 45.
+- Covered by [Polls](../design/compositions/Polls.md), line 48.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -2296,8 +2296,8 @@ then
 ### Polls.Venue.ChooseVenue:choose-venue#3
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 43.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 45.
+- Covered by [Polls](../design/compositions/Polls.md), line 48.
 
 ```reaction
 when Hosting.setVenue (confirmedVenue: label, gathering), asked by Polls.Venue.ChooseVenue:choose-venue#2
@@ -2310,8 +2310,8 @@ then
 ### Polls.Venue.ChooseVenue:no-such-option#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 43.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 45.
+- Covered by [Polls](../design/compositions/Polls.md), line 48.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -2333,8 +2333,8 @@ then
 ### Polls.Venue.ChooseVenue:no-such-table#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 43.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 45.
+- Covered by [Polls](../design/compositions/Polls.md), line 48.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -2348,8 +2348,8 @@ then
 ### Polls.Venue.ChooseVenue:not-host#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 43.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 45.
+- Covered by [Polls](../design/compositions/Polls.md), line 48.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -2365,8 +2365,8 @@ then
 ### Polls.Venue.ChooseVenue:poll-closed#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 43.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 45.
+- Covered by [Polls](../design/compositions/Polls.md), line 48.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue
@@ -2387,8 +2387,8 @@ then
 ### Polls.Venue.ChooseVenue:table-inactive#2
 
 Authored path: `Polls.Venue.ChooseVenue`.
-- Covered by [Polls](../design/compositions/Polls.md), line 43.
-- Covered by [Polls](../design/compositions/Polls.md), line 46.
+- Covered by [Polls](../design/compositions/Polls.md), line 45.
+- Covered by [Polls](../design/compositions/Polls.md), line 48.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Venue.ChooseVenue

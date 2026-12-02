@@ -4,12 +4,14 @@ export interface Venue {
   name: string;
   address: string;
   mapsUrl: string;
+  // the kind of place, such as "Ramen restaurant", when Google gives one
+  kind?: string;
 }
 
 // Places API (New) Text Search
 const ENDPOINT = "https://places.googleapis.com/v1/places:searchText";
-// Only the fields a Venue needs. These four bill at the Pro tier; adding a price level or rating would move every call to Enterprise.
-const FIELDS = "places.id,places.displayName,places.formattedAddress,places.googleMapsUri";
+// Only the fields a Venue needs. These all bill at the Pro tier; adding a price level or rating would move every call to Enterprise.
+const FIELDS = "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.primaryTypeDisplayName";
 // how many venues one search returns
 const LIMIT = 5;
 // the longest query or area sent to Google, in characters
@@ -43,7 +45,15 @@ export async function searchVenues(
     // skips anything without an id and a name
     return places.flatMap((place) =>
       place.id && place.displayName?.text
-        ? [{ id: place.id, name: place.displayName.text, address: place.formattedAddress ?? "", mapsUrl: place.googleMapsUri ?? "" }]
+        ? [
+            {
+              id: place.id,
+              name: place.displayName.text,
+              address: place.formattedAddress ?? "",
+              mapsUrl: place.googleMapsUri ?? "",
+              ...(place.primaryTypeDisplayName?.text ? { kind: place.primaryTypeDisplayName.text } : {}),
+            },
+          ]
         : [],
     );
   } catch (error) {
@@ -58,4 +68,5 @@ interface Place {
   displayName?: { text?: string };
   formattedAddress?: string;
   googleMapsUri?: string;
+  primaryTypeDisplayName?: { text?: string };
 }

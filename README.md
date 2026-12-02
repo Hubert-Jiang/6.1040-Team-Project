@@ -20,7 +20,7 @@ bun run check && bun run check:design
 bun run build:web && bun run start
 ```
 
-The venue lookup reads `GOOGLE_PLACES_API_KEY` from `.env` (see `.env.example`) and returns no venues without it.
+The venue lookup reads `GOOGLE_PLACES_API_KEY` from `.env` (see `.env.example`) and returns no venues without it. The "Suggest for this group" button on the poll also reads `GEMINI_API_KEY`. With it, Gemini writes the searches from everyone's dining profiles and picks the best few places with a reason for each, and without it the searches come from a fixed rule and the places come back in search order.
 
 ## F2
 - [Problem Framing](F2/problem-framing.md)

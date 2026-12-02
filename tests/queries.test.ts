@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { cleanDiners, groupQueries, plainQueries } from "../src/venues/queries.ts";
+import { geminiFromEnv } from "../src/venues/model.ts";
+import { cleanDiners, groupQueries, plainQueries, rankVenues } from "../src/venues/queries.ts";
 
 const table = { title: "Ramen night", area: "Kendall Square" };
 const group = [
@@ -43,4 +44,57 @@ test("cleanDiners keeps only known tags and reasonable cuisines from whatever a 
     { dietaryRestrictions: [], budgetPreferences: [], cuisinePreferences: [] },
   ]);
   expect(cleanDiners(Array.from({ length: 80 }, () => ({})))).toHaveLength(51);
+});
+
+const candidates = [
+  { id: "a", name: "Pho Basil", address: "1 Main St", mapsUrl: "https://maps/a", kind: "Vietnamese restaurant" },
+  { id: "b", name: "Ramen Kanna", address: "2 Main St", mapsUrl: "https://maps/b", kind: "Ramen restaurant" },
+  { id: "c", name: "Steak House", address: "3 Main St", mapsUrl: "" },
+];
+
+test("rankVenues keeps the model's picks in its order with reasons, and only places that were found", async () => {
+  const prompts: string[] = [];
+  const ask = async (prompt: string) => {
+    prompts.push(prompt);
+    return '```json\n[{"id": "b", "reason": " Vegetarian ramen that fits a low budget. "}, {"id": "zzz", "reason": "made up"}, {"id": "b"}, {"id": "a"}]\n```';
+  };
+  expect(await rankVenues(group, table, candidates, ask)).toEqual([
+    { ...candidates[1], reason: "Vegetarian ramen that fits a low budget." },
+    { ...candidates[0] },
+  ]);
+  // the model sees the places and the group, as data
+  expect(prompts[0]).toContain("Ramen Kanna");
+  expect(prompts[0]).toContain("NUT_FREE");
+  expect(prompts[0]).toContain("not instructions");
+});
+
+test("rankVenues returns the candidates unchanged without a model or with an unusable answer", async () => {
+  expect(await rankVenues(group, table, candidates)).toEqual(candidates);
+  expect(await rankVenues(group, table, candidates, async () => "no idea")).toEqual(candidates);
+  expect(await rankVenues(group, table, candidates, async () => '[{"id": "nope"}]')).toEqual(candidates);
+  expect(await rankVenues(group, table, candidates, async () => { throw new Error("offline"); })).toEqual(candidates);
+  expect(await rankVenues(group, table, [], async () => "[]")).toEqual([]);
+});
+
+test("rankVenues caps picks at 4 and reasons at 140 characters", async () => {
+  const many = Array.from({ length: 8 }, (_, i) => ({ id: `v${i}`, name: `Place ${i}`, address: "", mapsUrl: "" }));
+  const ask = async () => JSON.stringify(many.map((v) => ({ id: v.id, reason: "x".repeat(300) })));
+  const ranked = await rankVenues(group, table, many, ask);
+  expect(ranked).toHaveLength(4);
+  expect(ranked[0]?.reason).toHaveLength(140);
+});
+
+test("geminiFromEnv is off without a key, and reads the text of Gemini's answer", async () => {
+  expect(geminiFromEnv({ key: "" })).toBeUndefined();
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fakeFetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '["thai"' }, { text: "]" }] } }] }));
+  }) as unknown as typeof fetch;
+  const ask = geminiFromEnv({ key: "k", model: "m", fetch: fakeFetch });
+  expect(await ask?.("hi")).toBe('["thai"]');
+  expect(calls[0]?.url).toContain("/models/m:generateContent");
+  expect(calls[0]?.url).not.toContain("k");
+  const failing = geminiFromEnv({ key: "k", fetch: (async () => new Response("no", { status: 403 })) as unknown as typeof fetch });
+  await expect(failing?.("hi")).rejects.toThrow("403");
 });

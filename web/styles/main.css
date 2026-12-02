@@ -1081,6 +1081,13 @@ label.stack {
   display: block;
 }
 
+/* the model's reason a suggested place suits the group, between its name and address */
+.found-reason {
+  display: block;
+  margin: 0.15rem 0;
+  color: var(--ink);
+}
+
 /* the two ways to look for a restaurant, side by side under the suggest box */
 .find-row {
   justify-content: flex-start;

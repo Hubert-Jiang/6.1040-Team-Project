@@ -124,10 +124,12 @@ function confirmVenue(option: string) {
 }
 
 // restaurants found near the table for the text typed so far. null until a search has run
-const found = ref<{ id: string; name: string; address: string; mapsUrl: string }[] | null>(null);
+const found = ref<{ id: string; name: string; address: string; mapsUrl: string; kind?: string; reason?: string }[] | null>(null);
 const searching = ref(false);
 // the searches behind the last group suggestion, shown so people can see why these places came up
 const usedQueries = ref<string[]>([]);
+// whether the model picked the last group suggestion, so the list says where the reasons came from
+const modelPicked = computed(() => Boolean(found.value?.some((venue) => venue.reason)));
 const inPoll = (name: string) => Boolean(props.poll?.options.some((opt) => opt.label.trim().toLowerCase() === name.trim().toLowerCase()));
 
 /** Looks up restaurants near the table that match what is typed, or restaurants in general when the box is empty. */
@@ -331,12 +333,16 @@ watch(
         </button>
         <button v-if="diners?.length" type="button" class="link-btn small" :disabled="searching" @click="suggestForGroup">Suggest for this group</button>
       </div>
-      <p v-if="usedQueries.length" class="muted small">Based on everyone's profiles, searched for: {{ usedQueries.join(", ") }}</p>
+      <p v-if="usedQueries.length && modelPicked" class="muted small">
+        Picked by AI from everyone's dining profiles, after searching for {{ usedQueries.join(", ") }}. Check the map before you vote.
+      </p>
+      <p v-else-if="usedQueries.length" class="muted small">Based on everyone's profiles, searched for: {{ usedQueries.join(", ") }}</p>
       <p v-if="found && found.length === 0" class="muted small">Nothing found nearby. You can still type a spot in and add it.</p>
       <ul v-else-if="found" class="list">
         <li v-for="venue in found" :key="venue.id" class="row">
           <span>
             <strong>{{ venue.name }}</strong>
+            <span v-if="venue.reason" class="small found-reason">{{ venue.reason }}</span>
             <span class="muted small found-address">
               {{ venue.address }}
               <a v-if="venue.mapsUrl" :href="venue.mapsUrl" target="_blank" rel="noopener">Map</a>
