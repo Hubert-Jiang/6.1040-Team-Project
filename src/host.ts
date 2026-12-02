@@ -1,12 +1,12 @@
 import { statSync } from "node:fs";
 import path from "node:path";
 import { createGateway } from "@mit-sdg/sync-engine/boundary";
-import { createHttpHandler } from "@mit-sdg/sync-engine-http/handler";
 import type { Db } from "mongodb";
 import type { AppWire } from "../generated/wire.ts";
 import { assembleApplication } from "./assembly.ts";
 import type { PetrockClient } from "./auth/petrock.ts";
 import type { EmailClient } from "./email/brevo.ts";
+import { createVerboseHttpHandler } from "./http-errors.ts";
 import { appHttpPolicy } from "./http-policy.ts";
 
 const DEFAULT_WEB_DIST_DIR = path.resolve(import.meta.dir, "../web/dist");
@@ -50,7 +50,7 @@ export function createApplicationHttpHandler({
 }) {
   const application = assembleApplication({ database, petrock, emailClient, publicOrigin });
   const gateway = createGateway<AppWire>({ application });
-  return createHttpHandler({ application, gateway, policy: appHttpPolicy });
+  return createVerboseHttpHandler({ application, gateway, policy: appHttpPolicy });
 }
 
 export function startHost({

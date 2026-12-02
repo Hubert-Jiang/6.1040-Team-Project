@@ -76,17 +76,17 @@ test("a host creates a table, and anyone with its link sees the details and open
 });
 
 test("creating a table needs an active session", async () => {
-  expect(await client.api.tables.create({ session: "not-a-session", ...dinner })).toEqual({ error: "UNAUTHORIZED" });
+  expect(await client.api.tables.create({ session: "not-a-session", ...dinner })).toMatchObject({ error: "UNAUTHORIZED" });
 });
 
 test("a made-up token shows nothing", async () => {
-  expect(await client.api.tables.view({ token: "not-a-real-token" })).toEqual({ error: "NOT_FOUND" });
+  expect(await client.api.tables.view({ token: "not-a-real-token" })).toMatchObject({ error: "NOT_FOUND" });
 });
 
 test("a capacity that is not a whole number from 1 to 50 is refused and creates nothing", async () => {
   const noah = await signIn("noah@mit.edu");
   for (const capacity of [0, -1, 2.5, 51]) {
-    expect(await client.api.tables.create({ session: noah.session, ...dinner, capacity })).toEqual({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ session: noah.session, ...dinner, capacity })).toMatchObject({ error: "INVALID_REQUEST" });
   }
   const mine = await client.api.tables.mine({ session: noah.session });
   if ("error" in mine) throw new Error(mine.error);
@@ -95,11 +95,11 @@ test("a capacity that is not a whole number from 1 to 50 is refused and creates 
 
 test("a missing title or an out-of-order schedule is refused", async () => {
   const noah = await signIn("noah@mit.edu");
-  expect(await client.api.tables.create({ session: noah.session, ...dinner, title: "  " })).toEqual({ error: "INVALID_REQUEST" });
-  expect(await client.api.tables.create({ session: noah.session, ...dinner, startTime: dinner.endTime, endTime: dinner.startTime })).toEqual({
+  expect(await client.api.tables.create({ session: noah.session, ...dinner, title: "  " })).toMatchObject({ error: "INVALID_REQUEST" });
+  expect(await client.api.tables.create({ session: noah.session, ...dinner, startTime: dinner.endTime, endTime: dinner.startTime })).toMatchObject({
     error: "INVALID_REQUEST",
   });
-  expect(await client.api.tables.create({ session: noah.session, ...dinner, cutoffTime: "not a time" })).toEqual({ error: "INVALID_REQUEST" });
+  expect(await client.api.tables.create({ session: noah.session, ...dinner, cutoffTime: "not a time" })).toMatchObject({ error: "INVALID_REQUEST" });
 });
 
 test("oversized gathering fields or linkLabel are refused on table create without consuming a host slot", async () => {
@@ -112,12 +112,12 @@ test("oversized gathering fields or linkLabel are refused on table create withou
     { details: "d".repeat(301) },
   ];
   for (const extra of overLimitInputs) {
-    expect(await client.api.tables.create({ session: noah.session, ...dinner, ...extra })).toEqual({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ session: noah.session, ...dinner, ...extra })).toMatchObject({ error: "INVALID_REQUEST" });
   }
 
   const longDomain = `${"s".repeat(97)}.edu`;
   const longScopeHost = await signIn(`host@${longDomain}`);
-  expect(await client.api.tables.create({ session: longScopeHost.session, ...dinner, scope: longDomain })).toEqual({
+  expect(await client.api.tables.create({ session: longScopeHost.session, ...dinner, scope: longDomain })).toMatchObject({
     error: "INVALID_REQUEST",
   });
 
@@ -139,12 +139,12 @@ test("oversized gathering fields or linkLabel are refused on table create withou
 test("a fourth active table by the same host is refused", async () => {
   const noah = await signIn("noah@mit.edu");
   for (let i = 0; i < 3; i++) await createTable(noah.session);
-  expect(await client.api.tables.create({ session: noah.session, ...dinner })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.create({ session: noah.session, ...dinner })).toMatchObject({ error: "CONFLICT" });
 });
 
 test("a host can only scope a table to their own email domain", async () => {
   const noah = await signIn("noah@mit.edu");
-  expect(await client.api.tables.create({ session: noah.session, ...dinner, scope: "harvard.edu" })).toEqual({ error: "FORBIDDEN" });
+  expect(await client.api.tables.create({ session: noah.session, ...dinner, scope: "harvard.edu" })).toMatchObject({ error: "FORBIDDEN" });
 
   const scoped = await createTable(noah.session, { scope: "mit.edu" });
   const view = await client.api.tables.view({ token: scoped.token });
@@ -181,7 +181,7 @@ test("a host adds a labeled link per channel and revokes one without breaking th
   ]);
 
   expect(await client.api.links.revoke({ session: noah.session, link: created.link })).toEqual({ revoked: true });
-  expect(await client.api.tables.view({ token: created.token })).toEqual({ error: "NOT_FOUND" });
+  expect(await client.api.tables.view({ token: created.token })).toMatchObject({ error: "NOT_FOUND" });
   const stillOpen = await client.api.tables.view({ token: club.token });
   expect("error" in stillOpen).toBe(false);
 
@@ -198,10 +198,10 @@ test("only the host can add, list, or revoke a table's links", async () => {
   const created = await createTable(noah.session);
   const alice = await signIn("alice@mit.edu");
 
-  expect(await client.api.links.create({ session: alice.session, gathering: created.gathering, label: "Sneaky" })).toEqual({ error: "NOT_FOUND" });
-  expect(await client.api.links.list({ session: alice.session, gathering: created.gathering })).toEqual({ error: "NOT_FOUND" });
-  expect(await client.api.links.revoke({ session: alice.session, link: created.link })).toEqual({ error: "FORBIDDEN" });
-  expect(await client.api.links.create({ session: noah.session, gathering: "no-such-table" })).toEqual({ error: "NOT_FOUND" });
+  expect(await client.api.links.create({ session: alice.session, gathering: created.gathering, label: "Sneaky" })).toMatchObject({ error: "NOT_FOUND" });
+  expect(await client.api.links.list({ session: alice.session, gathering: created.gathering })).toMatchObject({ error: "NOT_FOUND" });
+  expect(await client.api.links.revoke({ session: alice.session, link: created.link })).toMatchObject({ error: "FORBIDDEN" });
+  expect(await client.api.links.create({ session: noah.session, gathering: "no-such-table" })).toMatchObject({ error: "NOT_FOUND" });
 
   // the refused revoke left the link working
   expect("error" in (await client.api.tables.view({ token: created.token }))).toBe(false);
@@ -211,7 +211,7 @@ test("creating a share link refuses labels over 80 trimmed characters and allows
   const noah = await signIn("noah@mit.edu");
   const created = await createTable(noah.session, { linkLabel: "Initial" });
 
-  expect(await client.api.links.create({ session: noah.session, gathering: created.gathering, label: "x".repeat(81) })).toEqual({
+  expect(await client.api.links.create({ session: noah.session, gathering: created.gathering, label: "x".repeat(81) })).toMatchObject({
     error: "INVALID_REQUEST",
   });
 
@@ -231,14 +231,14 @@ test("a host can reactivate a revoked link, restoring view and accept while keep
   const created = await createTable(noah.session, { linkLabel: "Dorm list" });
 
   expect(await client.api.links.revoke({ session: noah.session, link: created.link })).toEqual({ revoked: true });
-  expect(await client.api.tables.view({ token: created.token })).toEqual({ error: "NOT_FOUND" });
-  expect(await client.api.tables.accept({ session: ana.session, token: created.token })).toEqual({ error: "NOT_FOUND" });
+  expect(await client.api.tables.view({ token: created.token })).toMatchObject({ error: "NOT_FOUND" });
+  expect(await client.api.tables.accept({ session: ana.session, token: created.token })).toMatchObject({ error: "NOT_FOUND" });
 
   // non-creators, unknown links, and invalid sessions are refused without turning the link back on
-  expect(await client.api.links.activate({ session: alice.session, link: created.link })).toEqual({ error: "FORBIDDEN" });
-  expect(await client.api.links.activate({ session: noah.session, link: "no-such-link" })).toEqual({ error: "FORBIDDEN" });
-  expect(await client.api.links.activate({ session: "not-a-session", link: created.link })).toEqual({ error: "UNAUTHORIZED" });
-  expect(await client.api.tables.view({ token: created.token })).toEqual({ error: "NOT_FOUND" });
+  expect(await client.api.links.activate({ session: alice.session, link: created.link })).toMatchObject({ error: "FORBIDDEN" });
+  expect(await client.api.links.activate({ session: noah.session, link: "no-such-link" })).toMatchObject({ error: "FORBIDDEN" });
+  expect(await client.api.links.activate({ session: "not-a-session", link: created.link })).toMatchObject({ error: "UNAUTHORIZED" });
+  expect(await client.api.tables.view({ token: created.token })).toMatchObject({ error: "NOT_FOUND" });
 
   // the creator reactivates the link (idempotently), restoring view, accept, and active listing
   expect(await client.api.links.activate({ session: noah.session, link: created.link })).toEqual({ activated: true });
@@ -285,7 +285,7 @@ test("accepting the same table twice is refused", async () => {
   const table = await createTable(noah.session);
   const ana = await signIn("ana@mit.edu");
   await accept(ana.session, table.token);
-  expect(await client.api.tables.accept({ session: ana.session, token: table.token })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.accept({ session: ana.session, token: table.token })).toMatchObject({ error: "CONFLICT" });
 });
 
 test("when a seated guest withdraws, the first waitlisted guest gets the seat, and the guest can accept again", async () => {
@@ -317,9 +317,9 @@ test("a waitlisted guest can withdraw, and withdrawing without having accepted i
   if ("error" in view) throw new Error(view.error);
   expect(view.waitlistCount).toBe(0);
 
-  expect(await client.api.tables.withdraw({ session: ben.session, gathering: table.gathering })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.withdraw({ session: ben.session, gathering: table.gathering })).toMatchObject({ error: "CONFLICT" });
   const cal = await signIn("cal@mit.edu");
-  expect(await client.api.tables.withdraw({ session: cal.session, gathering: table.gathering })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.withdraw({ session: cal.session, gathering: table.gathering })).toMatchObject({ error: "CONFLICT" });
 });
 
 test("a cancelled table, a table past its cutoff, locked seats, the host's own table, and a scope mismatch are all refused", async () => {
@@ -329,23 +329,23 @@ test("a cancelled table, a table past its cutoff, locked seats, the host's own t
 
   const cancelled = await createTable(noah.session);
   await hosting.cancel({ gathering: cancelled.gathering, host: noah.user, now: new Date() });
-  expect(await client.api.tables.accept({ session: ana.session, token: cancelled.token })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.accept({ session: ana.session, token: cancelled.token })).toMatchObject({ error: "CONFLICT" });
 
   // the cutoff ticker isn't built yet, so the table is still OPEN, but its cutoff has passed
   const expired = await createTable(noah.session);
   await database.collection<{ _id: string }>("hosting.gatherings").updateOne({ _id: expired.gathering }, { $set: { cutoffTime: new Date(Date.now() - 60_000) } });
-  expect(await client.api.tables.accept({ session: ana.session, token: expired.token })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.accept({ session: ana.session, token: expired.token })).toMatchObject({ error: "CONFLICT" });
 
   const locked = await createTable(noah.session);
   await new ReservingConcept(database).lock({ resource: locked.gathering });
-  expect(await client.api.tables.accept({ session: ana.session, token: locked.token })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.accept({ session: ana.session, token: locked.token })).toMatchObject({ error: "CONFLICT" });
 
-  expect(await client.api.tables.accept({ session: noah.session, token: locked.token })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.accept({ session: noah.session, token: locked.token })).toMatchObject({ error: "CONFLICT" });
 
   const alice = await signIn("alice@mit.edu");
   const scoped = await createTable(alice.session, { scope: "mit.edu" });
   const wen = await signIn("wen@wellesley.edu");
-  expect(await client.api.tables.accept({ session: wen.session, token: scoped.token })).toEqual({ error: "FORBIDDEN" });
+  expect(await client.api.tables.accept({ session: wen.session, token: scoped.token })).toMatchObject({ error: "FORBIDDEN" });
   expect(typeof (await accept(ana.session, scoped.token)).reservation).toBe("string");
 
   // none of the refusals left an acceptance behind
@@ -359,9 +359,9 @@ test("a cancelled table, a table past its cutoff, locked seats, the host's own t
 test("accepting needs an active session and a live link", async () => {
   const noah = await signIn("noah@mit.edu");
   const table = await createTable(noah.session);
-  expect(await client.api.tables.accept({ session: "not-a-session", token: table.token })).toEqual({ error: "UNAUTHORIZED" });
+  expect(await client.api.tables.accept({ session: "not-a-session", token: table.token })).toMatchObject({ error: "UNAUTHORIZED" });
   const ana = await signIn("ana@mit.edu");
-  expect(await client.api.tables.accept({ session: ana.session, token: "not-a-real-token" })).toEqual({ error: "NOT_FOUND" });
+  expect(await client.api.tables.accept({ session: ana.session, token: "not-a-real-token" })).toMatchObject({ error: "NOT_FOUND" });
 });
 
 test("once seats are locked, a seated or waitlisted guest can no longer withdraw", async () => {
@@ -373,8 +373,8 @@ test("once seats are locked, a seated or waitlisted guest can no longer withdraw
   await accept(ben.session, table.token);
   await new ReservingConcept(database).lock({ resource: table.gathering });
 
-  expect(await client.api.tables.withdraw({ session: ana.session, gathering: table.gathering })).toEqual({ error: "CONFLICT" });
-  expect(await client.api.tables.withdraw({ session: ben.session, gathering: table.gathering })).toEqual({ error: "CONFLICT" });
+  expect(await client.api.tables.withdraw({ session: ana.session, gathering: table.gathering })).toMatchObject({ error: "CONFLICT" });
+  expect(await client.api.tables.withdraw({ session: ben.session, gathering: table.gathering })).toMatchObject({ error: "CONFLICT" });
   const inviting = new InvitingConcept(database);
   expect(await inviting._isAccepted({ event: table.gathering, guest: ana.user })).toEqual({ accepted: true });
   expect(await inviting._isAccepted({ event: table.gathering, guest: ben.user })).toEqual({ accepted: true });
@@ -519,12 +519,12 @@ test("a host can mark a confirmed table booked by naming the venue, without a po
   };
 
   // not while it is still open, and the refusal leaves no venue behind
-  expect(await book(noah.session, "Pho Pasteur")).toEqual({ error: "CONFLICT" });
+  expect(await book(noah.session, "Pho Pasteur")).toMatchObject({ error: "CONFLICT" });
   expect((await view()).confirmedVenue ?? null).toBeNull();
 
   await client.gatherings.confirm({ session: noah.session, gathering: table.gathering });
   // still needs a venue from somewhere, and only the host can name it
-  expect(await book(noah.session)).toEqual({ error: "CONFLICT" });
+  expect(await book(noah.session)).toMatchObject({ error: "CONFLICT" });
   expect("error" in (await book(bea.session, "Somewhere else"))).toBe(true);
   expect((await view()).confirmedVenue ?? null).toBeNull();
 

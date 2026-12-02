@@ -71,7 +71,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
     for (const [path, body] of unknownSessionCases) {
       const res = await postJson(handler, path, body);
       expect(res.status).toBe(401);
-      expect(res.body).toEqual({ error: "UNAUTHORIZED" });
+      expect(res.body).toMatchObject({ error: "UNAUTHORIZED" });
     }
 
     // Unknown gathering rejected with NOT_FOUND across all 6 poll endpoints
@@ -86,7 +86,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
     for (const [path, body] of missingTableCases) {
       const res = await postJson(handler, path, body);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "NOT_FOUND" });
+      expect(res.body).toMatchObject({ error: "NOT_FOUND" });
     }
 
     // Create a capacity-1 table without confirmedVenue
@@ -111,35 +111,35 @@ describe("Polls endpoints and internal vote cleanup", () => {
 
     // Waitlisted guest2 and outsider are refused FORBIDDEN on ViewPoll and editing endpoints
     for (const deniedSession of [guest2.session, outsider.session]) {
-      expect(await postJson(handler, "/api/tables/poll", { session: deniedSession, gathering })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll", { session: deniedSession, gathering })).toMatchObject({
         status: 403,
         body: { error: "FORBIDDEN" },
       });
-      expect(await postJson(handler, "/api/tables/poll/add", { session: deniedSession, gathering, label: "Ramen" })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/add", { session: deniedSession, gathering, label: "Ramen" })).toMatchObject({
         status: 403,
         body: { error: "FORBIDDEN" },
       });
-      expect(await postJson(handler, "/api/tables/poll/vote", { session: deniedSession, gathering, option: "o1" })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/vote", { session: deniedSession, gathering, option: "o1" })).toMatchObject({
         status: 403,
         body: { error: "FORBIDDEN" },
       });
-      expect(await postJson(handler, "/api/tables/poll/unvote", { session: deniedSession, gathering })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/unvote", { session: deniedSession, gathering })).toMatchObject({
         status: 403,
         body: { error: "FORBIDDEN" },
       });
-      expect(await postJson(handler, "/api/tables/poll/remove", { session: deniedSession, gathering, option: "o1" })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/remove", { session: deniedSession, gathering, option: "o1" })).toMatchObject({
         status: 403,
         body: { error: "FORBIDDEN" },
       });
       // ChooseVenue enforces NOT_HOST (404 NOT_FOUND) for any non-host
-      expect(await postJson(handler, "/api/tables/poll/choose-venue", { session: deniedSession, gathering, option: "o1" })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/choose-venue", { session: deniedSession, gathering, option: "o1" })).toMatchObject({
         status: 404,
         body: { error: "NOT_FOUND" },
       });
     }
 
     // Seated guest1 cannot call ChooseVenue either (404 NOT_FOUND)
-    expect(await postJson(handler, "/api/tables/poll/choose-venue", { session: guest1.session, gathering, option: "o1" })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/choose-venue", { session: guest1.session, gathering, option: "o1" })).toMatchObject({
       status: 404,
       body: { error: "NOT_FOUND" },
     });
@@ -170,33 +170,33 @@ describe("Polls endpoints and internal vote cleanup", () => {
     expect(cancelRes.status).toBe(200);
 
     for (const viewerSession of [host.session, guest1.session]) {
-      expect(await postJson(handler, "/api/tables/poll", { session: viewerSession, gathering })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll", { session: viewerSession, gathering })).toMatchObject({
         status: 409,
         body: { error: "CONFLICT" },
       });
-      expect(await postJson(handler, "/api/tables/poll/add", { session: viewerSession, gathering, label: "Thai" })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/add", { session: viewerSession, gathering, label: "Thai" })).toMatchObject({
         status: 409,
         body: { error: "CONFLICT" },
       });
-      expect(await postJson(handler, "/api/tables/poll/vote", { session: viewerSession, gathering, option: "o1" })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/vote", { session: viewerSession, gathering, option: "o1" })).toMatchObject({
         status: 409,
         body: { error: "CONFLICT" },
       });
-      expect(await postJson(handler, "/api/tables/poll/unvote", { session: viewerSession, gathering })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/unvote", { session: viewerSession, gathering })).toMatchObject({
         status: 409,
         body: { error: "CONFLICT" },
       });
-      expect(await postJson(handler, "/api/tables/poll/remove", { session: viewerSession, gathering, option: "o1" })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/remove", { session: viewerSession, gathering, option: "o1" })).toMatchObject({
         status: 409,
         body: { error: "CONFLICT" },
       });
     }
-    expect(await postJson(handler, "/api/tables/poll/choose-venue", { session: host.session, gathering, option: "o1" })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/choose-venue", { session: host.session, gathering, option: "o1" })).toMatchObject({
       status: 409,
       body: { error: "CONFLICT" },
     });
     // Non-host still sees NOT_HOST (404) on ChooseVenue even after cancellation
-    expect(await postJson(handler, "/api/tables/poll/choose-venue", { session: guest1.session, gathering, option: "o1" })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/choose-venue", { session: guest1.session, gathering, option: "o1" })).toMatchObject({
       status: 404,
       body: { error: "NOT_FOUND" },
     });
@@ -215,7 +215,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       gathering: closedGathering,
       now: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
-    expect(await postJson(handler, "/api/tables/poll", { session: host.session, gathering: closedGathering })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll", { session: host.session, gathering: closedGathering })).toMatchObject({
       status: 409,
       body: { error: "CONFLICT" },
     });
@@ -260,7 +260,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
         label: badLabel,
       });
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "INVALID_REQUEST" });
+      expect(res.body).toMatchObject({ error: "INVALID_REQUEST" });
     }
 
     // Host adds option 1, guest1 adds option 2
@@ -288,7 +288,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       label: "dumpling house",
     });
     expect(dup.status).toBe(409);
-    expect(dup.body).toEqual({ error: "CONFLICT" });
+    expect(dup.body).toMatchObject({ error: "CONFLICT" });
 
     // Same label on a different table is allowed
     const otherOptRes = await postJson(handler, "/api/tables/poll/add", {
@@ -301,37 +301,37 @@ describe("Polls endpoints and internal vote cleanup", () => {
 
     // Cross-table and missing option refused with 404 NOT_FOUND on vote, remove, and choose-venue
     for (const badOption of ["missing-option-id", otherOpt]) {
-      expect(await postJson(handler, "/api/tables/poll/vote", { session: host.session, gathering, option: badOption })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/vote", { session: host.session, gathering, option: badOption })).toMatchObject({
         status: 404,
         body: { error: "NOT_FOUND" },
       });
-      expect(await postJson(handler, "/api/tables/poll/remove", { session: host.session, gathering, option: badOption })).toEqual({
+      expect(await postJson(handler, "/api/tables/poll/remove", { session: host.session, gathering, option: badOption })).toMatchObject({
         status: 404,
         body: { error: "NOT_FOUND" },
       });
       expect(
         await postJson(handler, "/api/tables/poll/choose-venue", { session: host.session, gathering, option: badOption }),
-      ).toEqual({
+      ).toMatchObject({
         status: 404,
         body: { error: "NOT_FOUND" },
       });
     }
 
     // Host and guests vote and switch votes
-    expect(await postJson(handler, "/api/tables/poll/vote", { session: host.session, gathering, option: opt1 })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/vote", { session: host.session, gathering, option: opt1 })).toMatchObject({
       status: 200,
       body: { voted: true },
     });
-    expect(await postJson(handler, "/api/tables/poll/vote", { session: guest1.session, gathering, option: opt2 })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/vote", { session: guest1.session, gathering, option: opt2 })).toMatchObject({
       status: 200,
       body: { voted: true },
     });
-    expect(await postJson(handler, "/api/tables/poll/vote", { session: guest2.session, gathering, option: opt2 })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/vote", { session: guest2.session, gathering, option: opt2 })).toMatchObject({
       status: 200,
       body: { voted: true },
     });
     // guest2 switches vote from opt2 to opt1
-    expect(await postJson(handler, "/api/tables/poll/vote", { session: guest2.session, gathering, option: opt1 })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/vote", { session: guest2.session, gathering, option: opt1 })).toMatchObject({
       status: 200,
       body: { voted: true },
     });
@@ -372,11 +372,11 @@ describe("Polls endpoints and internal vote cleanup", () => {
     ]);
 
     // guest2 unvotes (and idempotent second unvote succeeds)
-    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest2.session, gathering })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest2.session, gathering })).toMatchObject({
       status: 200,
       body: { cleared: true },
     });
-    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest2.session, gathering })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest2.session, gathering })).toMatchObject({
       status: 200,
       body: { cleared: true },
     });
@@ -385,17 +385,17 @@ describe("Polls endpoints and internal vote cleanup", () => {
     expect(afterUnvote.body.options[0].voteCount).toBe(1);
 
     // guest2 cannot remove guest1's option (403 FORBIDDEN) or host's option (403 FORBIDDEN)
-    expect(await postJson(handler, "/api/tables/poll/remove", { session: guest2.session, gathering, option: opt2 })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/remove", { session: guest2.session, gathering, option: opt2 })).toMatchObject({
       status: 403,
       body: { error: "FORBIDDEN" },
     });
-    expect(await postJson(handler, "/api/tables/poll/remove", { session: guest2.session, gathering, option: opt1 })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/remove", { session: guest2.session, gathering, option: opt1 })).toMatchObject({
       status: 403,
       body: { error: "FORBIDDEN" },
     });
 
     // guest1 CAN remove guest1's own option (opt2), which also clears guest1's vote for opt2
-    expect(await postJson(handler, "/api/tables/poll/remove", { session: guest1.session, gathering, option: opt2 })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/remove", { session: guest1.session, gathering, option: opt2 })).toMatchObject({
       status: 200,
       body: { removed: true },
     });
@@ -437,7 +437,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       label: "Place 21",
     });
     expect(overLimit.status).toBe(409);
-    expect(overLimit.body).toEqual({ error: "CONFLICT" });
+    expect(overLimit.body).toMatchObject({ error: "CONFLICT" });
   });
 
   test("ChooseVenue sets confirmedVenue, closes poll, and BOOKED / initial confirmedVenue tables reject edits with POLL_CLOSED", async () => {
@@ -492,31 +492,31 @@ describe("Polls endpoints and internal vote cleanup", () => {
     });
 
     // Subsequent edits, votes, unvotes, removals, and ChooseVenue return POLL_CLOSED (409 CONFLICT)
-    expect(await postJson(handler, "/api/tables/poll/add", { session: host.session, gathering, label: "Another" })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/add", { session: host.session, gathering, label: "Another" })).toMatchObject({
       status: 409,
       body: { error: "CONFLICT" },
     });
-    expect(await postJson(handler, "/api/tables/poll/vote", { session: guest1.session, gathering, option: opt })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/vote", { session: guest1.session, gathering, option: opt })).toMatchObject({
       status: 409,
       body: { error: "CONFLICT" },
     });
-    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest1.session, gathering })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest1.session, gathering })).toMatchObject({
       status: 409,
       body: { error: "CONFLICT" },
     });
-    expect(await postJson(handler, "/api/tables/poll/remove", { session: host.session, gathering, option: opt })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/remove", { session: host.session, gathering, option: opt })).toMatchObject({
       status: 409,
       body: { error: "CONFLICT" },
     });
     expect(
       await postJson(handler, "/api/tables/poll/choose-venue", { session: host.session, gathering, option: opt }),
-    ).toEqual({
+    ).toMatchObject({
       status: 409,
       body: { error: "CONFLICT" },
     });
 
     // Outsider still gets NOT_PARTICIPANT (403) rather than POLL_CLOSED
-    expect(await postJson(handler, "/api/tables/poll/add", { session: outsider.session, gathering, label: "X" })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll/add", { session: outsider.session, gathering, label: "X" })).toMatchObject({
       status: 403,
       body: { error: "FORBIDDEN" },
     });
@@ -557,7 +557,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
         gathering: preGathering,
         label: "New Spot",
       }),
-    ).toEqual({ status: 409, body: { error: "CONFLICT" } });
+    ).toMatchObject({ status: 409, body: { error: "CONFLICT" } });
   });
 
   test("withdrawing from a seated reservation clears the guest's poll vote and promotes waitlisted guest", async () => {
@@ -602,7 +602,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
     expect(withdraw.body).toEqual({ withdrawn: true });
 
     // guest1 immediately loses poll access
-    expect(await postJson(handler, "/api/tables/poll", { session: guest1.session, gathering })).toEqual({
+    expect(await postJson(handler, "/api/tables/poll", { session: guest1.session, gathering })).toMatchObject({
       status: 403,
       body: { error: "FORBIDDEN" },
     });

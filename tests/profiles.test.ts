@@ -58,7 +58,7 @@ describe("Profiles endpoints and table roster access", () => {
     for (const path of ["/api/profiles/me", "/api/profiles/save", "/api/profiles/clear"]) {
       const res = await postJson(handler, path, { session: "not-a-real-session" });
       expect(res.status).toBe(401);
-      expect(res.body).toEqual({ error: "UNAUTHORIZED" });
+      expect(res.body).toMatchObject({ error: "UNAUTHORIZED" });
     }
 
     const bea = await createUserSession(db, {
@@ -124,49 +124,49 @@ describe("Profiles endpoints and table roster access", () => {
       walkPreferenceMinutes: 0,
     });
     expect(badDistance.status).toBe(400);
-    expect(badDistance.body).toEqual({ error: "INVALID_REQUEST" });
+    expect(badDistance.body).toMatchObject({ error: "INVALID_REQUEST" });
 
     const negativeDistance = await postJson(handler, "/api/profiles/save", {
       session: bea.session,
       walkPreferenceMinutes: -5,
     });
     expect(negativeDistance.status).toBe(400);
-    expect(negativeDistance.body).toEqual({ error: "INVALID_REQUEST" });
+    expect(negativeDistance.body).toMatchObject({ error: "INVALID_REQUEST" });
 
     const excessiveDistance = await postJson(handler, "/api/profiles/save", {
       session: bea.session,
       walkPreferenceMinutes: 1441,
     });
     expect(excessiveDistance.status).toBe(400);
-    expect(excessiveDistance.body).toEqual({ error: "INVALID_REQUEST" });
+    expect(excessiveDistance.body).toMatchObject({ error: "INVALID_REQUEST" });
 
     const badTag = await postJson(handler, "/api/profiles/save", {
       session: bea.session,
       dietaryRestrictions: ["PALEO"],
     });
     expect(badTag.status).toBe(400);
-    expect(badTag.body).toEqual({ error: "INVALID_REQUEST" });
+    expect(badTag.body).toMatchObject({ error: "INVALID_REQUEST" });
 
     const badBudget = await postJson(handler, "/api/profiles/save", {
       session: bea.session,
       budgetPreferences: ["LUXURY"],
     });
     expect(badBudget.status).toBe(400);
-    expect(badBudget.body).toEqual({ error: "INVALID_REQUEST" });
+    expect(badBudget.body).toMatchObject({ error: "INVALID_REQUEST" });
 
     const longName = await postJson(handler, "/api/profiles/save", {
       session: bea.session,
       preferredName: "a".repeat(81),
     });
     expect(longName.status).toBe(400);
-    expect(longName.body).toEqual({ error: "INVALID_REQUEST" });
+    expect(longName.body).toMatchObject({ error: "INVALID_REQUEST" });
 
     const longNotes = await postJson(handler, "/api/profiles/save", {
       session: bea.session,
       notes: "n".repeat(501),
     });
     expect(longNotes.status).toBe(400);
-    expect(longNotes.body).toEqual({ error: "INVALID_REQUEST" });
+    expect(longNotes.body).toMatchObject({ error: "INVALID_REQUEST" });
 
     const stillIntact = await postJson(handler, "/api/profiles/me", { session: bea.session });
     expect(stillIntact.status).toBe(200);
@@ -288,7 +288,7 @@ describe("Profiles endpoints and table roster access", () => {
       gathering,
     });
     expect(noAuth.status).toBe(401);
-    expect(noAuth.body).toEqual({ error: "UNAUTHORIZED" });
+    expect(noAuth.body).toMatchObject({ error: "UNAUTHORIZED" });
 
     // Unknown gathering refused NOT_FOUND
     const unknownTable = await postJson(handler, "/api/tables/profiles", {
@@ -296,7 +296,7 @@ describe("Profiles endpoints and table roster access", () => {
       gathering: "nonexistent-gathering",
     });
     expect(unknownTable.status).toBe(404);
-    expect(unknownTable.body).toEqual({ error: "NOT_FOUND" });
+    expect(unknownTable.body).toMatchObject({ error: "NOT_FOUND" });
 
     // Guest 1 accepts and takes the 1 seat; Guest 2 accepts and lands on waitlist
     const accept1 = await postJson(handler, "/api/tables/accept", { session: guest1.session, token });
@@ -352,14 +352,14 @@ describe("Profiles endpoints and table roster access", () => {
       gathering,
     });
     expect(waitlistedView.status).toBe(403);
-    expect(waitlistedView.body).toEqual({ error: "FORBIDDEN" });
+    expect(waitlistedView.body).toMatchObject({ error: "FORBIDDEN" });
 
     const outsiderView = await postJson(handler, "/api/tables/profiles", {
       session: outsider.session,
       gathering,
     });
     expect(outsiderView.status).toBe(403);
-    expect(outsiderView.body).toEqual({ error: "FORBIDDEN" });
+    expect(outsiderView.body).toMatchObject({ error: "FORBIDDEN" });
 
     // Guest 1 withdraws -> Guest 2 is promoted, Guest 1 loses access, Guest 2 gains access
     const withdraw1 = await postJson(handler, "/api/tables/withdraw", {
@@ -373,7 +373,7 @@ describe("Profiles endpoints and table roster access", () => {
       gathering,
     });
     expect(withdrawnGuest1View.status).toBe(403);
-    expect(withdrawnGuest1View.body).toEqual({ error: "FORBIDDEN" });
+    expect(withdrawnGuest1View.body).toMatchObject({ error: "FORBIDDEN" });
 
     const promotedGuest2View = await postJson(handler, "/api/tables/profiles", {
       session: guest2.session,
@@ -431,7 +431,7 @@ describe("Profiles endpoints and table roster access", () => {
         gathering,
       });
       expect(cancelledView.status).toBe(409);
-      expect(cancelledView.body).toEqual({ error: "CONFLICT" });
+      expect(cancelledView.body).toMatchObject({ error: "CONFLICT" });
     }
 
     // Closed table also refuses with CONFLICT
@@ -454,6 +454,6 @@ describe("Profiles endpoints and table roster access", () => {
       gathering: closedGathering,
     });
     expect(closedView.status).toBe(409);
-    expect(closedView.body).toEqual({ error: "CONFLICT" });
+    expect(closedView.body).toMatchObject({ error: "CONFLICT" });
   });
 });

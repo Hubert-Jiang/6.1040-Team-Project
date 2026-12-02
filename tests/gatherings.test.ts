@@ -89,13 +89,13 @@ test("a table with no details and no venue still views", async () => {
 
 test("every endpoint needs an active session", async () => {
   const gathering = await created(dinner());
-  expect(await client.gatherings.create({ ...dinner(), session: "made-up" })).toEqual({ error: "UNAUTHORIZED" });
-  expect(await client.gatherings.mine({ session: "made-up" })).toEqual({ error: "UNAUTHORIZED" });
-  expect(await client.gatherings.view({ session: "made-up", gathering })).toEqual({ error: "UNAUTHORIZED" });
+  expect(await client.gatherings.create({ ...dinner(), session: "made-up" })).toMatchObject({ error: "UNAUTHORIZED" });
+  expect(await client.gatherings.mine({ session: "made-up" })).toMatchObject({ error: "UNAUTHORIZED" });
+  expect(await client.gatherings.view({ session: "made-up", gathering })).toMatchObject({ error: "UNAUTHORIZED" });
 
   // a signed-out session stops working
   await client.auth.logout({ session: host });
-  expect(await client.gatherings.mine({ session: host })).toEqual({ error: "UNAUTHORIZED" });
+  expect(await client.gatherings.mine({ session: host })).toMatchObject({ error: "UNAUTHORIZED" });
 });
 
 test("a refused create leaves nothing behind", async () => {
@@ -112,13 +112,13 @@ test("a refused create leaves nothing behind", async () => {
     { ...dinner(), startTime: "not a date" },
     { ...dinner(), title: 7 as unknown as string },
   ];
-  for (const input of refused) expect(await client.gatherings.create(input)).toEqual({ error: "INVALID_REQUEST" });
+  for (const input of refused) expect(await client.gatherings.create(input)).toMatchObject({ error: "INVALID_REQUEST" });
   expect(await client.gatherings.mine({ session: host })).toEqual({ hosted: { tables: [] }, joined: { tables: [] } });
 });
 
 test("a host keeps at most 3 active tables", async () => {
   for (let i = 0; i < 3; i++) await created(dinner());
-  expect(await client.gatherings.create(dinner())).toEqual({ error: "CONFLICT" });
+  expect(await client.gatherings.create(dinner())).toMatchObject({ error: "CONFLICT" });
   const mine = await client.gatherings.mine({ session: host });
   if ("error" in mine) throw new Error(mine.error);
   expect(mine.hosted.tables).toHaveLength(3);
@@ -127,8 +127,8 @@ test("a host keeps at most 3 active tables", async () => {
 test("another user cannot view a host's table or see it in their own list", async () => {
   const gathering = await created(dinner());
   const other = await ben();
-  expect(await client.gatherings.view({ session: other, gathering })).toEqual({ error: "NOT_FOUND" });
-  expect(await client.gatherings.view({ session: host, gathering: "no-such-table" })).toEqual({ error: "NOT_FOUND" });
+  expect(await client.gatherings.view({ session: other, gathering })).toMatchObject({ error: "NOT_FOUND" });
+  expect(await client.gatherings.view({ session: host, gathering: "no-such-table" })).toMatchObject({ error: "NOT_FOUND" });
   expect(await client.gatherings.mine({ session: other })).toEqual({ hosted: { tables: [] }, joined: { tables: [] } });
 });
 
@@ -145,10 +145,10 @@ test("a host confirms and books a table with a venue, which frees one of their 3
   await created(dinner());
 
   // booking comes after confirming
-  expect(await client.gatherings.book({ session: host, gathering })).toEqual({ error: "CONFLICT" });
+  expect(await client.gatherings.book({ session: host, gathering })).toMatchObject({ error: "CONFLICT" });
   expect(await client.gatherings.confirm({ session: host, gathering })).toEqual({});
-  expect(await client.gatherings.confirm({ session: host, gathering })).toEqual({ error: "CONFLICT" });
-  expect(await client.gatherings.create(dinner())).toEqual({ error: "CONFLICT" });
+  expect(await client.gatherings.confirm({ session: host, gathering })).toMatchObject({ error: "CONFLICT" });
+  expect(await client.gatherings.create(dinner())).toMatchObject({ error: "CONFLICT" });
   expect(await client.gatherings.book({ session: host, gathering })).toEqual({});
   expect(await state(gathering)).toEqual({ status: "BOOKED", locked: false });
   await created(dinner());
@@ -157,7 +157,7 @@ test("a host confirms and books a table with a venue, which frees one of their 3
 test("a table without a venue cannot be booked", async () => {
   const gathering = await created(dinner());
   await client.gatherings.confirm({ session: host, gathering });
-  expect(await client.gatherings.book({ session: host, gathering })).toEqual({ error: "CONFLICT" });
+  expect(await client.gatherings.book({ session: host, gathering })).toMatchObject({ error: "CONFLICT" });
   expect(await state(gathering)).toEqual({ status: "CONFIRMED", locked: false });
 });
 
@@ -165,16 +165,16 @@ test("cancelling a table locks its pool, and it cannot be cancelled twice", asyn
   const gathering = await created(dinner());
   expect(await client.gatherings.cancel({ session: host, gathering })).toEqual({});
   expect(await state(gathering)).toEqual({ status: "CANCELLED", locked: true });
-  expect(await client.gatherings.cancel({ session: host, gathering })).toEqual({ error: "CONFLICT" });
-  expect(await client.gatherings.confirm({ session: host, gathering })).toEqual({ error: "CONFLICT" });
+  expect(await client.gatherings.cancel({ session: host, gathering })).toMatchObject({ error: "CONFLICT" });
+  expect(await client.gatherings.confirm({ session: host, gathering })).toMatchObject({ error: "CONFLICT" });
 });
 
 test("another user cannot confirm, book, or cancel a host's table", async () => {
   const gathering = await created({ ...dinner(), confirmedVenue: "Oleana" });
   const other = await ben();
-  expect(await client.gatherings.confirm({ session: other, gathering })).toEqual({ error: "NOT_FOUND" });
-  expect(await client.gatherings.book({ session: other, gathering })).toEqual({ error: "NOT_FOUND" });
-  expect(await client.gatherings.cancel({ session: other, gathering })).toEqual({ error: "NOT_FOUND" });
-  expect(await client.gatherings.cancel({ session: host, gathering: "no-such-table" })).toEqual({ error: "NOT_FOUND" });
+  expect(await client.gatherings.confirm({ session: other, gathering })).toMatchObject({ error: "NOT_FOUND" });
+  expect(await client.gatherings.book({ session: other, gathering })).toMatchObject({ error: "NOT_FOUND" });
+  expect(await client.gatherings.cancel({ session: other, gathering })).toMatchObject({ error: "NOT_FOUND" });
+  expect(await client.gatherings.cancel({ session: host, gathering: "no-such-table" })).toMatchObject({ error: "NOT_FOUND" });
   expect(await state(gathering)).toEqual({ status: "OPEN", locked: false });
 });

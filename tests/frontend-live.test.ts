@@ -473,7 +473,7 @@ describe("live occupancy HTTP readback", () => {
     const host = await signIn("host@mit.edu");
     const table = await createTable(host.session, 2);
 
-    expect(await client.api.tables.accept({ session: host.session, token: table.token })).toEqual({ error: "CONFLICT" });
+    expect(await client.api.tables.accept({ session: host.session, token: table.token })).toMatchObject({ error: "CONFLICT" });
     expect(await client.api.tables.place({ session: host.session, gathering: table.gathering })).toEqual({
       hosting: true,
       place: { reservation: null, position: null },
@@ -493,7 +493,7 @@ describe("live occupancy HTTP readback", () => {
     const table = await createTable(host.session, 2);
 
     expect(await client.api.links.revoke({ session: host.session, link: table.link })).toEqual({ revoked: true });
-    expect(await client.api.tables.view({ token: table.token })).toEqual({ error: "NOT_FOUND" });
+    expect(await client.api.tables.view({ token: table.token })).toMatchObject({ error: "NOT_FOUND" });
   });
 
   test("toggling a share link off and back on updates links.list and restores tables.view, while refusing non-creators and invalid sessions", async () => {
@@ -508,7 +508,7 @@ describe("live occupancy HTTP readback", () => {
     ]);
 
     expect(await client.api.links.revoke({ session: host.session, link: table.link })).toEqual({ revoked: true });
-    expect(await client.api.tables.view({ token: table.token })).toEqual({ error: "NOT_FOUND" });
+    expect(await client.api.tables.view({ token: table.token })).toMatchObject({ error: "NOT_FOUND" });
 
     const offList = await client.api.links.list({ session: host.session, gathering: table.gathering });
     if ("error" in offList) throw new Error(offList.error);
@@ -516,8 +516,8 @@ describe("live occupancy HTTP readback", () => {
       { link: table.link, active: false },
     ]);
 
-    expect(await client.api.links.activate({ session: other.session, link: table.link })).toEqual({ error: "FORBIDDEN" });
-    expect(await client.api.links.activate({ session: "missing-session", link: table.link })).toEqual({ error: "UNAUTHORIZED" });
+    expect(await client.api.links.activate({ session: other.session, link: table.link })).toMatchObject({ error: "FORBIDDEN" });
+    expect(await client.api.links.activate({ session: "missing-session", link: table.link })).toMatchObject({ error: "UNAUTHORIZED" });
 
     expect(await client.api.links.activate({ session: host.session, link: table.link })).toEqual({ activated: true });
 
@@ -574,7 +574,7 @@ describe("live occupancy HTTP readback", () => {
         capacity: 4,
         scope: "harvard.edu",
       }),
-    ).toEqual({ error: "FORBIDDEN" });
+    ).toMatchObject({ error: "FORBIDDEN" });
 
     // Valid scoped table with initial link label creates table + link atomically.
     const created = await client.api.tables.create({
@@ -608,7 +608,7 @@ describe("live occupancy HTTP readback", () => {
     expect(publicView.confirmedVenue ?? null).toBeNull();
 
     // Domain scope blocks non-matching domain and permits matching domain.
-    expect(await client.api.tables.accept({ session: outsider.session, token: created.token })).toEqual({ error: "FORBIDDEN" });
+    expect(await client.api.tables.accept({ session: outsider.session, token: created.token })).toMatchObject({ error: "FORBIDDEN" });
     const accepted = await client.api.tables.accept({ session: classmate.session, token: created.token });
     expect("error" in accepted).toBe(false);
 
@@ -644,7 +644,7 @@ describe("live occupancy HTTP readback", () => {
         endTime: hoursFromNow(122),
         capacity: 2,
       }),
-    ).toEqual({ error: "CONFLICT" });
+    ).toMatchObject({ error: "CONFLICT" });
 
     expect(await client.gatherings.cancel({ session: host.session, gathering: third.gathering })).toEqual({});
     const replacement = await client.api.tables.create({
@@ -689,7 +689,7 @@ describe("live occupancy HTTP readback", () => {
         endTime: hoursFromNow(26),
         capacity: computeGuestCapacity(1, true),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
     expect(
       await client.api.tables.create({
         session: host.session,
@@ -700,7 +700,7 @@ describe("live occupancy HTTP readback", () => {
         endTime: hoursFromNow(26),
         capacity: computeGuestCapacity(52, true),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
 
     // Step 1: Create decide-together table + initial named share link in a single call.
     const created = await client.api.tables.create({
@@ -836,27 +836,27 @@ describe("live occupancy HTTP readback", () => {
         session: alice.session,
         walkPreferenceMinutes: 0,
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
     expect(
       await client.api.profiles.save({
         session: alice.session,
         walkPreferenceMinutes: 1441,
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
     expect(
       await client.api.profiles.save({
         session: alice.session,
         preferredName: "x".repeat(81),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
     expect(
       await client.api.profiles.save({
         session: alice.session,
         notes: "x".repeat(501),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.profiles.me({ session: "missing-session" })).toEqual({ error: "UNAUTHORIZED" });
-    expect(await client.api.profiles.clear({ session: "missing-session" })).toEqual({ error: "UNAUTHORIZED" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.profiles.me({ session: "missing-session" })).toMatchObject({ error: "UNAUTHORIZED" });
+    expect(await client.api.profiles.clear({ session: "missing-session" })).toMatchObject({ error: "UNAUTHORIZED" });
 
     expect(await client.api.profiles.clear({ session: alice.session })).toEqual({ cleared: true });
   });
@@ -873,22 +873,22 @@ describe("live occupancy HTTP readback", () => {
       capacity: 4,
     };
 
-    expect(await client.api.tables.create({ ...baseInput, title: "t".repeat(101) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, area: "a".repeat(101) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, confirmedVenue: "v".repeat(101) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, details: "d".repeat(301) })).toEqual({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, title: "t".repeat(101) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, area: "a".repeat(101) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, confirmedVenue: "v".repeat(101) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, details: "d".repeat(301) })).toMatchObject({ error: "INVALID_REQUEST" });
     const longDomain = `${"s".repeat(97)}.edu`;
     const longScopeHost = await signIn(`scope-host@${longDomain}`);
-    expect(await client.api.tables.create({ ...baseInput, session: longScopeHost.session, scope: longDomain })).toEqual({
+    expect(await client.api.tables.create({ ...baseInput, session: longScopeHost.session, scope: longDomain })).toMatchObject({
       error: "INVALID_REQUEST",
     });
-    expect(await client.api.tables.create({ ...baseInput, linkLabel: "l".repeat(81) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, capacity: 0 })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, capacity: 51 })).toEqual({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, linkLabel: "l".repeat(81) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, capacity: 0 })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, capacity: 51 })).toMatchObject({ error: "INVALID_REQUEST" });
 
-    expect(await client.gatherings.create({ ...baseInput, title: "t".repeat(101) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.gatherings.create({ ...baseInput, details: "d".repeat(301) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.gatherings.create({ ...baseInput, capacity: 0 })).toEqual({ error: "INVALID_REQUEST" });
+    expect(await client.gatherings.create({ ...baseInput, title: "t".repeat(101) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.gatherings.create({ ...baseInput, details: "d".repeat(301) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.gatherings.create({ ...baseInput, capacity: 0 })).toMatchObject({ error: "INVALID_REQUEST" });
 
     const created = await client.api.tables.create({
       ...baseInput,
@@ -907,7 +907,7 @@ describe("live occupancy HTTP readback", () => {
         gathering: created.gathering,
         label: "l".repeat(81),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
 
     const maxLabel = "m".repeat(80);
     const createdLink = await client.api.links.create({
@@ -1096,7 +1096,7 @@ describe("live occupancy HTTP readback", () => {
     });
 
     // Outsider cannot read roster.
-    expect(await client.api.tables.profiles({ session: outsider.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: outsider.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
 
@@ -1133,13 +1133,13 @@ describe("live occupancy HTTP readback", () => {
     const acceptB = await client.api.tables.accept({ session: guestB.session, token: table.token });
     if ("error" in acceptB) throw new Error(acceptB.error);
     expect(acceptB.place.position).toBe(1);
-    expect(await client.api.tables.profiles({ session: guestB.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: guestB.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
 
     // Guest A withdraws: Guest A loses roster access, Guest B is promoted and gains roster access.
     expect(await client.api.tables.withdraw({ session: guestA.session, gathering: table.gathering })).toEqual({ withdrawn: true });
-    expect(await client.api.tables.profiles({ session: guestA.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: guestA.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
     const guestBRoster = await client.api.tables.profiles({ session: guestB.session, gathering: table.gathering });
@@ -1148,13 +1148,13 @@ describe("live occupancy HTTP readback", () => {
 
     // Cancelling the table transitions /api/tables/profiles to CONFLICT.
     expect(await client.gatherings.cancel({ session: host.session, gathering: table.gathering })).toEqual({});
-    expect(await client.api.tables.profiles({ session: host.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: host.session, gathering: table.gathering })).toMatchObject({
       error: "CONFLICT",
     });
-    expect(await client.api.tables.profiles({ session: host.session, gathering: "missing-gathering" })).toEqual({
+    expect(await client.api.tables.profiles({ session: host.session, gathering: "missing-gathering" })).toMatchObject({
       error: "NOT_FOUND",
     });
-    expect(await client.api.tables.profiles({ session: "missing-session", gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: "missing-session", gathering: table.gathering })).toMatchObject({
       error: "UNAUTHORIZED",
     });
   });
@@ -1185,13 +1185,13 @@ describe("live occupancy HTTP readback", () => {
     expect(initialPoll.hosting).toBe(true);
     expect(initialPoll.votedOption).toBeNull();
     expect(initialPoll.options).toEqual([]);
-    expect(await client.api.tables.poll({ session: outsider.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: outsider.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
-    expect(await client.api.tables.poll({ session: "missing-session", gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: "missing-session", gathering: table.gathering })).toMatchObject({
       error: "UNAUTHORIZED",
     });
-    expect(await client.api.tables.poll({ session: host.session, gathering: "missing-gathering" })).toEqual({
+    expect(await client.api.tables.poll({ session: host.session, gathering: "missing-gathering" })).toMatchObject({
       error: "NOT_FOUND",
     });
 
@@ -1203,12 +1203,12 @@ describe("live occupancy HTTP readback", () => {
     expect(acceptB.place.position).toBe(1);
 
     // Waitlisted Guest B cannot view or mutate the poll.
-    expect(await client.api.tables.poll({ session: guestB.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: guestB.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
     expect(
       await client.api.tables.poll.add({ session: guestB.session, gathering: table.gathering, label: "Veggie Galaxy" }),
-    ).toEqual({ error: "FORBIDDEN" });
+    ).toMatchObject({ error: "FORBIDDEN" });
 
     // Seated Guest A adds an option and votes for it; Host adds another option.
     const addedFlour = await client.api.tables.poll.add({
@@ -1229,12 +1229,12 @@ describe("live occupancy HTTP readback", () => {
     if ("error" in addedTatte) throw new Error(addedTatte.error);
 
     // Validation and duplicate refusals.
-    expect(await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "   " })).toEqual({
+    expect(await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "   " })).toMatchObject({
       error: "INVALID_REQUEST",
     });
     expect(
       await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "flour bakery" }),
-    ).toEqual({ error: "CONFLICT" });
+    ).toMatchObject({ error: "CONFLICT" });
 
     // Guest A sees canRemove=true only for their own option; cannot remove host's option.
     const pollForGuestA = await client.api.tables.poll({ session: guestA.session, gathering: table.gathering });
@@ -1249,7 +1249,7 @@ describe("live occupancy HTTP readback", () => {
     ]);
     expect(
       await client.api.tables.poll.remove({ session: guestA.session, gathering: table.gathering, option: addedTatte.option }),
-    ).toEqual({ error: "FORBIDDEN" });
+    ).toMatchObject({ error: "FORBIDDEN" });
 
     // Host votes Tatte, switches to Flour Bakery, then clears vote.
     expect(await client.api.tables.poll.vote({ session: host.session, gathering: table.gathering, option: addedTatte.option })).toEqual({
@@ -1270,7 +1270,7 @@ describe("live occupancy HTTP readback", () => {
 
     // Guest A withdraws: Guest A's vote is cleared by reaction, Guest A loses poll access, Guest B is promoted and gains poll access.
     expect(await client.api.tables.withdraw({ session: guestA.session, gathering: table.gathering })).toEqual({ withdrawn: true });
-    expect(await client.api.tables.poll({ session: guestA.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: guestA.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
 
@@ -1290,7 +1290,7 @@ describe("live occupancy HTTP readback", () => {
         gathering: table.gathering,
         option: addedFlour.option,
       }),
-    ).toEqual({ error: "NOT_FOUND" });
+    ).toMatchObject({ error: "NOT_FOUND" });
 
     expect(
       await client.api.tables.poll["choose-venue"]({
@@ -1315,25 +1315,25 @@ describe("live occupancy HTTP readback", () => {
     expect(closedPoll.options).toHaveLength(2);
 
     // Poll mutations fail with CONFLICT once venue is set.
-    expect(await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "Area Four" })).toEqual({
+    expect(await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "Area Four" })).toMatchObject({
       error: "CONFLICT",
     });
     expect(
       await client.api.tables.poll.vote({ session: guestB.session, gathering: table.gathering, option: addedTatte.option }),
-    ).toEqual({ error: "CONFLICT" });
-    expect(await client.api.tables.poll.unvote({ session: host.session, gathering: table.gathering })).toEqual({
+    ).toMatchObject({ error: "CONFLICT" });
+    expect(await client.api.tables.poll.unvote({ session: host.session, gathering: table.gathering })).toMatchObject({
       error: "CONFLICT",
     });
     expect(
       await client.api.tables.poll.remove({ session: host.session, gathering: table.gathering, option: addedTatte.option }),
-    ).toEqual({ error: "CONFLICT" });
+    ).toMatchObject({ error: "CONFLICT" });
     expect(
       await client.api.tables.poll["choose-venue"]({
         session: host.session,
         gathering: table.gathering,
         option: addedTatte.option,
       }),
-    ).toEqual({ error: "CONFLICT" });
+    ).toMatchObject({ error: "CONFLICT" });
 
     // Table created with a pre-set confirmedVenue starts closed with 0 options.
     const presetCreated = await client.api.tables.create({
@@ -1357,7 +1357,7 @@ describe("live occupancy HTTP readback", () => {
 
     // Cancelling a table makes poll return CONFLICT (TABLE_INACTIVE).
     expect(await client.gatherings.cancel({ session: host.session, gathering: table.gathering })).toEqual({});
-    expect(await client.api.tables.poll({ session: host.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: host.session, gathering: table.gathering })).toMatchObject({
       error: "CONFLICT",
     });
   });
@@ -1457,7 +1457,7 @@ describe("live occupancy HTTP readback", () => {
           token: created.token,
           recipients: [{ name: "Alice", email: "alice@mit.edu" }],
         }),
-      ).toEqual({ error: "UNAUTHORIZED" });
+      ).toMatchObject({ error: "UNAUTHORIZED" });
 
       expect(
         await emailClient.api.links["send-invites"]({
@@ -1466,7 +1466,7 @@ describe("live occupancy HTTP readback", () => {
           token: created.token,
           recipients: [{ name: "Alice", email: "alice@mit.edu" }],
         }),
-      ).toEqual({ error: "NOT_FOUND" });
+      ).toMatchObject({ error: "NOT_FOUND" });
 
       expect(
         await emailClient.api.links["send-invites"]({
@@ -1475,7 +1475,7 @@ describe("live occupancy HTTP readback", () => {
           token: created.token,
           recipients: [{ name: "", email: "not-an-email" }],
         }),
-      ).toEqual({ error: "INVALID_REQUEST" });
+      ).toMatchObject({ error: "INVALID_REQUEST" });
 
       expect(await emailClient.gatherings.cancel({ session: host.session, gathering: created.gathering })).toEqual({});
       expect(
@@ -1485,7 +1485,7 @@ describe("live occupancy HTTP readback", () => {
           token: created.token,
           recipients: [{ name: "Alice", email: "alice@mit.edu" }],
         }),
-      ).toEqual({ error: "CONFLICT" });
+      ).toMatchObject({ error: "CONFLICT" });
 
       const controller = new AbortController();
       controller.abort();
