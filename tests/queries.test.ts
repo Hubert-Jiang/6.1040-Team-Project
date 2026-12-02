@@ -101,4 +101,15 @@ test("geminiFromEnv is off without a key, and reads the text of Gemini's answer"
   expect(calls[0]?.url).not.toContain("k");
   const failing = geminiFromEnv({ key: "k", fetch: (async () => new Response("no", { status: 403 })) as unknown as typeof fetch });
   await expect(failing?.("hi")).rejects.toThrow("403");
+
+  const fallbackUrls: string[] = [];
+  const rateLimitedThenOk = (async (url: string) => {
+    fallbackUrls.push(url);
+    if (fallbackUrls.length === 1) return new Response("busy", { status: 429 });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '["thai"]' }] } }] }));
+  }) as unknown as typeof fetch;
+  const askWithFallback = geminiFromEnv({ key: "k", model: "gemini-3.7-flash", fetch: rateLimitedThenOk });
+  expect(await askWithFallback?.("hi")).toBe('["thai"]');
+  expect(fallbackUrls[0]).toContain("/models/gemini-3.7-flash:generateContent");
+  expect(fallbackUrls[1]).toContain("/models/gemini-3.5-flash-lite:generateContent");
 });
