@@ -332,25 +332,21 @@ test("sweepCutoffs respects rsvpRemindersEnabled: false on gatherings and Settin
     user: host,
     statusUpdatesEnabled: true,
     remindersEnabled: false,
-    defaultRsvpRemindersEnabled: true,
   });
   await emailApp.concepts.Setting.setSettings({
     user: registeredInvited,
     statusUpdatesEnabled: true,
     remindersEnabled: false,
-    defaultRsvpRemindersEnabled: true,
   });
   await emailApp.concepts.Setting.setSettings({
     user: guestMutedStatus,
     statusUpdatesEnabled: false,
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: true,
   });
   await emailApp.concepts.Setting.setSettings({
     user: guestMutedReminders,
     statusUpdatesEnabled: true,
     remindersEnabled: false,
-    defaultRsvpRemindersEnabled: true,
   });
 
   // 1. Gathering with rsvpRemindersEnabled: false sends no RSVP_REMINDER even to unregistered emails.

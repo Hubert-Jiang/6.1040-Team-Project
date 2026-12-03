@@ -30,6 +30,9 @@ const joined = ref<{ gathering: string; title: string; status: string; startTime
 const displayName = ref("");
 const profile = ref<MyProfile | null>(null);
 const profileLoaded = ref(false);
+const settings = ref<{ statusUpdatesEnabled: boolean; remindersEnabled: boolean } | null>(null);
+const settingsLoaded = ref(false);
+const settingsError = ref("");
 const loaded = ref(false);
 const loadError = ref("");
 const hasDraft = ref(false);
@@ -118,9 +121,28 @@ async function loadProfile() {
   profileLoaded.value = true;
 }
 
+async function loadSettings() {
+  settingsError.value = "";
+  const result = await client.api.settings.me({ session: getStoredSession() ?? "" });
+  if ("error" in result) {
+    if (result.error === "UNAUTHORIZED") {
+      await handleUnauthorized();
+      return;
+    }
+    settingsError.value = "Could not load your settings right now.";
+    settingsLoaded.value = true;
+    return;
+  }
+  settings.value = {
+    statusUpdatesEnabled: result.statusUpdatesEnabled,
+    remindersEnabled: result.remindersEnabled,
+  };
+  settingsLoaded.value = true;
+}
+
 onMounted(() => {
   hasDraft.value = hasSavedHostDraft();
-  void Promise.all([loadTables(), loadProfile()]);
+  void Promise.all([loadTables(), loadProfile(), loadSettings()]);
 });
 
 async function signOut() {
@@ -139,7 +161,6 @@ async function signOut() {
           <strong class="title">Your tables</strong>
           <div v-if="authState.user" class="muted">{{ shownName }}</div>
         </div>
-        <RouterLink to="/settings" class="link-btn small">Settings</RouterLink>
       </div>
 
       <RouterLink v-if="activeHostedCount < 3" to="/host" class="btn btn-primary">
@@ -220,6 +241,24 @@ async function signOut() {
         </p>
         <RouterLink to="/profile" class="btn">Set up dining profile</RouterLink>
       </template>
+    </section>
+
+    <section class="card stack">
+      <div class="row">
+        <strong>Settings</strong>
+        <RouterLink to="/settings" class="link-btn small">Manage settings</RouterLink>
+      </div>
+
+      <p v-if="!settingsLoaded" class="muted small">Loading settings…</p>
+      <p v-else-if="settingsError" class="muted small">{{ settingsError }}</p>
+      <div v-else-if="settings" class="pref-tags">
+        <span class="pref-tag">
+          Status updates: {{ settings.statusUpdatesEnabled ? "On" : "Off" }}
+        </span>
+        <span class="pref-tag">
+          Reminders: {{ settings.remindersEnabled ? "On" : "Off" }}
+        </span>
+      </div>
     </section>
     </div>
 

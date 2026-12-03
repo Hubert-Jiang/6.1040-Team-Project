@@ -12,10 +12,13 @@ const busy = ref(false);
 const statusMessage = ref("");
 const errorMessage = ref("");
 
+const accountEmail = ref(authState.user?.email ?? "");
+const accountName = ref<string | null>(authState.user?.name ?? null);
+
 const form = reactive({
+  preferredName: "",
   statusUpdatesEnabled: true,
   remindersEnabled: true,
-  defaultRsvpRemindersEnabled: true,
 });
 
 const rawReturnTo = computed(() => (typeof route.query.returnTo === "string" ? route.query.returnTo.trim() : ""));
@@ -23,6 +26,10 @@ const hasReturnTo = computed(() => rawReturnTo.value.length > 0);
 const backTo = computed(() => (hasReturnTo.value ? sanitizeRedirect(rawReturnTo.value) : "/"));
 const backLabel = computed(() => (hasReturnTo.value ? "Back" : "Your tables"));
 const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(route.fullPath)}`);
+
+const displayNamePreview = computed(
+  () => form.preferredName.trim() || accountName.value?.trim() || accountEmail.value || authState.user?.name || authState.user?.email || "",
+);
 
 const session = () => getStoredSession() ?? "";
 
@@ -52,9 +59,11 @@ async function loadSettings() {
     }
     return;
   }
+  accountEmail.value = result.email;
+  accountName.value = result.accountName;
+  form.preferredName = result.preferredName ?? "";
   form.statusUpdatesEnabled = result.statusUpdatesEnabled;
   form.remindersEnabled = result.remindersEnabled;
-  form.defaultRsvpRemindersEnabled = result.defaultRsvpRemindersEnabled;
 }
 
 onMounted(loadSettings);
@@ -67,9 +76,9 @@ async function saveSettings() {
   try {
     const result = await client.api.settings.save({
       session: session(),
+      preferredName: form.preferredName.trim(),
       statusUpdatesEnabled: form.statusUpdatesEnabled,
       remindersEnabled: form.remindersEnabled,
-      defaultRsvpRemindersEnabled: form.defaultRsvpRemindersEnabled,
     });
     if ("error" in result) {
       if (result.error === "UNAUTHORIZED") {
@@ -77,7 +86,7 @@ async function saveSettings() {
         return;
       }
       if (result.error === "INVALID_REQUEST") {
-        errorMessage.value = "Invalid notification settings. Please try again.";
+        errorMessage.value = "Check your entries: preferred name must be 80 characters or fewer.";
       } else if (result.error === "TIMEOUT") {
         errorMessage.value = "Saving your settings timed out. Please try again.";
       } else if (result.error === "ABORTED") {
@@ -87,9 +96,9 @@ async function saveSettings() {
       }
       return;
     }
+    form.preferredName = result.preferredName ?? "";
     form.statusUpdatesEnabled = result.statusUpdatesEnabled;
     form.remindersEnabled = result.remindersEnabled;
-    form.defaultRsvpRemindersEnabled = result.defaultRsvpRemindersEnabled;
     statusMessage.value = "Settings saved.";
   } finally {
     busy.value = false;
@@ -108,7 +117,7 @@ async function signOut() {
       <RouterLink :to="backTo" class="muted back">← {{ backLabel }}</RouterLink>
       <div>
         <strong class="title">Notification settings</strong>
-        <p class="muted small">Choose which emails you receive and your default RSVP reminder preference when hosting.</p>
+        <p class="muted small">Manage your preferred name and choose which notification emails you receive.</p>
       </div>
 
       <p v-if="loading" class="muted">Loading settings…</p>
@@ -117,8 +126,30 @@ async function signOut() {
         <button type="button" class="btn" @click="loadSettings">Try again</button>
       </div>
 
-      <form v-else class="stack" @submit.prevent="saveSettings">
-        <div class="settings-row">
+      <template v-else>
+        <div class="seats stack">
+          <div class="small">
+            <span class="muted">Shown on tables as: </span>
+            <strong>{{ displayNamePreview }}</strong>
+          </div>
+          <div class="muted small">
+            {{ accountEmail }}
+            <template v-if="accountName"> · Touchstone: {{ accountName }}</template>
+          </div>
+        </div>
+
+        <form class="stack" @submit.prevent="saveSettings">
+          <label class="field">
+            <span>Preferred name (optional)</span>
+            <input
+              v-model="form.preferredName"
+              type="text"
+              maxlength="80"
+              placeholder="Defaults to your Touchstone name or email"
+            />
+          </label>
+
+          <div class="settings-row">
           <div class="settings-row-text">
             <strong>Table status update emails</strong>
             <span class="muted small">
@@ -158,33 +189,14 @@ async function signOut() {
           </button>
         </div>
 
-        <div class="settings-row">
-          <div class="settings-row-text">
-            <strong>Default 24h RSVP reminders for tables you host</strong>
-            <span class="muted small">
-              Automatically remind invited guests who haven't claimed a seat yet 24 hours before RSVPs close (can also be toggled per table).
-            </span>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="form.defaultRsvpRemindersEnabled"
-            aria-label="Default 24h RSVP reminders for tables you host"
-            :class="['toggle-switch', { on: form.defaultRsvpRemindersEnabled }]"
-            :disabled="busy"
-            @click="form.defaultRsvpRemindersEnabled = !form.defaultRsvpRemindersEnabled"
-          >
-            <span class="toggle-knob" aria-hidden="true" />
-          </button>
-        </div>
-
         <button type="submit" class="btn btn-primary" :disabled="busy">
           {{ busy ? "Saving…" : "Save settings" }}
         </button>
 
         <p v-if="statusMessage" class="success" role="status">{{ statusMessage }}</p>
         <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
-      </form>
+        </form>
+      </template>
     </section>
 
     <p v-if="authState.user" class="muted small">

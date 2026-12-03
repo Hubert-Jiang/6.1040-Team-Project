@@ -312,8 +312,7 @@ export const applicationConceptSet = conceptSet(
     isInviteSendableStatus: ({ status }: { status: string }) => status === "OPEN" || status === "CONFIRMED",
     buildInvitePath: ({ token }: { token: string }) => (token ? `/invite/${token}` : null),
     matchesScope: ({ a, b }: { a: string; b: string }) => a === b,
-    resolveRsvpRemindersEnabled: ({ explicit, hostDefault }: { explicit?: boolean | null; hostDefault: boolean }) =>
-      typeof explicit === "boolean" ? explicit : hostDefault,
+    isSupplied: ({ value }: { value?: string | null }) => typeof value === "string",
   },
 );
 

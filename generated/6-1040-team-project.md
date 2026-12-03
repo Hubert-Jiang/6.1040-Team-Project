@@ -269,12 +269,12 @@ Defined in [Setting](../design/concepts/Setting.md), line 1.
 
 #### Actions
 
-- `setSettings(user: User, statusUpdatesEnabled: Flag, remindersEnabled: Flag, defaultRsvpRemindersEnabled: Flag) : returns ()`
+- `setSettings(user: User, statusUpdatesEnabled: Flag, remindersEnabled: Flag) : returns ()`
   - Refuses `INVALID_SETTINGS`: Notification and reminder preferences must be boolean flags.
 
 #### Queries
 
-- `_getSettings(user: User) : one (statusUpdatesEnabled: Flag, remindersEnabled: Flag, defaultRsvpRemindersEnabled: Flag)`
+- `_getSettings(user: User) : one (statusUpdatesEnabled: Flag, remindersEnabled: Flag)`
 
 #### Instances
 
@@ -293,6 +293,7 @@ Defined in [Setting](../design/concepts/Setting.md), line 1.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
 - `isInviteSendableStatus(status: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 38.
 - `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 61.
+- `isSupplied(value?: String) : Flag` — [Settings](../design/compositions/Settings.md), line 17.
 - `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 58.
 - `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 61.
 - `matchesScope(a: String, b: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 44.
@@ -301,7 +302,6 @@ Defined in [Setting](../design/concepts/Setting.md), line 1.
 - `now() : DateTime` — [Auth](../design/compositions/Auth.md), line 27.
 - `parseTime(raw: String) : DateTime` — [Gatherings](../design/compositions/Gatherings.md), line 33.
 - `resolveDisplayName(preferredName?: String, accountName?: String, email: String) : String` — [Profiles](../design/compositions/Profiles.md), line 30.
-- `resolveRsvpRemindersEnabled(explicit?: Flag, hostDefault: Flag) : Flag` — [Tables](../design/compositions/Tables.md), line 70.
 - `searchVenues(query?: String, area: String) : VenueList` — [Polls](../design/compositions/Polls.md), line 64.
 - `sessionLifetimeMs() : Number` — [Auth](../design/compositions/Auth.md), line 30.
 - `suggestVenues(title: String, area: String, diners?: DinerList, existingOptions?: OptionLabels) : (queries: QueryList, venues: VenueList)` — [Polls](../design/compositions/Polls.md), line 67.
@@ -3193,7 +3193,7 @@ then
   Sessioning.current (now, session)
 ```
 
-### Settings.Self.GetSettings#2
+### Settings.Self.GetSettings:unknown-user#2
 
 Authored path: `Settings.Self.GetSettings`.
 - Covered by [Settings](../design/compositions/Settings.md), line 5.
@@ -3202,10 +3202,29 @@ Authored path: `Settings.Self.GetSettings`.
 ```reaction
 when Sessioning.current (now, session, subject: user), asked by Settings.Self.GetSettings
 where
-  Setting._getSettings (user) has (defaultRsvpRemindersEnabled, remindersEnabled, statusUpdatesEnabled)
+  no Authenticating._getUser (user)
   earlier, RequestBoundary.request (path: "/api/settings/me", requestId, session)
 then
-  RequestBoundary.respond (defaultRsvpRemindersEnabled, remindersEnabled, requestId, statusUpdatesEnabled)
+  RequestBoundary.respond (error: "UNKNOWN_SESSION", requestId)
+```
+
+### Settings.Self.GetSettings:with-user#2
+
+Authored path: `Settings.Self.GetSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 5.
+- Covered by [Settings](../design/compositions/Settings.md), line 10.
+
+```reaction
+when Sessioning.current (now, session, subject: user), asked by Settings.Self.GetSettings
+where
+  Authenticating._getUser (user) has (email)
+  whether Authenticating._getUser (user) has (name: accountName)
+  Setting._getSettings (user) has (remindersEnabled, statusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName)
+  displayName is resolveDisplayName (accountName, email, preferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/me", requestId, session)
+then
+  RequestBoundary.respond (accountName, displayName, email, preferredName, remindersEnabled, requestId, statusUpdatesEnabled)
 ```
 
 ### Settings.Self.SaveSettings
@@ -3215,7 +3234,7 @@ Authored path: `Settings.Self.SaveSettings`.
 - Covered by [Settings](../design/compositions/Settings.md), line 11.
 
 ```reaction
-when RequestBoundary.request (defaultRsvpRemindersEnabled, path: "/api/settings/save", remindersEnabled, requestId, session, statusUpdatesEnabled)
+when RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
 where
   now is now
 then
@@ -3231,23 +3250,119 @@ Authored path: `Settings.Self.SaveSettings`.
 ```reaction
 when Sessioning.current (now, session, subject: user), asked by Settings.Self.SaveSettings
 where
-  earlier, RequestBoundary.request (defaultRsvpRemindersEnabled, path: "/api/settings/save", remindersEnabled, requestId, session, statusUpdatesEnabled)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
 then
-  Setting.setSettings (defaultRsvpRemindersEnabled, remindersEnabled, statusUpdatesEnabled, user)
+  Setting.setSettings (remindersEnabled, statusUpdatesEnabled, user)
 ```
 
-### Settings.Self.SaveSettings#3
+### Settings.Self.SaveSettings:with-existing-profile#3
 
 Authored path: `Settings.Self.SaveSettings`.
 - Covered by [Settings](../design/compositions/Settings.md), line 7.
 - Covered by [Settings](../design/compositions/Settings.md), line 11.
 
 ```reaction
-when Setting.setSettings (defaultRsvpRemindersEnabled, remindersEnabled, statusUpdatesEnabled, user), asked by Settings.Self.SaveSettings#2
+when Setting.setSettings (remindersEnabled, statusUpdatesEnabled, user), asked by Settings.Self.SaveSettings#2
 where
-  earlier, RequestBoundary.request (defaultRsvpRemindersEnabled, path: "/api/settings/save", remindersEnabled, requestId, session, statusUpdatesEnabled)
+  Profiling._getProfile (user) has (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, walkPreferenceMinutes)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
 then
-  RequestBoundary.respond (defaultRsvpRemindersEnabled, remindersEnabled, requestId, saved: true, statusUpdatesEnabled)
+  Profiling.setProfile (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, user, walkPreferenceMinutes)
+```
+
+### Settings.Self.SaveSettings:with-existing-profile#4
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Profiling.setProfile (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, user, walkPreferenceMinutes), asked by Settings.Self.SaveSettings:with-existing-profile#3
+at the flow's settlement frontier
+where
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+  Setting._getSettings (user) has (remindersEnabled: settledRemindersEnabled, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName: settledPreferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+then
+  RequestBoundary.respond (preferredName: settledPreferredName, remindersEnabled: settledRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+```
+
+### Settings.Self.SaveSettings:without-existing-profile#3
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Setting.setSettings (remindersEnabled, statusUpdatesEnabled, user), asked by Settings.Self.SaveSettings#2
+where
+  no Profiling._getProfile (user)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+then
+  Profiling.setProfile (budgetPreferences: [], cuisinePreferences: [], dietaryRestrictions: [], preferredName, user)
+```
+
+### Settings.Self.SaveSettings:without-existing-profile#4
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Profiling.setProfile (budgetPreferences: [], cuisinePreferences: [], dietaryRestrictions: [], preferredName, user), asked by Settings.Self.SaveSettings:without-existing-profile#3
+at the flow's settlement frontier
+where
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+  Setting._getSettings (user) has (remindersEnabled: settledRemindersEnabled, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName: settledPreferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+then
+  RequestBoundary.respond (preferredName: settledPreferredName, remindersEnabled: settledRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+```
+
+### Settings.Self.SaveSettings:without-preferred-name#3
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Setting.setSettings (remindersEnabled, statusUpdatesEnabled, user), asked by Settings.Self.SaveSettings#2
+where
+  Setting._getSettings (user) has (remindersEnabled: savedRemindersEnabled, statusUpdatesEnabled: savedStatusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName: savedPreferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+  supplied is isSupplied (value: preferredName)
+  supplied is among [false]
+then
+  RequestBoundary.respond (preferredName: savedPreferredName, remindersEnabled: savedRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: savedStatusUpdatesEnabled)
+```
+
+### Settings.Self.SaveSettings:without-preferred-name#4
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when RequestBoundary.respond (preferredName: savedPreferredName, remindersEnabled: savedRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: savedStatusUpdatesEnabled), asked by Settings.Self.SaveSettings:without-preferred-name#3
+at the flow's settlement frontier
+where
+  earlier, Sessioning.current (now, session, subject: user), asked by Settings.Self.SaveSettings
+  Setting._getSettings (user) has (remindersEnabled: settledRemindersEnabled, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName: settledPreferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+then
+  RequestBoundary.respond (preferredName: settledPreferredName, remindersEnabled: settledRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: settledStatusUpdatesEnabled)
 ```
 
 ### Tables.Hosting.CreateTable
@@ -3273,7 +3388,6 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  Setting._getSettings (user: host) has (defaultRsvpRemindersEnabled)
   earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
@@ -3283,12 +3397,11 @@ where
   scoped is among [true]
   Authenticating._hasDomain (domain: scope, user: host) has (matches)
   matches is among [true]
-  resolvedRsvpRemindersEnabled is resolveRsvpRemindersEnabled (explicit: rsvpRemindersEnabled, hostDefault: defaultRsvpRemindersEnabled)
   start is parseTime (raw: startTime)
   end is parseTime (raw: endTime)
   cutoff is parseTime (raw: cutoffTime)
 then
-  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled: resolvedRsvpRemindersEnabled, scope, startTime: start, swipes, title)
+  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled, scope, startTime: start, swipes, title)
 ```
 
 ### Tables.Hosting.CreateTable:host-in-scope#3
@@ -3298,7 +3411,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 14.
 
 ```reaction
-when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled: resolvedRsvpRemindersEnabled, scope, startTime: start, swipes, title, gathering), asked by Tables.Hosting.CreateTable:host-in-scope#2
+when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled, scope, startTime: start, swipes, title, gathering), asked by Tables.Hosting.CreateTable:host-in-scope#2
 where
   earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 then
@@ -3399,7 +3512,6 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  Setting._getSettings (user: host) has (defaultRsvpRemindersEnabled)
   earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
@@ -3407,12 +3519,11 @@ where
   labelOk is among [true]
   scoped is hasText (value: scope)
   scoped is among [false]
-  resolvedRsvpRemindersEnabled is resolveRsvpRemindersEnabled (explicit: rsvpRemindersEnabled, hostDefault: defaultRsvpRemindersEnabled)
   start is parseTime (raw: startTime)
   end is parseTime (raw: endTime)
   cutoff is parseTime (raw: cutoffTime)
 then
-  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled: resolvedRsvpRemindersEnabled, scope, startTime: start, swipes, title)
+  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled, scope, startTime: start, swipes, title)
 ```
 
 ### Tables.Hosting.CreateTable:open-to-anyone#3
@@ -3422,7 +3533,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 14.
 
 ```reaction
-when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled: resolvedRsvpRemindersEnabled, scope, startTime: start, swipes, title, gathering), asked by Tables.Hosting.CreateTable:open-to-anyone#2
+when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled, scope, startTime: start, swipes, title, gathering), asked by Tables.Hosting.CreateTable:open-to-anyone#2
 where
   earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 then
@@ -4144,7 +4255,7 @@ not listed here have no explicit input contract.
 - `/api/profiles/me` — requires `session`
 - `/api/profiles/save` — requires `session`; fills `budgetPreferences` with [] when absent; fills `cuisinePreferences` with [] when absent; fills `dietaryRestrictions` with [] when absent; fills `notes` with null when absent; fills `preferredName` with null when absent; fills `walkPreferenceMinutes` with null when absent
 - `/api/settings/me` — requires `session`
-- `/api/settings/save` — requires `session`, `statusUpdatesEnabled`, `remindersEnabled`, `defaultRsvpRemindersEnabled`
+- `/api/settings/save` — requires `session`, `statusUpdatesEnabled`, `remindersEnabled`; fills `preferredName` with null when absent
 - `/api/tables/accept` — requires `session`, `token`
 - `/api/tables/create` — requires `session`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`, `capacity`; fills `confirmedVenue` with null when absent; fills `details` with null when absent; fills `linkLabel` with null when absent; fills `rsvpRemindersEnabled` with null when absent; fills `scope` with null when absent; fills `swipes` with null when absent
 - `/api/tables/mine` — requires `session`

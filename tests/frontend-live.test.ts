@@ -1645,9 +1645,12 @@ describe("Notification settings and RSVP reminder toggle", () => {
   test("renders SettingsView, navigation links, and InviteEmailPanel RSVP toggle in source and built bundle", () => {
     const settingsVue = readFileSync(path.join(process.cwd(), "web/components/SettingsView.vue"), "utf8");
     expect(settingsVue).toContain("Notification settings");
+    expect(settingsVue).toContain("Preferred name (optional)");
+    expect(settingsVue).toContain("Shown on tables as:");
     expect(settingsVue).toContain("Table status update emails");
     expect(settingsVue).toContain("Upcoming &amp; RSVP reminders");
-    expect(settingsVue).toContain("Default 24h RSVP reminders for tables you host");
+    expect(settingsVue).not.toContain("Default 24h RSVP reminders for tables you host");
+    expect(settingsVue).not.toContain("defaultRsvpRemindersEnabled");
     expect(settingsVue).toContain('class="settings-row"');
     expect(settingsVue).toContain('class="settings-row-text"');
 
@@ -1657,6 +1660,17 @@ describe("Notification settings and RSVP reminder toggle", () => {
 
     const homeVue = readFileSync(path.join(process.cwd(), "web/components/HomeView.vue"), "utf8");
     expect(homeVue).toContain('to="/settings"');
+    expect(homeVue).toContain("client.api.settings.me");
+    expect(homeVue).toContain("Manage settings");
+    expect(homeVue.indexOf("<strong>Settings</strong>")).toBeGreaterThan(
+      homeVue.indexOf("<strong>Dining profile</strong>"),
+    );
+    const yourTablesSection = homeVue.slice(homeVue.indexOf("Your tables"), homeVue.indexOf("Dining profile"));
+    expect(yourTablesSection).not.toContain('to="/settings"');
+
+    const mainCss = readFileSync(path.join(process.cwd(), "web/styles/main.css"), "utf8");
+    expect(mainCss).toContain("--sage:");
+    expect(mainCss).toContain("--sage-wash:");
 
     const assetsDir = path.join(process.cwd(), "web/dist/assets");
     const assetFiles = readdirSync(assetsDir);
@@ -1669,7 +1683,11 @@ describe("Notification settings and RSVP reminder toggle", () => {
     const bundledCss = cssAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
 
     expect(bundledJs).toContain("Notification settings");
+    expect(bundledJs).toContain("Preferred name (optional)");
+    expect(bundledJs).toContain("Manage settings");
     expect(bundledJs).toContain("Send 24h RSVP reminders");
+    expect(bundledCss).toContain("--sage-wash");
+    expect(bundledCss).toContain(".success");
     expect(bundledCss).toContain(".settings-row");
     expect(bundledCss).toContain(".settings-row-text");
     expect(bundledCss).toContain(".rsvp-reminder-row");
@@ -1709,9 +1727,12 @@ describe("Notification settings and RSVP reminder toggle", () => {
 
       // Defaults when no settings have been saved yet.
       expect(await apiClient.api.settings.me({ session: host.session })).toEqual({
+        email: "settings-host@mit.edu",
+        accountName: "settings-host",
+        displayName: "settings-host",
+        preferredName: null,
         statusUpdatesEnabled: true,
         remindersEnabled: true,
-        defaultRsvpRemindersEnabled: true,
       });
 
       // Unauthorized on bad session.
@@ -1719,28 +1740,36 @@ describe("Notification settings and RSVP reminder toggle", () => {
         error: "UNAUTHORIZED",
       });
 
-      // Save updated preferences and verify persistence.
+      // Save updated preferences and preferredName, and verify persistence and sync with /api/profiles/me.
       expect(
         await apiClient.api.settings.save({
           session: host.session,
+          preferredName: "Chef Host",
           statusUpdatesEnabled: false,
           remindersEnabled: true,
-          defaultRsvpRemindersEnabled: false,
         }),
       ).toEqual({
         saved: true,
+        preferredName: "Chef Host",
         statusUpdatesEnabled: false,
         remindersEnabled: true,
-        defaultRsvpRemindersEnabled: false,
       });
 
       expect(await apiClient.api.settings.me({ session: host.session })).toEqual({
+        email: "settings-host@mit.edu",
+        accountName: "settings-host",
+        displayName: "Chef Host",
+        preferredName: "Chef Host",
         statusUpdatesEnabled: false,
         remindersEnabled: true,
-        defaultRsvpRemindersEnabled: false,
       });
 
-      // Creating a table uses the host's defaultRsvpRemindersEnabled when omitted.
+      const profileAfterSettingsSave = await apiClient.api.profiles.me({ session: host.session });
+      if ("error" in profileAfterSettingsSave) throw new Error(profileAfterSettingsSave.error);
+      expect(profileAfterSettingsSave.preferredName).toBe("Chef Host");
+      expect(profileAfterSettingsSave.displayName).toBe("Chef Host");
+
+      // Creating a table defaults rsvpRemindersEnabled to true when omitted.
       const created = await apiClient.api.tables.create({
         session: host.session,
         title: "Settings Dinner",
@@ -1754,23 +1783,23 @@ describe("Notification settings and RSVP reminder toggle", () => {
 
       const initialView = await apiClient.api.tables.view({ token: created.token });
       if ("error" in initialView) throw new Error(initialView.error);
-      expect(initialView.rsvpRemindersEnabled).toBe(false);
+      expect(initialView.rsvpRemindersEnabled).toBe(true);
 
-      // Host can toggle per-table RSVP reminders on and off.
+      // Host can toggle per-table RSVP reminders off and back on.
       expect(
         await apiClient.api.tables["set-rsvp-reminders"]({
           session: host.session,
           gathering: created.gathering,
-          rsvpRemindersEnabled: true,
+          rsvpRemindersEnabled: false,
         }),
       ).toEqual({
         saved: true,
-        rsvpRemindersEnabled: true,
+        rsvpRemindersEnabled: false,
       });
 
       const updatedView = await apiClient.api.tables.view({ token: created.token });
       if ("error" in updatedView) throw new Error(updatedView.error);
-      expect(updatedView.rsvpRemindersEnabled).toBe(true);
+      expect(updatedView.rsvpRemindersEnabled).toBe(false);
 
       // Non-host cannot toggle per-table RSVP reminders.
       expect(

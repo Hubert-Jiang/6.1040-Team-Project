@@ -3,17 +3,15 @@ import { InvalidSettings, SettingConcept } from "../src/concepts/Setting.ts";
 import { testDatabase } from "./support/mongo.ts";
 
 describe("SettingConcept", () => {
-  test("principle: defaults to all true, saves settings, and replaces them on subsequent updates", async () => {
+  test("principle: defaults to true, saves settings, and replaces them on subsequent updates", async () => {
     const setting = new SettingConcept(await testDatabase());
 
     const defaults = await setting._getSettings({ user: "bea" });
     expect(defaults).toEqual({
       statusUpdatesEnabled: true,
       remindersEnabled: true,
-      defaultRsvpRemindersEnabled: true,
     });
     expect(Object.keys(defaults).sort()).toEqual([
-      "defaultRsvpRemindersEnabled",
       "remindersEnabled",
       "statusUpdatesEnabled",
     ]);
@@ -23,14 +21,12 @@ describe("SettingConcept", () => {
         user: "bea",
         statusUpdatesEnabled: false,
         remindersEnabled: true,
-        defaultRsvpRemindersEnabled: false,
       }),
     ).toEqual({});
 
     expect(await setting._getSettings({ user: "bea" })).toEqual({
       statusUpdatesEnabled: false,
       remindersEnabled: true,
-      defaultRsvpRemindersEnabled: false,
     });
 
     expect(
@@ -38,21 +34,18 @@ describe("SettingConcept", () => {
         user: "bea",
         statusUpdatesEnabled: true,
         remindersEnabled: false,
-        defaultRsvpRemindersEnabled: true,
       }),
     ).toEqual({});
 
     expect(await setting._getSettings({ user: "bea" })).toEqual({
       statusUpdatesEnabled: true,
       remindersEnabled: false,
-      defaultRsvpRemindersEnabled: true,
     });
 
     // Other users still see defaults
     expect(await setting._getSettings({ user: "alice" })).toEqual({
       statusUpdatesEnabled: true,
       remindersEnabled: true,
-      defaultRsvpRemindersEnabled: true,
     });
   });
 
@@ -63,14 +56,13 @@ describe("SettingConcept", () => {
       user: "bea",
       statusUpdatesEnabled: false,
       remindersEnabled: true,
-      defaultRsvpRemindersEnabled: false,
     });
 
     const invalidInputs = [
-      { statusUpdatesEnabled: "true" as unknown as boolean, remindersEnabled: true, defaultRsvpRemindersEnabled: true },
-      { statusUpdatesEnabled: true, remindersEnabled: 1 as unknown as boolean, defaultRsvpRemindersEnabled: true },
-      { statusUpdatesEnabled: true, remindersEnabled: true, defaultRsvpRemindersEnabled: null as unknown as boolean },
-      { statusUpdatesEnabled: undefined as unknown as boolean, remindersEnabled: false, defaultRsvpRemindersEnabled: false },
+      { statusUpdatesEnabled: "true" as unknown as boolean, remindersEnabled: true },
+      { statusUpdatesEnabled: true, remindersEnabled: 1 as unknown as boolean },
+      { statusUpdatesEnabled: true, remindersEnabled: null as unknown as boolean },
+      { statusUpdatesEnabled: undefined as unknown as boolean, remindersEnabled: false },
     ];
 
     for (const input of invalidInputs) {
@@ -82,7 +74,6 @@ describe("SettingConcept", () => {
     expect(await setting._getSettings({ user: "bea" })).toEqual({
       statusUpdatesEnabled: false,
       remindersEnabled: true,
-      defaultRsvpRemindersEnabled: false,
     });
   });
 
@@ -95,18 +86,15 @@ describe("SettingConcept", () => {
       user: "shared-id",
       statusUpdatesEnabled: false,
       remindersEnabled: false,
-      defaultRsvpRemindersEnabled: false,
     });
 
     expect(await first._getSettings({ user: "shared-id" })).toEqual({
       statusUpdatesEnabled: false,
       remindersEnabled: false,
-      defaultRsvpRemindersEnabled: false,
     });
     expect(await second._getSettings({ user: "shared-id" })).toEqual({
       statusUpdatesEnabled: true,
       remindersEnabled: true,
-      defaultRsvpRemindersEnabled: true,
     });
   });
 
@@ -117,7 +105,6 @@ describe("SettingConcept", () => {
       user: "racer",
       statusUpdatesEnabled: i % 2 === 0,
       remindersEnabled: i % 3 === 0,
-      defaultRsvpRemindersEnabled: i % 4 === 0,
     }));
 
     await Promise.all(payloads.map((payload) => setting.setSettings(payload)));
@@ -127,8 +114,7 @@ describe("SettingConcept", () => {
       payloads.some(
         (p) =>
           p.statusUpdatesEnabled === actual.statusUpdatesEnabled &&
-          p.remindersEnabled === actual.remindersEnabled &&
-          p.defaultRsvpRemindersEnabled === actual.defaultRsvpRemindersEnabled,
+          p.remindersEnabled === actual.remindersEnabled,
       ),
     ).toBe(true);
   });

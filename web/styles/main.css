@@ -14,6 +14,9 @@
   --cranberry: #9e2b25;
   --cranberry-dark: #84221d;
   --cranberry-wash: #f6e4df;
+  --sage: #2e6b4a;
+  --sage-dark: #225238;
+  --sage-wash: #e5f0e8;
   --pumpkin: #d9772b;
   --pumpkin-wash: #f8e2cc;
 
@@ -159,9 +162,13 @@ a {
 }
 
 .success {
-  color: var(--ink);
+  color: var(--sage);
   font-size: 0.9rem;
   font-weight: 500;
+  padding: 0.55rem 0.75rem;
+  border-left: 3px solid var(--sage);
+  background: var(--sage-wash);
+  border-radius: 4px;
 }
 
 .back {

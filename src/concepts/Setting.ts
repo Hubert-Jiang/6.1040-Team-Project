@@ -6,16 +6,14 @@ interface SettingDoc {
   _id: string;
   statusUpdatesEnabled: boolean;
   remindersEnabled: boolean;
-  defaultRsvpRemindersEnabled: boolean;
 }
 
 const DEFAULT_SETTINGS = {
   statusUpdatesEnabled: true,
   remindersEnabled: true,
-  defaultRsvpRemindersEnabled: true,
 } as const;
 
-/** Stores each user's notification and default hosting preference flags with enabled-by-default semantics. */
+/** Stores each user's notification preference flags with enabled-by-default semantics. */
 export class SettingConcept {
   readonly #settings: Collection<SettingDoc>;
 
@@ -23,22 +21,19 @@ export class SettingConcept {
     this.#settings = database.collection(`${name.toLowerCase()}.settings`);
   }
 
-  /** Saves or replaces the user's notification and default RSVP reminder flags. */
+  /** Saves or replaces the user's notification and reminder flags. */
   async setSettings({
     user,
     statusUpdatesEnabled,
     remindersEnabled,
-    defaultRsvpRemindersEnabled,
   }: {
     user: string;
     statusUpdatesEnabled: boolean;
     remindersEnabled: boolean;
-    defaultRsvpRemindersEnabled: boolean;
   }): Promise<{}> {
     if (
       typeof statusUpdatesEnabled !== "boolean" ||
-      typeof remindersEnabled !== "boolean" ||
-      typeof defaultRsvpRemindersEnabled !== "boolean"
+      typeof remindersEnabled !== "boolean"
     ) {
       throw new InvalidSettings("Notification and reminder preferences must be boolean flags.");
     }
@@ -47,7 +42,6 @@ export class SettingConcept {
       _id: user,
       statusUpdatesEnabled,
       remindersEnabled,
-      defaultRsvpRemindersEnabled,
     };
 
     try {
@@ -59,7 +53,7 @@ export class SettingConcept {
     return {};
   }
 
-  /** Returns the user's stored settings, or all-true defaults when no settings row exists. */
+  /** Returns the user's stored settings, or true-for-both defaults when no settings row exists. */
   async _getSettings({
     user,
   }: {
@@ -67,7 +61,6 @@ export class SettingConcept {
   }): Promise<{
     statusUpdatesEnabled: boolean;
     remindersEnabled: boolean;
-    defaultRsvpRemindersEnabled: boolean;
   }> {
     if (typeof user !== "string" || !user) {
       return { ...DEFAULT_SETTINGS };
@@ -79,7 +72,6 @@ export class SettingConcept {
     return {
       statusUpdatesEnabled: found.statusUpdatesEnabled,
       remindersEnabled: found.remindersEnabled,
-      defaultRsvpRemindersEnabled: found.defaultRsvpRemindersEnabled,
     };
   }
 }

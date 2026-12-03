@@ -65,7 +65,7 @@ const baseDinner = () => ({
   capacity: 2,
 });
 
-test("/api/settings/me and /api/settings/save default to true, persist updates, and validate flags", async () => {
+test("/api/settings/me and /api/settings/save default to true, persist updates, sync preferredName, and validate inputs", async () => {
   const bea = await signIn("bea@mit.edu", "Bea");
 
   // Unauthenticated calls are rejected
@@ -76,42 +76,46 @@ test("/api/settings/me and /api/settings/save default to true, persist updates, 
         session: "bad",
         statusUpdatesEnabled: false,
         remindersEnabled: false,
-        defaultRsvpRemindersEnabled: false,
       })
     ).status,
   ).toBe(401);
 
-  // Initial read returns all-true defaults
+  // Initial read returns all-true defaults and accountName as displayName
   const initial = await postJson("/api/settings/me", { session: bea.session });
   expect(initial.status).toBe(200);
   expect(initial.data).toEqual({
+    preferredName: null,
+    displayName: "Bea",
+    email: "bea@mit.edu",
+    accountName: "Bea",
     statusUpdatesEnabled: true,
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: true,
   });
 
-  // Save updated preferences
+  // Save updated preferences without preferredName
   const saved = await postJson("/api/settings/save", {
     session: bea.session,
     statusUpdatesEnabled: false,
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: false,
   });
   expect(saved.status).toBe(200);
   expect(saved.data).toEqual({
     saved: true,
     statusUpdatesEnabled: false,
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: false,
+    preferredName: null,
   });
 
   // Subsequent read returns saved values
   const afterSave = await postJson("/api/settings/me", { session: bea.session });
   expect(afterSave.status).toBe(200);
   expect(afterSave.data).toEqual({
+    preferredName: null,
+    displayName: "Bea",
+    email: "bea@mit.edu",
+    accountName: "Bea",
     statusUpdatesEnabled: false,
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: false,
   });
 
   // Non-boolean values are refused with INVALID_SETTINGS without overwriting stored settings
@@ -119,71 +123,196 @@ test("/api/settings/me and /api/settings/save default to true, persist updates, 
     session: bea.session,
     statusUpdatesEnabled: "nope",
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: true,
+    preferredName: "ShouldNotSave",
   });
   expect(invalid.status).toBe(400);
   expect(invalid.data).toMatchObject({ error: "INVALID_REQUEST", code: "INVALID_SETTINGS" });
 
   const unchanged = await postJson("/api/settings/me", { session: bea.session });
   expect(unchanged.data).toEqual({
+    preferredName: null,
+    displayName: "Bea",
+    email: "bea@mit.edu",
+    accountName: "Bea",
     statusUpdatesEnabled: false,
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: false,
   });
+
+  // Save preferredName via /api/settings/save when no Profiling row exists yet
+  const withName = await postJson("/api/settings/save", {
+    session: bea.session,
+    statusUpdatesEnabled: false,
+    remindersEnabled: true,
+    preferredName: "  Bea K.  ",
+  });
+  expect(withName.status).toBe(200);
+  expect(withName.data).toEqual({
+    saved: true,
+    statusUpdatesEnabled: false,
+    remindersEnabled: true,
+    preferredName: "Bea K.",
+  });
+
+  // /api/settings/me and /api/profiles/me both reflect the synced preferredName
+  const settingsWithName = await postJson("/api/settings/me", { session: bea.session });
+  expect(settingsWithName.status).toBe(200);
+  expect(settingsWithName.data).toEqual({
+    preferredName: "Bea K.",
+    displayName: "Bea K.",
+    email: "bea@mit.edu",
+    accountName: "Bea",
+    statusUpdatesEnabled: false,
+    remindersEnabled: true,
+  });
+
+  const profileAfterSettings = await postJson("/api/profiles/me", { session: bea.session });
+  expect(profileAfterSettings.status).toBe(200);
+  expect(profileAfterSettings.data).toEqual({
+    email: "bea@mit.edu",
+    accountName: "Bea",
+    displayName: "Bea K.",
+    preferredName: "Bea K.",
+    dietaryRestrictions: [],
+    budgetPreferences: [],
+    cuisinePreferences: [],
+  });
+
+  // Save full dining profile via /api/profiles/save, then update preferredName via /api/settings/save
+  const savedProfile = await postJson("/api/profiles/save", {
+    session: bea.session,
+    preferredName: "Bea Dining",
+    dietaryRestrictions: ["VEGETARIAN"],
+    budgetPreferences: ["MODERATE"],
+    walkPreferenceMinutes: 15,
+    cuisinePreferences: ["Thai", "Ramen"],
+    notes: "Window seat",
+  });
+  expect(savedProfile.status).toBe(200);
+
+  const settingsAfterProfile = await postJson("/api/settings/me", { session: bea.session });
+  expect(settingsAfterProfile.data).toMatchObject({
+    preferredName: "Bea Dining",
+    displayName: "Bea Dining",
+  });
+
+  // Updating preferredName via /api/settings/save preserves existing Profiling fields
+  const updatedViaSettings = await postJson("/api/settings/save", {
+    session: bea.session,
+    statusUpdatesEnabled: true,
+    remindersEnabled: false,
+    preferredName: "Bea Updated",
+  });
+  expect(updatedViaSettings.status).toBe(200);
+  expect(updatedViaSettings.data).toEqual({
+    saved: true,
+    statusUpdatesEnabled: true,
+    remindersEnabled: false,
+    preferredName: "Bea Updated",
+  });
+
+  const profilePreserved = await postJson("/api/profiles/me", { session: bea.session });
+  expect(profilePreserved.status).toBe(200);
+  expect(profilePreserved.data).toEqual({
+    email: "bea@mit.edu",
+    accountName: "Bea",
+    displayName: "Bea Updated",
+    preferredName: "Bea Updated",
+    dietaryRestrictions: ["VEGETARIAN"],
+    budgetPreferences: ["MODERATE"],
+    walkPreferenceMinutes: 15,
+    cuisinePreferences: ["Thai", "Ramen"],
+    notes: "Window seat",
+  });
+
+  // Omitting preferredName in /api/settings/save leaves existing preferredName unchanged
+  const omitName = await postJson("/api/settings/save", {
+    session: bea.session,
+    statusUpdatesEnabled: true,
+    remindersEnabled: true,
+  });
+  expect(omitName.status).toBe(200);
+  expect(omitName.data).toEqual({
+    saved: true,
+    statusUpdatesEnabled: true,
+    remindersEnabled: true,
+    preferredName: "Bea Updated",
+  });
+
+  // Empty string clears preferredName while preserving other profile fields
+  const clearedName = await postJson("/api/settings/save", {
+    session: bea.session,
+    statusUpdatesEnabled: true,
+    remindersEnabled: true,
+    preferredName: "",
+  });
+  expect(clearedName.status).toBe(200);
+  expect(clearedName.data).toEqual({
+    saved: true,
+    statusUpdatesEnabled: true,
+    remindersEnabled: true,
+  });
+
+  const profileClearedName = await postJson("/api/profiles/me", { session: bea.session });
+  expect(profileClearedName.data).toEqual({
+    email: "bea@mit.edu",
+    accountName: "Bea",
+    displayName: "Bea",
+    dietaryRestrictions: ["VEGETARIAN"],
+    budgetPreferences: ["MODERATE"],
+    walkPreferenceMinutes: 15,
+    cuisinePreferences: ["Thai", "Ramen"],
+    notes: "Window seat",
+  });
+
+  // Overlong preferredName is refused with INVALID_PROFILE
+  const tooLong = await postJson("/api/settings/save", {
+    session: bea.session,
+    statusUpdatesEnabled: false,
+    remindersEnabled: false,
+    preferredName: "x".repeat(81),
+  });
+  expect(tooLong.status).toBe(400);
+  expect(tooLong.data).toMatchObject({ error: "INVALID_REQUEST", code: "INVALID_PROFILE" });
 });
 
-test("/api/tables/create inherits defaultRsvpRemindersEnabled and /api/tables/set-rsvp-reminders updates active tables", async () => {
+test("/api/tables/create defaults rsvpRemindersEnabled to true and /api/tables/set-rsvp-reminders updates active tables", async () => {
   const host = await signIn("host-rsvp@mit.edu", "Host");
   const other = await signIn("other-rsvp@mit.edu", "Other");
 
-  // Save host defaultRsvpRemindersEnabled = false
+  // Even when host has remindersEnabled = false, /api/tables/create defaults rsvpRemindersEnabled to true
   await postJson("/api/settings/save", {
     session: host.session,
     statusUpdatesEnabled: true,
-    remindersEnabled: true,
-    defaultRsvpRemindersEnabled: false,
+    remindersEnabled: false,
   });
 
-  // Table created without explicit rsvpRemindersEnabled inherits false
-  const inherited = await postJson<{ gathering: string; token: string }>("/api/tables/create", {
+  const defaulted = await postJson<{ gathering: string; token: string }>("/api/tables/create", {
     session: host.session,
     ...baseDinner(),
   });
-  expect(inherited.status).toBe(200);
-  const viewInherited = await postJson<{ rsvpRemindersEnabled: boolean }>("/api/tables/view", {
-    token: inherited.data.token,
+  expect(defaulted.status).toBe(200);
+  const viewDefaulted = await postJson<{ rsvpRemindersEnabled: boolean }>("/api/tables/view", {
+    token: defaulted.data.token,
   });
-  expect(viewInherited.status).toBe(200);
-  expect(viewInherited.data.rsvpRemindersEnabled).toBe(false);
+  expect(viewDefaulted.status).toBe(200);
+  expect(viewDefaulted.data.rsvpRemindersEnabled).toBe(true);
 
-  // Table created with explicit rsvpRemindersEnabled: true overrides host default
-  const overridden = await postJson<{ gathering: string; token: string }>("/api/tables/create", {
+  // Table created with explicit rsvpRemindersEnabled: false respects the explicit value
+  const explicitFalse = await postJson<{ gathering: string; token: string }>("/api/tables/create", {
     session: host.session,
     ...baseDinner(),
-    rsvpRemindersEnabled: true,
+    rsvpRemindersEnabled: false,
   });
-  expect(overridden.status).toBe(200);
-  const viewOverridden = await postJson<{ rsvpRemindersEnabled: boolean }>("/api/tables/view", {
-    token: overridden.data.token,
+  expect(explicitFalse.status).toBe(200);
+  const viewExplicitFalse = await postJson<{ rsvpRemindersEnabled: boolean }>("/api/tables/view", {
+    token: explicitFalse.data.token,
   });
-  expect(viewOverridden.data.rsvpRemindersEnabled).toBe(true);
-
-  // Changing host default back to true does not retroactively alter the existing inherited table
-  await postJson("/api/settings/save", {
-    session: host.session,
-    statusUpdatesEnabled: true,
-    remindersEnabled: true,
-    defaultRsvpRemindersEnabled: true,
-  });
-  const viewStillFalse = await postJson<{ rsvpRemindersEnabled: boolean }>("/api/tables/view", {
-    token: inherited.data.token,
-  });
-  expect(viewStillFalse.data.rsvpRemindersEnabled).toBe(false);
+  expect(viewExplicitFalse.data.rsvpRemindersEnabled).toBe(false);
 
   // Non-host cannot toggle RSVP reminders
   const nonHostToggle = await postJson("/api/tables/set-rsvp-reminders", {
     session: other.session,
-    gathering: inherited.data.gathering,
+    gathering: explicitFalse.data.gathering,
     rsvpRemindersEnabled: true,
   });
   expect(nonHostToggle.status).toBe(404);
@@ -191,14 +320,14 @@ test("/api/tables/create inherits defaultRsvpRemindersEnabled and /api/tables/se
   // Host can toggle RSVP reminders on OPEN table
   const hostToggle = await postJson("/api/tables/set-rsvp-reminders", {
     session: host.session,
-    gathering: inherited.data.gathering,
+    gathering: explicitFalse.data.gathering,
     rsvpRemindersEnabled: true,
   });
   expect(hostToggle.status).toBe(200);
   expect(hostToggle.data).toEqual({ saved: true, rsvpRemindersEnabled: true });
 
   const viewAfterToggle = await postJson<{ rsvpRemindersEnabled: boolean }>("/api/tables/view", {
-    token: inherited.data.token,
+    token: explicitFalse.data.token,
   });
   expect(viewAfterToggle.data.rsvpRemindersEnabled).toBe(true);
 
@@ -207,13 +336,13 @@ test("/api/tables/create inherits defaultRsvpRemindersEnabled and /api/tables/se
     (
       await postJson("/gatherings/confirm", {
         session: host.session,
-        gathering: inherited.data.gathering,
+        gathering: explicitFalse.data.gathering,
       })
     ).status,
   ).toBe(200);
   const confirmedToggle = await postJson("/api/tables/set-rsvp-reminders", {
     session: host.session,
-    gathering: inherited.data.gathering,
+    gathering: explicitFalse.data.gathering,
     rsvpRemindersEnabled: false,
   });
   expect(confirmedToggle.status).toBe(200);
@@ -223,14 +352,14 @@ test("/api/tables/create inherits defaultRsvpRemindersEnabled and /api/tables/se
     (
       await postJson("/gatherings/book", {
         session: host.session,
-        gathering: inherited.data.gathering,
+        gathering: explicitFalse.data.gathering,
         venue: "Tatte",
       })
     ).status,
   ).toBe(200);
   const bookedToggle = await postJson("/api/tables/set-rsvp-reminders", {
     session: host.session,
-    gathering: inherited.data.gathering,
+    gathering: explicitFalse.data.gathering,
     rsvpRemindersEnabled: true,
   });
   expect(bookedToggle.status).toBe(409);
@@ -247,13 +376,11 @@ test("notification reactions gate CONFIRMED, BOOKED, CANCELLED, and PROMOTED ema
     session: host.session,
     statusUpdatesEnabled: false,
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: true,
   });
   await postJson("/api/settings/save", {
     session: guestDisabled.session,
     statusUpdatesEnabled: false,
     remindersEnabled: true,
-    defaultRsvpRemindersEnabled: true,
   });
 
   const created = await postJson<{ gathering: string; token: string }>("/api/tables/create", {

@@ -2,7 +2,7 @@ import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
 import { compute, each, form, former, is, no, where, whether } from "@mit-sdg/sync-engine/language";
 import { computations, concepts } from "../concepts.ts";
 
-const { Authenticating, Hosting, Inviting, Linking, Profiling, Reserving, Sessioning, Setting } = concepts;
+const { Authenticating, Hosting, Inviting, Linking, Profiling, Reserving, Sessioning } = concepts;
 
 /** Every gathering a host has made, latest start first. */
 const HostedTables = former("the host's tables", ({ host }, { gathering, title, status, startTime }) =>
@@ -72,8 +72,6 @@ const CreateTable = endpoint(
     labelOk,
     scoped,
     matches,
-    defaultRsvpRemindersEnabled,
-    resolvedRsvpRemindersEnabled,
     gathering,
     link,
     token,
@@ -100,7 +98,7 @@ const CreateTable = endpoint(
             area,
             confirmedVenue,
             swipes,
-            rsvpRemindersEnabled: resolvedRsvpRemindersEnabled,
+            rsvpRemindersEnabled,
             now,
           }).responds({ gathering }),
         )
@@ -131,12 +129,6 @@ const CreateTable = endpoint(
             is.among(labelOk, [true]),
             compute(computations.hasText, { value: scope }, scoped),
             is.among(scoped, [false]),
-            Setting._getSettings({ user: host }).is({ defaultRsvpRemindersEnabled }),
-            compute(
-              computations.resolveRsvpRemindersEnabled,
-              { explicit: rsvpRemindersEnabled, hostDefault: defaultRsvpRemindersEnabled },
-              resolvedRsvpRemindersEnabled,
-            ),
             ...parseTimes,
           ),
         ).named("open-to-anyone"),
@@ -150,12 +142,6 @@ const CreateTable = endpoint(
             is.among(scoped, [true]),
             Authenticating._hasDomain({ user: host, domain: scope }).is({ matches }),
             is.among(matches, [true]),
-            Setting._getSettings({ user: host }).is({ defaultRsvpRemindersEnabled }),
-            compute(
-              computations.resolveRsvpRemindersEnabled,
-              { explicit: rsvpRemindersEnabled, hostDefault: defaultRsvpRemindersEnabled },
-              resolvedRsvpRemindersEnabled,
-            ),
             ...parseTimes,
           ),
         ).named("host-in-scope"),
