@@ -943,7 +943,12 @@ describe("live occupancy HTTP readback", () => {
     expect(jsBody).toContain("How many seats?");
     expect(jsBody).toContain("Have a venue in mind?");
     expect(jsBody).toContain("Anything else?");
-    expect(jsBody).toContain("Personalized venue suggestions from dining profiles are coming soon.");
+    expect(jsBody).toContain("restaurant suggestions tailored to everyone's dining profiles.");
+    expect(jsBody).toContain("Set up dining profile");
+    expect(jsBody).toContain("Edit dining profile");
+    expect(jsBody).toContain("Group suggestions use everyone's dining profiles.");
+    expect(jsBody).toContain("Mediterranean");
+    expect(jsBody).toContain("Vietnamese");
     expect(jsBody).toContain("Host a table");
     expect(jsBody).toContain("Continue table draft");
     expect(jsBody).toContain("+ Add link for another chat");
@@ -985,6 +990,12 @@ describe("live occupancy HTTP readback", () => {
     expect(homeSource).toContain("Continue table draft");
     expect(homeSource).toContain("You have 3 active tables");
     expect(homeSource).toContain("past-details");
+    expect(homeSource).toContain("Dining profile");
+    expect(homeSource).toContain("Set up dining profile");
+    expect(homeSource).toContain("Edit dining profile");
+    expect(homeSource).toContain("client.api.profiles.me");
+    expect(homeSource).toContain("DIETARY_OPTIONS");
+    expect(homeSource).toContain("BUDGET_OPTIONS");
     expect(homeSource).not.toContain("createTable");
 
     expect(hostFlowSource).toContain("seat.hostDraft");
@@ -994,8 +1005,8 @@ describe("live occupancy HTTP readback", () => {
     expect(hostFlowSource).not.toContain("quickSeatChoices");
     expect(hostFlowSource).not.toContain("Only allow @");
     expect(hostFlowSource).toContain('min="2" max="51"');
-    expect(hostFlowSource).toContain("vote on where to go");
-    expect(hostFlowSource).toContain("suggestions from dining profiles are coming soon");
+    expect(hostFlowSource).toContain("restaurant suggestions tailored to everyone's dining profiles.");
+    expect(hostFlowSource).not.toContain("coming soon");
     expect(hostFlowSource).toContain('maxlength="100"');
     expect(hostFlowSource).toContain('maxlength="300"');
     expect(hostFlowSource).toContain('maxlength="80"');
@@ -1021,16 +1032,22 @@ describe("live occupancy HTTP readback", () => {
     expect(tableTemplate.indexOf("<TablePoll")).toBeGreaterThan(-1);
     expect(tableTemplate.indexOf("<TablePoll")).toBeLessThan(tableTemplate.indexOf("<TableRoster"));
     expect(tableTemplate).toContain(':gathering="tableId"');
+    expect(tableTemplate).toContain(':edit-profile-to="profileReturnTo"');
     expect(tableTemplate).not.toContain('table?.gathering');
     expect(inviteTemplate.indexOf("<TablePoll")).toBeGreaterThan(-1);
     expect(inviteTemplate.indexOf("<TablePoll")).toBeLessThan(inviteTemplate.indexOf("<TableRoster"));
+    expect(inviteTemplate).toContain(':edit-profile-to="profileReturnTo"');
     expect(pollSource).toContain('maxlength="100"');
+    expect(pollSource).toContain("editProfileTo");
+    expect(pollSource).toContain("Group suggestions use everyone's dining profiles.");
     expect(pollSource).toContain("poll-summary");
     expect(pollSource).toContain("This closes the poll and cannot be undone.");
     expect(pollSource).toContain("Confirm venue");
     expect(rosterSource).toContain("roster.seated.length === 0");
     expect(profileSource).toContain('min="1" max="1440"');
     expect(profileSource).toContain("Max travel time must be a positive number up to 1440 minutes.");
+    expect(profileSource).toContain("CUISINE_PRESETS");
+    expect(profileSource).toContain("toggleCuisinePreset");
 
     const inviteEmailPanelSource = readFileSync(path.join(webComponentsDir, "InviteEmailPanel.vue"), "utf8");
     const commitmentSource = readFileSync(path.join(webDir, "commitment.ts"), "utf8");

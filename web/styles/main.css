@@ -1095,6 +1095,13 @@ label.stack {
   flex-wrap: wrap;
 }
 
+.poll-profile-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: baseline;
+}
+
 .calendar-links {
   display: flex;
   flex-wrap: wrap;

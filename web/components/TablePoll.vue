@@ -104,6 +104,8 @@ const props = defineProps<{
   gathering?: string;
   // the dining preferences of everyone on the roster, which the group suggestions are written from
   diners?: readonly { dietaryRestrictions?: readonly string[] | null; budgetPreferences?: readonly string[] | null; cuisinePreferences?: readonly string[] | null; notes?: string | null }[];
+  // optional route to edit the viewer's dining profile and return here
+  editProfileTo?: string;
 }>();
 
 const emit = defineEmits<{
@@ -333,6 +335,10 @@ watch(
           {{ searching ? "Searching…" : newLabel.trim() ? `Find "${newLabel.trim()}" nearby` : "Find restaurants nearby" }}
         </button>
         <button v-if="diners?.length" type="button" class="link-btn small" :disabled="searching" @click="suggestForGroup">Suggest for this group</button>
+      </div>
+      <div v-if="editProfileTo" class="poll-profile-hint muted small">
+        Group suggestions use everyone's dining profiles.
+        <RouterLink :to="editProfileTo" class="link-btn small">Edit dining profile</RouterLink>
       </div>
       <p v-if="usedQueries.length && modelPicked" class="muted small">
         Picked by AI from everyone's dining profiles, after searching for {{ usedQueries.join(", ") }}. Check the map before you vote.

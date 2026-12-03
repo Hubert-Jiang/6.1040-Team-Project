@@ -601,6 +601,7 @@ onUnmounted(() => {
       :loading="pollLoading"
       :busy="pollBusy"
       :error="pollError"
+      :edit-profile-to="profileReturnTo"
       @add="addPollOption"
       @vote="votePollOption"
       @unvote="unvotePollOption"

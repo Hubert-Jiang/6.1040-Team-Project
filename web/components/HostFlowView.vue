@@ -875,7 +875,7 @@ async function submitCreateTable() {
           >
             <strong>Not yet — decide together</strong>
             <span class="muted small">
-              Seated guests can add options and vote on where to go. Personalized venue suggestions from dining profiles are coming soon.
+              Seated guests can add options, vote, and get restaurant suggestions tailored to everyone's dining profiles.
             </span>
 
             <div v-if="!draft.hasVenue" class="stack choice-card-extra" @click.stop>
