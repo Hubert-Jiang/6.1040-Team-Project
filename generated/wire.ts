@@ -160,6 +160,7 @@ export type AppWire = {
       "scope"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["scope"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["hasText"]["fn"]>[0], ["value"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_hasDomain"]>[0], ["domain"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
       "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
+      "swipes"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["swipes"]>>;
       "title": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["title"]>>;
     };
     output: {
@@ -393,6 +394,7 @@ export type AppWire = {
       "scope": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["scope"]>>;
       "startTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["startTime"]>>;
       "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["status"]>>;
+      "swipes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["swipes"]>>;
       "title": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["title"]>>;
       "waitlistCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["waitlistCount"]>>;
     };
@@ -567,6 +569,7 @@ export type AppWire = {
       "reservedCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["reservedCount"]>>;
       "startTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["startTime"]>>;
       "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["status"]>>;
+      "swipes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["swipes"]>>;
       "title": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["title"]>>;
       "waitlistCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["waitlistCount"]>>;
     };
@@ -723,6 +726,7 @@ export type AppWireHttp = {
       "scope"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["scope"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["hasText"]["fn"]>[0], ["value"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_hasDomain"]>[0], ["domain"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
       "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
+      "swipes"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["swipes"]>>;
       "title": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["title"]>>;
     };
     output: {
@@ -956,6 +960,7 @@ export type AppWireHttp = {
       "scope": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["scope"]>>;
       "startTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["startTime"]>>;
       "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["status"]>>;
+      "swipes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["swipes"]>>;
       "title": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["title"]>>;
       "waitlistCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["waitlistCount"]>>;
     };
@@ -1130,6 +1135,7 @@ export type AppWireHttp = {
       "reservedCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["reservedCount"]>>;
       "startTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["startTime"]>>;
       "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["status"]>>;
+      "swipes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["swipes"]>>;
       "title": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["title"]>>;
       "waitlistCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["waitlistCount"]>>;
     };

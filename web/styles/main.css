@@ -1275,3 +1275,63 @@ label.stack {
   justify-items: start;
   min-width: 0;
 }
+
+/* dining hall tables: who pays the swipe, and where to check hours and the menu */
+
+.dining-info {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.6rem;
+}
+
+.dining-swipe {
+  justify-content: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.badge-swipe {
+  background: var(--pumpkin);
+  border-color: var(--pumpkin);
+  color: var(--ink);
+}
+
+.venue-kind {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.hall-list {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.hall-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+
+.hall-option.selected {
+  border-color: var(--ink);
+  background: var(--sunken);
+}
+
+.hall-option input {
+  width: auto;
+  margin: 0;
+}
+
+.hall-links {
+  display: flex;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}

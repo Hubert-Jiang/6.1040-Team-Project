@@ -39,7 +39,7 @@ Defined in [Hosting](../design/concepts/Hosting.md), line 1.
 
 #### Actions
 
-- `create(host: Host, title: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, now: DateTime) : returns (gathering: Gathering)`
+- `create(host: Host, title: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, swipes?: SwipePolicy, now: DateTime) : returns (gathering: Gathering)`
   - Refuses `INVALID_DETAILS`: Gathering title and area must be non-empty, title, area, scope, and confirmedVenue must be at most 100 characters, and details must be at most 300 characters.
   - Refuses `INVALID_SCHEDULE`: Gathering requires valid future cutoff, start, and end times.
   - Refuses `HOST_LIMIT_REACHED`: You already have the maximum number of active unbooked gatherings.
@@ -60,7 +60,7 @@ Defined in [Hosting](../design/concepts/Hosting.md), line 1.
 
 #### Queries
 
-- `_getDetails(gathering: Gathering) : optional (host: Host, title: String, status: GatheringStatus, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String)`
+- `_getDetails(gathering: Gathering) : optional (host: Host, title: String, status: GatheringStatus, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, swipes?: SwipePolicy)`
 - `_getHosted(host: Host) : many (gathering: Gathering, title: String, status: GatheringStatus, startTime: DateTime)`
 - `_getPastCutoff(now: DateTime) : many (gathering: Gathering, status: GatheringStatus)`
 - `_getEnded(now: DateTime) : many (gathering: Gathering)`
@@ -1159,10 +1159,10 @@ Authored path: `Gatherings.Viewing.View`.
 when Sessioning.current (now, session, subject: user), asked by Gatherings.Viewing.View
 where
   earlier, RequestBoundary.request (gathering, path: "/gatherings/view", requestId, session)
-  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host: user, startTime, status, title)
+  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host: user, startTime, status, swipes, title)
   Reserving._getAvailability (resource: gathering) has (capacity, locked, remaining, reservedCount, waitlistCount)
 then
-  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, locked, remaining, requestId, reservedCount, startTime, status, title, waitlistCount)
+  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, locked, remaining, requestId, reservedCount, startTime, status, swipes, title, waitlistCount)
 ```
 
 ### Notifications.Inviting.SendInviteEmails
@@ -3149,7 +3149,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 12.
 
 ```reaction
-when RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+when RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
 where
   now is now
 then
@@ -3165,7 +3165,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
   labelOk is isValidLabel (label: linkLabel)
@@ -3178,7 +3178,7 @@ where
   end is parseTime (raw: endTime)
   cutoff is parseTime (raw: cutoffTime)
 then
-  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, title)
+  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, swipes, title)
 ```
 
 ### Tables.Hosting.CreateTable:host-in-scope#3
@@ -3188,9 +3188,9 @@ Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 12.
 
 ```reaction
-when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, title, gathering), asked by Tables.Hosting.CreateTable:host-in-scope#2
+when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, swipes, title, gathering), asked by Tables.Hosting.CreateTable:host-in-scope#2
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
 then
   Reserving.openPool (capacity, resource: gathering)
 ```
@@ -3205,7 +3205,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 when Reserving.openPool (capacity, resource: gathering), asked by Tables.Hosting.CreateTable:host-in-scope#3
 where
   earlier, Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
 then
   Linking.createLink (creator: host, label: linkLabel, now, target: gathering)
 ```
@@ -3219,7 +3219,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Linking.createLink (creator: host, label: linkLabel, now, target: gathering, link, token), asked by Tables.Hosting.CreateTable:host-in-scope#4
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
 then
   RequestBoundary.respond (gathering, link, requestId, token)
 ```
@@ -3233,7 +3233,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
   labelOk is isValidLabel (label: linkLabel)
@@ -3255,7 +3255,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [false]
 then
@@ -3271,7 +3271,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
   labelOk is isValidLabel (label: linkLabel)
@@ -3289,7 +3289,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
   labelOk is isValidLabel (label: linkLabel)
@@ -3300,7 +3300,7 @@ where
   end is parseTime (raw: endTime)
   cutoff is parseTime (raw: cutoffTime)
 then
-  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, title)
+  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, swipes, title)
 ```
 
 ### Tables.Hosting.CreateTable:open-to-anyone#3
@@ -3310,9 +3310,9 @@ Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 12.
 
 ```reaction
-when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, title, gathering), asked by Tables.Hosting.CreateTable:open-to-anyone#2
+when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, swipes, title, gathering), asked by Tables.Hosting.CreateTable:open-to-anyone#2
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
 then
   Reserving.openPool (capacity, resource: gathering)
 ```
@@ -3327,7 +3327,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 when Reserving.openPool (capacity, resource: gathering), asked by Tables.Hosting.CreateTable:open-to-anyone#3
 where
   earlier, Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
 then
   Linking.createLink (creator: host, label: linkLabel, now, target: gathering)
 ```
@@ -3341,7 +3341,7 @@ Authored path: `Tables.Hosting.CreateTable`.
 ```reaction
 when Linking.createLink (creator: host, label: linkLabel, now, target: gathering, link, token), asked by Tables.Hosting.CreateTable:open-to-anyone#4
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, swipes, title)
 then
   RequestBoundary.respond (gathering, link, requestId, token)
 ```
@@ -3953,10 +3953,10 @@ when RequestBoundary.request (path: "/api/tables/view", requestId, token)
 where
   now is now
   Linking._resolve (now, token) has (target: gathering)
-  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host, scope, startTime, status, title)
+  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host, scope, startTime, status, swipes, title)
   Reserving._getAvailability (resource: gathering) has (capacity, locked, remaining, reservedCount, waitlistCount)
 then
-  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, gathering, host: former "a person's first name" with (user: host), locked, remaining, requestId, reservedCount, scope, startTime, status, title, waitlistCount)
+  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, gathering, host: former "a person's first name" with (user: host), locked, remaining, requestId, reservedCount, scope, startTime, status, swipes, title, waitlistCount)
 ```
 
 ### Tables.Viewing.ViewTable:link-unknown
@@ -3990,7 +3990,7 @@ not listed here have no explicit input contract.
 - `/api/profiles/me` — requires `session`
 - `/api/profiles/save` — requires `session`; fills `budgetPreferences` with [] when absent; fills `cuisinePreferences` with [] when absent; fills `dietaryRestrictions` with [] when absent; fills `notes` with null when absent; fills `preferredName` with null when absent; fills `walkPreferenceMinutes` with null when absent
 - `/api/tables/accept` — requires `session`, `token`
-- `/api/tables/create` — requires `session`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`, `capacity`; fills `confirmedVenue` with null when absent; fills `details` with null when absent; fills `linkLabel` with null when absent; fills `scope` with null when absent
+- `/api/tables/create` — requires `session`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`, `capacity`; fills `confirmedVenue` with null when absent; fills `details` with null when absent; fills `linkLabel` with null when absent; fills `scope` with null when absent; fills `swipes` with null when absent
 - `/api/tables/mine` — requires `session`
 - `/api/tables/place` — requires `session`, `gathering`
 - `/api/tables/poll` — requires `session`, `gathering`

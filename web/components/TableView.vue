@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DiningHallInfo from "./DiningHallInfo.vue";
+import { diningHallNamed } from "../dining-halls.ts";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { openTableUrl } from "../../src/venues/opentable.ts";
@@ -25,6 +27,7 @@ interface Table {
   cutoffTime: string;
   details?: string;
   confirmedVenue?: string;
+  swipes?: string | null;
   capacity: number;
   reservedCount: number;
   waitlistCount: number;
@@ -317,7 +320,7 @@ function formatCutoff(iso: string): string {
 
 // the party is the guests with a spot plus the host
 const bookingUrl = computed(() =>
-  table.value?.confirmedVenue
+  table.value?.confirmedVenue && !diningHallNamed(table.value.confirmedVenue)
     ? openTableUrl({ venue: table.value.confirmedVenue, partySize: table.value.reservedCount + 1, time: new Date(table.value.startTime) })
     : "",
 );
@@ -661,6 +664,7 @@ async function signOut() {
         </div>
 
         <p v-if="table.details">{{ table.details }}</p>
+        <DiningHallInfo :venue="table.confirmedVenue" :swipes="table.swipes" />
 
         <HostSteps :status="table.status">
           <template v-if="table.status === 'OPEN'">Confirm before RSVPs close, or the table expires.</template>

@@ -590,3 +590,19 @@ test("the host and seated guests can search for venues near the table's area, an
     else process.env.GOOGLE_PLACES_API_KEY = oldKey;
   }
 });
+
+test("a dining hall table tells guests who pays the swipe, and an unknown swipe policy is refused", async () => {
+  const noah = await signIn("noah@mit.edu");
+  const created = await createTable(noah.session, { confirmedVenue: "Maseeh Hall", swipes: "HOST_SWIPES" });
+  const view = await client.api.tables.view({ token: created.token });
+  if ("error" in view) throw new Error(view.error);
+  expect(view.confirmedVenue).toBe("Maseeh Hall");
+  expect(view.swipes).toBe("HOST_SWIPES");
+
+  const plain = await createTable(noah.session, { confirmedVenue: "Oleana" });
+  const plainView = await client.api.tables.view({ token: plain.token });
+  if ("error" in plainView) throw new Error(plainView.error);
+  expect(plainView.swipes ?? null).toBeNull();
+
+  expect(await client.api.tables.create({ session: noah.session, ...dinner, swipes: "FREE_FOOD" as never })).toMatchObject({ error: "INVALID_REQUEST" });
+});

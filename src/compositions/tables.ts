@@ -59,6 +59,7 @@ const CreateTable = endpoint(
     details,
     scope,
     confirmedVenue,
+    swipes,
     capacity,
     linkLabel,
     now,
@@ -95,6 +96,7 @@ const CreateTable = endpoint(
             scope,
             area,
             confirmedVenue,
+            swipes,
             now,
           }).responds({ gathering }),
         )
@@ -102,7 +104,7 @@ const CreateTable = endpoint(
         .then(Linking.createLink({ target: gathering, creator: host, label: linkLabel, now }).responds({ link, token }))
         .then(respond({ gathering, link, token }));
 
-    return receive({ session, title, area, startTime, endTime, cutoffTime, details, scope, confirmedVenue, capacity, linkLabel })
+    return receive({ session, title, area, startTime, endTime, cutoffTime, details, scope, confirmedVenue, swipes, capacity, linkLabel })
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: host })))
       .then(
         // capacity and linkLabel are checked before Hosting.create, so neither refusal leaves partial state
@@ -158,7 +160,14 @@ const CreateTable = endpoint(
   {
     input: {
       required: ["session", "title", "area", "startTime", "endTime", "cutoffTime", "capacity"],
-      defaults: { details: null, scope: null, confirmedVenue: null, linkLabel: null },
+      defaults: { details: null, scope: null, confirmedVenue: null, swipes: null, linkLabel: null },
+    },
+    // swipes is only ever one of Hosting's two policies, or left out
+    validators: {
+      input: (value: unknown) =>
+        [null, undefined, "HOST_SWIPES", "BRING_OWN"].includes((value as Record<string, unknown>).swipes as string)
+          ? { ok: true as const }
+          : { ok: false as const },
     },
   },
 );
@@ -179,6 +188,7 @@ const ViewTable = endpoint(
     scope,
     area,
     confirmedVenue,
+    swipes,
     capacity,
     reservedCount,
     remaining,
@@ -200,6 +210,7 @@ const ViewTable = endpoint(
           scope,
           area,
           confirmedVenue,
+          swipes,
         }),
         Reserving._getAvailability({ resource: gathering }).is({ capacity, reservedCount, remaining, waitlistCount, locked }),
       )
@@ -215,6 +226,7 @@ const ViewTable = endpoint(
             scope,
             area,
             confirmedVenue,
+            swipes,
             capacity,
             reservedCount,
             remaining,

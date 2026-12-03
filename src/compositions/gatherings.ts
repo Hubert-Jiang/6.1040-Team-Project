@@ -75,15 +75,15 @@ const Mine = endpoint(
 
 const View = endpoint(
   "/gatherings/view",
-  ({ session, gathering, now, user, title, status, startTime, endTime, cutoffTime, details, area, confirmedVenue, capacity, reservedCount, remaining, waitlistCount, locked }) =>
+  ({ session, gathering, now, user, title, status, startTime, endTime, cutoffTime, details, area, confirmedVenue, swipes, capacity, reservedCount, remaining, waitlistCount, locked }) =>
     receive({ session, gathering })
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: user })))
       .then(
         where(
-          Hosting._getDetails({ gathering }).is({ host: user, title, status, startTime, endTime, cutoffTime, details, area, confirmedVenue }),
+          Hosting._getDetails({ gathering }).is({ host: user, title, status, startTime, endTime, cutoffTime, details, area, confirmedVenue, swipes }),
           Reserving._getAvailability({ resource: gathering }).is({ capacity, reservedCount, remaining, waitlistCount, locked }),
         )
-          .then(respond({ title, status, startTime, endTime, cutoffTime, details, area, confirmedVenue, capacity, reservedCount, remaining, waitlistCount, locked }))
+          .then(respond({ title, status, startTime, endTime, cutoffTime, details, area, confirmedVenue, swipes, capacity, reservedCount, remaining, waitlistCount, locked }))
           .named("own-table"),
         // a table that does not exist and one hosted by someone else get the same answer
         where(no(Hosting._getDetails({ gathering }).is({ host: user })))

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DiningHallInfo from "./DiningHallInfo.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authState, client, getStoredSession, logoutCurrentSession, refreshAuth, setStoredSession } from "../auth-client.ts";
@@ -24,6 +25,7 @@ interface TableDetails {
   scope?: string | null;
   area: string;
   confirmedVenue?: string | null;
+  swipes?: string | null;
   capacity: number;
   reservedCount: number;
   remaining: number;
@@ -512,6 +514,7 @@ onUnmounted(() => {
           <div v-if="table.scope">Only for @{{ table.scope }} emails</div>
         </div>
         <p v-if="table.details">{{ table.details }}</p>
+        <DiningHallInfo :venue="table.confirmedVenue" :swipes="table.swipes" />
 
         <HostSteps v-if="roleKnown && !hosting && table.host" :status="table.status">
           <template v-if="table.status === 'OPEN'">{{ table.host.name }} is still gathering people and hasn't confirmed yet.</template>

@@ -62,7 +62,8 @@ test("a signed-in host creates a table, sees it in their list, and views it with
     hosted: { tables: [{ gathering, title: "Break dinner", status: "OPEN", startTime: input.startTime }] },
     joined: { tables: [] },
   });
-  expect(await client.gatherings.view({ session: host, gathering })).toEqual({
+  // a table that is not at a dining hall has no swipe policy, which the wire types list as always present
+  expect((await client.gatherings.view({ session: host, gathering })) as Record<string, unknown>).toEqual({
     title: "Break dinner",
     status: "OPEN",
     area: "Kendall Square",
@@ -71,6 +72,7 @@ test("a signed-in host creates a table, sees it in their list, and views it with
     cutoffTime: input.cutoffTime,
     details: "Tapas, about $25",
     confirmedVenue: "Oleana",
+    swipes: undefined,
     capacity: 4,
     reservedCount: 0,
     remaining: 4,
