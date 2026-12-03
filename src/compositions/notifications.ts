@@ -2,7 +2,7 @@ import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
 import { compute, is, no, reaction, when, where, whether } from "@mit-sdg/sync-engine/language";
 import { computations, concepts } from "../concepts.ts";
 
-const { Authenticating, Hosting, Linking, Notifying, Profiling, Reserving, Sessioning } = concepts;
+const { Authenticating, Hosting, Linking, Notifying, Profiling, Reserving, Sessioning, Setting } = concepts;
 
 const SendInviteEmails = endpoint(
   "/api/links/send-invites",
@@ -136,7 +136,7 @@ function tableUpdateReaction(
   trigger: (gathering: string) => ReturnType<typeof when>,
   updateKind: "CONFIRMED" | "BOOKED" | "CANCELLED",
 ) {
-  return reaction(({ gathering, now, title, area, confirmedVenue, startTime, endTime, token, invitePath, user, email, accountName, preferredName, recipientName }) =>
+  return reaction(({ gathering, now, title, area, confirmedVenue, startTime, endTime, token, invitePath, user, statusUpdatesEnabled, email, accountName, preferredName, recipientName }) =>
     trigger(gathering as unknown as string)
       .afterFlowSettles()
       .where(
@@ -146,6 +146,8 @@ function tableUpdateReaction(
         whether(Linking._getActiveToken({ target: gathering, now }).is({ token })),
         compute(computations.buildInvitePath, { token }, invitePath),
         Reserving._getReservedUsers({ resource: gathering }).is({ user }),
+        Setting._getSettings({ user }).is({ statusUpdatesEnabled }),
+        is.among(statusUpdatesEnabled, [true]),
         Authenticating._getUser({ user }).is({ email }),
         whether(Authenticating._getUser({ user }).is({ name: accountName })),
         whether(Profiling._getProfile({ user }).is({ preferredName })),
@@ -173,12 +175,14 @@ function tableHostUpdateReaction(
   trigger: (gathering: string) => ReturnType<typeof when>,
   updateKind: "CONFIRMED" | "BOOKED" | "CANCELLED",
 ) {
-  return reaction(({ gathering, now, host, title, area, confirmedVenue, startTime, endTime, token, invitePath, email, accountName, preferredName, recipientName }) =>
+  return reaction(({ gathering, now, host, statusUpdatesEnabled, title, area, confirmedVenue, startTime, endTime, token, invitePath, email, accountName, preferredName, recipientName }) =>
     trigger(gathering as unknown as string)
       .afterFlowSettles()
       .where(
         compute(computations.now, {}, now),
         Hosting._getDetails({ gathering }).is({ host, title, area, startTime, endTime }),
+        Setting._getSettings({ user: host }).is({ statusUpdatesEnabled }),
+        is.among(statusUpdatesEnabled, [true]),
         whether(Hosting._getDetails({ gathering }).is({ confirmedVenue })),
         whether(Linking._getActiveToken({ target: gathering, now }).is({ token })),
         compute(computations.buildInvitePath, { token }, invitePath),
@@ -235,12 +239,14 @@ const OnHostTableCancelled = tableHostUpdateReaction(
   "CANCELLED",
 );
 
-const OnWaitlistPromoted = reaction(({ gathering, promoted, hasPromoted, now, title, area, confirmedVenue, startTime, endTime, token, invitePath, email, accountName, preferredName, recipientName }) =>
+const OnWaitlistPromoted = reaction(({ gathering, promoted, hasPromoted, statusUpdatesEnabled, now, title, area, confirmedVenue, startTime, endTime, token, invitePath, email, accountName, preferredName, recipientName }) =>
   when(Reserving.cancel({}).responds({ resource: gathering, promoted }))
     .afterFlowSettles()
     .where(
       compute(computations.hasText, { value: promoted }, hasPromoted),
       is.among(hasPromoted, [true]),
+      Setting._getSettings({ user: promoted }).is({ statusUpdatesEnabled }),
+      is.among(statusUpdatesEnabled, [true]),
       compute(computations.now, {}, now),
       Hosting._getDetails({ gathering }).is({ title, area, startTime, endTime }),
       whether(Hosting._getDetails({ gathering }).is({ confirmedVenue })),

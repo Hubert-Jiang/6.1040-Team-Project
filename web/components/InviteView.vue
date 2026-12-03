@@ -100,6 +100,7 @@ const googleCalendarLink = computed(() =>
     : "",
 );
 const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(route.fullPath)}`);
+const settingsReturnTo = computed(() => `/settings?returnTo=${encodeURIComponent(route.fullPath)}`);
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -624,6 +625,7 @@ onUnmounted(() => {
     <p v-if="signedIn && authState.user" class="muted small">
       Signed in as {{ authState.user.email }} ·
       <RouterLink :to="profileReturnTo" class="link-btn">Dining profile</RouterLink> ·
+      <RouterLink :to="settingsReturnTo" class="link-btn">Settings</RouterLink> ·
       <button type="button" class="link-btn" @click="signOut">Sign out</button>
     </p>
   </main>

@@ -128,6 +128,32 @@ export type AppWire = {
     };
     error: { error: AppWideError | "INVALID_DISTANCE" | "INVALID_INPUT" | "INVALID_PROFILE" | "UNKNOWN_SESSION" };
   };
+  "/api/settings/me": {
+    input: {
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+    };
+    output: {
+      "defaultRsvpRemindersEnabled": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Setting"]["_getSettings"]>>>, ["defaultRsvpRemindersEnabled"]>>;
+      "remindersEnabled": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Setting"]["_getSettings"]>>>, ["remindersEnabled"]>>;
+      "statusUpdatesEnabled": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Setting"]["_getSettings"]>>>, ["statusUpdatesEnabled"]>>;
+    };
+    error: { error: AppWideError | "INVALID_INPUT" | "UNKNOWN_SESSION" };
+  };
+  "/api/settings/save": {
+    input: {
+      "defaultRsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["defaultRsvpRemindersEnabled"]>>;
+      "remindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["remindersEnabled"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+      "statusUpdatesEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["statusUpdatesEnabled"]>>;
+    };
+    output: {
+      "defaultRsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["defaultRsvpRemindersEnabled"]>>;
+      "remindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["remindersEnabled"]>>;
+      "saved": true;
+      "statusUpdatesEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["statusUpdatesEnabled"]>>;
+    };
+    error: { error: AppWideError | "INVALID_INPUT" | "INVALID_SETTINGS" | "UNKNOWN_SESSION" };
+  };
   "/api/tables/accept": {
     input: {
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
@@ -157,6 +183,7 @@ export type AppWire = {
       "details"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["details"]>>;
       "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
       "linkLabel"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["isValidLabel"]["fn"]>[0], ["label"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Linking"]["createLink"]>[0], ["label"]>]>>;
+      "rsvpRemindersEnabled"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["resolveRsvpRemindersEnabled"]["fn"]>[0], ["explicit"]>>;
       "scope"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["scope"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["hasText"]["fn"]>[0], ["value"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_hasDomain"]>[0], ["domain"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
       "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
@@ -373,6 +400,18 @@ export type AppWire = {
     };
     error: { error: AppWideError | "INVALID_INPUT" | "NOT_PARTICIPANT" | "NO_SUCH_TABLE" | "TABLE_INACTIVE" | "UNKNOWN_SESSION" };
   };
+  "/api/tables/set-rsvp-reminders": {
+    input: {
+      "gathering": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["setRsvpReminders"]>[0], ["gathering"]>>;
+      "rsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["setRsvpReminders"]>[0], ["rsvpRemindersEnabled"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+    };
+    output: {
+      "rsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["setRsvpReminders"]>[0], ["rsvpRemindersEnabled"]>>;
+      "saved": true;
+    };
+    error: { error: AppWideError | "CANNOT_SET_RSVP_REMINDERS" | "INVALID_INPUT" | "NOT_HOST" | "UNKNOWN_SESSION" };
+  };
   "/api/tables/view": {
     input: {
       "token": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Linking"]["_resolve"]>[0], ["token"]>>;
@@ -391,6 +430,7 @@ export type AppWire = {
       "locked": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["locked"]>>;
       "remaining": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["remaining"]>>;
       "reservedCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["reservedCount"]>>;
+      "rsvpRemindersEnabled": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["rsvpRemindersEnabled"]>>;
       "scope": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["scope"]>>;
       "startTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["startTime"]>>;
       "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["status"]>>;
@@ -694,6 +734,32 @@ export type AppWireHttp = {
     };
     error: { error: HttpAppWideError | "INVALID_REQUEST" | "UNAUTHORIZED" };
   };
+  "/api/settings/me": {
+    input: {
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+    };
+    output: {
+      "defaultRsvpRemindersEnabled": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Setting"]["_getSettings"]>>>, ["defaultRsvpRemindersEnabled"]>>;
+      "remindersEnabled": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Setting"]["_getSettings"]>>>, ["remindersEnabled"]>>;
+      "statusUpdatesEnabled": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Setting"]["_getSettings"]>>>, ["statusUpdatesEnabled"]>>;
+    };
+    error: { error: HttpAppWideError | "INVALID_REQUEST" | "UNAUTHORIZED" };
+  };
+  "/api/settings/save": {
+    input: {
+      "defaultRsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["defaultRsvpRemindersEnabled"]>>;
+      "remindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["remindersEnabled"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+      "statusUpdatesEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["statusUpdatesEnabled"]>>;
+    };
+    output: {
+      "defaultRsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["defaultRsvpRemindersEnabled"]>>;
+      "remindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["remindersEnabled"]>>;
+      "saved": true;
+      "statusUpdatesEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Setting"]["setSettings"]>[0], ["statusUpdatesEnabled"]>>;
+    };
+    error: { error: HttpAppWideError | "INVALID_REQUEST" | "UNAUTHORIZED" };
+  };
   "/api/tables/accept": {
     input: {
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
@@ -723,6 +789,7 @@ export type AppWireHttp = {
       "details"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["details"]>>;
       "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
       "linkLabel"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["isValidLabel"]["fn"]>[0], ["label"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Linking"]["createLink"]>[0], ["label"]>]>>;
+      "rsvpRemindersEnabled"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["resolveRsvpRemindersEnabled"]["fn"]>[0], ["explicit"]>>;
       "scope"?: Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["create"]>[0], ["scope"]>, AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["hasText"]["fn"]>[0], ["value"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_hasDomain"]>[0], ["domain"]>]>]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
       "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
@@ -939,6 +1006,18 @@ export type AppWireHttp = {
     };
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
+  "/api/tables/set-rsvp-reminders": {
+    input: {
+      "gathering": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["setRsvpReminders"]>[0], ["gathering"]>>;
+      "rsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["setRsvpReminders"]>[0], ["rsvpRemindersEnabled"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+    };
+    output: {
+      "rsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["setRsvpReminders"]>[0], ["rsvpRemindersEnabled"]>>;
+      "saved": true;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
   "/api/tables/view": {
     input: {
       "token": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Linking"]["_resolve"]>[0], ["token"]>>;
@@ -957,6 +1036,7 @@ export type AppWireHttp = {
       "locked": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["locked"]>>;
       "remaining": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["remaining"]>>;
       "reservedCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getAvailability"]>>>, ["reservedCount"]>>;
+      "rsvpRemindersEnabled": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["rsvpRemindersEnabled"]>>;
       "scope": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["scope"]>>;
       "startTime": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["startTime"]>>;
       "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["status"]>>;

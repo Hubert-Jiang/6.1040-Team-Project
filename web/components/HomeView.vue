@@ -139,6 +139,7 @@ async function signOut() {
           <strong class="title">Your tables</strong>
           <div v-if="authState.user" class="muted">{{ shownName }}</div>
         </div>
+        <RouterLink to="/settings" class="link-btn small">Settings</RouterLink>
       </div>
 
       <RouterLink v-if="activeHostedCount < 3" to="/host" class="btn btn-primary">

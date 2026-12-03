@@ -1638,3 +1638,169 @@ describe("Dining hall links and copy", () => {
     expect(bundledJs).toContain("https://mit.cafebonappetit.com/cafe/baker/");
   });
 });
+
+describe("Notification settings and RSVP reminder toggle", () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 60 * 60_000).toISOString();
+
+  test("renders SettingsView, navigation links, and InviteEmailPanel RSVP toggle in source and built bundle", () => {
+    const settingsVue = readFileSync(path.join(process.cwd(), "web/components/SettingsView.vue"), "utf8");
+    expect(settingsVue).toContain("Notification settings");
+    expect(settingsVue).toContain("Table status update emails");
+    expect(settingsVue).toContain("Upcoming &amp; RSVP reminders");
+    expect(settingsVue).toContain("Default 24h RSVP reminders for tables you host");
+    expect(settingsVue).toContain('class="settings-row"');
+    expect(settingsVue).toContain('class="settings-row-text"');
+
+    const invitePanelVue = readFileSync(path.join(process.cwd(), "web/components/InviteEmailPanel.vue"), "utf8");
+    expect(invitePanelVue).toContain('class="rsvp-reminder-row"');
+    expect(invitePanelVue).toContain("Send 24h RSVP reminders");
+
+    const homeVue = readFileSync(path.join(process.cwd(), "web/components/HomeView.vue"), "utf8");
+    expect(homeVue).toContain('to="/settings"');
+
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const assetFiles = readdirSync(assetsDir);
+    const jsAssets = assetFiles.filter((file) => file.endsWith(".js"));
+    const cssAssets = assetFiles.filter((file) => file.endsWith(".css"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    expect(cssAssets.length).toBeGreaterThan(0);
+
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+    const bundledCss = cssAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+
+    expect(bundledJs).toContain("Notification settings");
+    expect(bundledJs).toContain("Send 24h RSVP reminders");
+    expect(bundledCss).toContain(".settings-row");
+    expect(bundledCss).toContain(".settings-row-text");
+    expect(bundledCss).toContain(".rsvp-reminder-row");
+  });
+
+  test("serves GET /settings SPA HTML and supports /api/settings/me, /api/settings/save, and /api/tables/set-rsvp-reminders", async () => {
+    const db = await testDatabase();
+    const server = startHost({
+      hostname: "127.0.0.1",
+      port: 0,
+      database: db,
+    });
+    const apiClient = createHttpClient<AppWireHttp>({ baseUrl: `http://127.0.0.1:${server.port}/` });
+
+    try {
+      const spaResponse = await fetch(`http://127.0.0.1:${server.port}/settings`);
+      expect(spaResponse.status).toBe(200);
+      const spaHtml = await spaResponse.text();
+      expect(spaHtml).toContain("<div id=\"app\"></div>");
+
+      const signInUser = async (email: string) => {
+        const { user } = await new AuthenticatingConcept(db).authenticate({
+          externalId: email,
+          email,
+          name: email.split("@")[0],
+        });
+        const { session } = await new SessioningConcept(db).start({
+          subject: user,
+          lifetime: 60 * 60_000,
+          now: new Date(),
+        });
+        return { user, session };
+      };
+
+      const host = await signInUser("settings-host@mit.edu");
+      const outsider = await signInUser("settings-outsider@mit.edu");
+
+      // Defaults when no settings have been saved yet.
+      expect(await apiClient.api.settings.me({ session: host.session })).toEqual({
+        statusUpdatesEnabled: true,
+        remindersEnabled: true,
+        defaultRsvpRemindersEnabled: true,
+      });
+
+      // Unauthorized on bad session.
+      expect(await apiClient.api.settings.me({ session: "invalid-session" })).toMatchObject({
+        error: "UNAUTHORIZED",
+      });
+
+      // Save updated preferences and verify persistence.
+      expect(
+        await apiClient.api.settings.save({
+          session: host.session,
+          statusUpdatesEnabled: false,
+          remindersEnabled: true,
+          defaultRsvpRemindersEnabled: false,
+        }),
+      ).toEqual({
+        saved: true,
+        statusUpdatesEnabled: false,
+        remindersEnabled: true,
+        defaultRsvpRemindersEnabled: false,
+      });
+
+      expect(await apiClient.api.settings.me({ session: host.session })).toEqual({
+        statusUpdatesEnabled: false,
+        remindersEnabled: true,
+        defaultRsvpRemindersEnabled: false,
+      });
+
+      // Creating a table uses the host's defaultRsvpRemindersEnabled when omitted.
+      const created = await apiClient.api.tables.create({
+        session: host.session,
+        title: "Settings Dinner",
+        area: "Kendall Square",
+        cutoffTime: hoursFromNow(24),
+        startTime: hoursFromNow(48),
+        endTime: hoursFromNow(50),
+        capacity: 4,
+      });
+      if ("error" in created) throw new Error(created.error);
+
+      const initialView = await apiClient.api.tables.view({ token: created.token });
+      if ("error" in initialView) throw new Error(initialView.error);
+      expect(initialView.rsvpRemindersEnabled).toBe(false);
+
+      // Host can toggle per-table RSVP reminders on and off.
+      expect(
+        await apiClient.api.tables["set-rsvp-reminders"]({
+          session: host.session,
+          gathering: created.gathering,
+          rsvpRemindersEnabled: true,
+        }),
+      ).toEqual({
+        saved: true,
+        rsvpRemindersEnabled: true,
+      });
+
+      const updatedView = await apiClient.api.tables.view({ token: created.token });
+      if ("error" in updatedView) throw new Error(updatedView.error);
+      expect(updatedView.rsvpRemindersEnabled).toBe(true);
+
+      // Non-host cannot toggle per-table RSVP reminders.
+      expect(
+        await apiClient.api.tables["set-rsvp-reminders"]({
+          session: outsider.session,
+          gathering: created.gathering,
+          rsvpRemindersEnabled: false,
+        }),
+      ).toMatchObject({ error: "NOT_FOUND" });
+
+      // Cancelled table cannot have RSVP reminders toggled.
+      expect(await apiClient.gatherings.cancel({ session: host.session, gathering: created.gathering })).toEqual({});
+      expect(
+        await apiClient.api.tables["set-rsvp-reminders"]({
+          session: host.session,
+          gathering: created.gathering,
+          rsvpRemindersEnabled: false,
+        }),
+      ).toMatchObject({ error: "CONFLICT" });
+
+      // Transport fault (ABORTED) on settings.me.
+      const controller = new AbortController();
+      controller.abort();
+      const aborted = await apiClient.api.settings.me({ session: host.session }, { signal: controller.signal });
+      expect("error" in aborted).toBe(true);
+      if ("error" in aborted) {
+        expect(aborted.error).toBe("ABORTED");
+      }
+    } finally {
+      server.stop(true);
+    }
+  });
+});

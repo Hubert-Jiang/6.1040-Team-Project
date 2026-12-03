@@ -51,5 +51,8 @@ export const appHttpPolicy = httpPolicy({
     // invite emails
     INVALID_INVITE_EMAIL: "INVALID_REQUEST",
     EMAIL_DELIVERY_FAILED: "CONFLICT",
+    // notification settings and RSVP reminder toggle
+    INVALID_SETTINGS: "INVALID_REQUEST",
+    CANNOT_SET_RSVP_REMINDERS: "CONFLICT",
   },
 });

@@ -26,4 +26,6 @@ instantiate Polling with
 instantiate Notifying with
   Scope is Hosting.Gathering
   Sender is Authenticating.User
+instantiate Setting with
+  User is Authenticating.User
 ```

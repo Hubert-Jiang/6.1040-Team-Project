@@ -2,7 +2,7 @@ import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
 import { compute, each, form, former, is, no, where, whether } from "@mit-sdg/sync-engine/language";
 import { computations, concepts } from "../concepts.ts";
 
-const { Authenticating, Hosting, Inviting, Linking, Profiling, Reserving, Sessioning } = concepts;
+const { Authenticating, Hosting, Inviting, Linking, Profiling, Reserving, Sessioning, Setting } = concepts;
 
 /** Every gathering a host has made, latest start first. */
 const HostedTables = former("the host's tables", ({ host }, { gathering, title, status, startTime }) =>
@@ -60,6 +60,7 @@ const CreateTable = endpoint(
     scope,
     confirmedVenue,
     swipes,
+    rsvpRemindersEnabled,
     capacity,
     linkLabel,
     now,
@@ -71,6 +72,8 @@ const CreateTable = endpoint(
     labelOk,
     scoped,
     matches,
+    defaultRsvpRemindersEnabled,
+    resolvedRsvpRemindersEnabled,
     gathering,
     link,
     token,
@@ -97,6 +100,7 @@ const CreateTable = endpoint(
             area,
             confirmedVenue,
             swipes,
+            rsvpRemindersEnabled: resolvedRsvpRemindersEnabled,
             now,
           }).responds({ gathering }),
         )
@@ -104,7 +108,7 @@ const CreateTable = endpoint(
         .then(Linking.createLink({ target: gathering, creator: host, label: linkLabel, now }).responds({ link, token }))
         .then(respond({ gathering, link, token }));
 
-    return receive({ session, title, area, startTime, endTime, cutoffTime, details, scope, confirmedVenue, swipes, capacity, linkLabel })
+    return receive({ session, title, area, startTime, endTime, cutoffTime, details, scope, confirmedVenue, swipes, rsvpRemindersEnabled, capacity, linkLabel })
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: host })))
       .then(
         // capacity and linkLabel are checked before Hosting.create, so neither refusal leaves partial state
@@ -127,6 +131,12 @@ const CreateTable = endpoint(
             is.among(labelOk, [true]),
             compute(computations.hasText, { value: scope }, scoped),
             is.among(scoped, [false]),
+            Setting._getSettings({ user: host }).is({ defaultRsvpRemindersEnabled }),
+            compute(
+              computations.resolveRsvpRemindersEnabled,
+              { explicit: rsvpRemindersEnabled, hostDefault: defaultRsvpRemindersEnabled },
+              resolvedRsvpRemindersEnabled,
+            ),
             ...parseTimes,
           ),
         ).named("open-to-anyone"),
@@ -140,6 +150,12 @@ const CreateTable = endpoint(
             is.among(scoped, [true]),
             Authenticating._hasDomain({ user: host, domain: scope }).is({ matches }),
             is.among(matches, [true]),
+            Setting._getSettings({ user: host }).is({ defaultRsvpRemindersEnabled }),
+            compute(
+              computations.resolveRsvpRemindersEnabled,
+              { explicit: rsvpRemindersEnabled, hostDefault: defaultRsvpRemindersEnabled },
+              resolvedRsvpRemindersEnabled,
+            ),
             ...parseTimes,
           ),
         ).named("host-in-scope"),
@@ -160,7 +176,7 @@ const CreateTable = endpoint(
   {
     input: {
       required: ["session", "title", "area", "startTime", "endTime", "cutoffTime", "capacity"],
-      defaults: { details: null, scope: null, confirmedVenue: null, swipes: null, linkLabel: null },
+      defaults: { details: null, scope: null, confirmedVenue: null, swipes: null, rsvpRemindersEnabled: null, linkLabel: null },
     },
     // swipes is only ever one of Hosting's two policies, or left out
     validators: {
@@ -189,6 +205,7 @@ const ViewTable = endpoint(
     area,
     confirmedVenue,
     swipes,
+    rsvpRemindersEnabled,
     capacity,
     reservedCount,
     remaining,
@@ -211,6 +228,7 @@ const ViewTable = endpoint(
           area,
           confirmedVenue,
           swipes,
+          rsvpRemindersEnabled,
         }),
         Reserving._getAvailability({ resource: gathering }).is({ capacity, reservedCount, remaining, waitlistCount, locked }),
       )
@@ -227,6 +245,7 @@ const ViewTable = endpoint(
             area,
             confirmedVenue,
             swipes,
+            rsvpRemindersEnabled,
             capacity,
             reservedCount,
             remaining,
@@ -250,6 +269,16 @@ const MyTables = endpoint(
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: host })))
       .then(respond({ hosted: HostedTables({ host }) })),
   { input: { required: ["session"] } },
+);
+
+const SetRsvpReminders = endpoint(
+  "/api/tables/set-rsvp-reminders",
+  ({ session, gathering, rsvpRemindersEnabled, now, host }) =>
+    receive({ session, gathering, rsvpRemindersEnabled })
+      .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: host })))
+      .then(Hosting.setRsvpReminders({ gathering, host, rsvpRemindersEnabled }))
+      .then(respond({ saved: true, rsvpRemindersEnabled })),
+  { input: { required: ["session", "gathering", "rsvpRemindersEnabled"] } },
 );
 
 const CreateLink = endpoint(
@@ -421,7 +450,7 @@ const MyPlace = endpoint(
 );
 
 export const tablesComposition = {
-  Hosting: { CreateTable, MyTables, HostedTables },
+  Hosting: { CreateTable, MyTables, SetRsvpReminders, HostedTables },
   Viewing: { ViewTable, FirstName },
   Joining: { AcceptTable, WithdrawTable, GuestPlace, MyPlace },
   Sharing: { CreateLink, ListLinks, RevokeLink, ActivateLink, TableLinks },

@@ -78,6 +78,10 @@ _getUser (user: User) : optional (externalId: String, email: String, domain: Str
   answers externalId, email, domain, and optional name and affiliation for user
   answers no row when user does not exist
 
+_getUserByEmail (email: String) : optional (user: User, externalId: String, domain: String, name?: String, affiliation?: String)
+  answers user, externalId, domain, and optional name and affiliation for the User matching trimmed email case-insensitively
+  answers no row when no User matches email
+
 _hasDomain (user: User, domain: String) : one (matches: Flag)
   answers matches true when user exists and its domain equals domain case-insensitively, otherwise false
   always answers one row

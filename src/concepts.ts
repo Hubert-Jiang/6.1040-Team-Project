@@ -9,6 +9,7 @@ import pollingSpec from "@design/concepts/Polling.md" with { type: "text" };
 import profilingSpec from "@design/concepts/Profiling.md" with { type: "text" };
 import reservingSpec from "@design/concepts/Reserving.md" with { type: "text" };
 import sessioningSpec from "@design/concepts/Sessioning.md" with { type: "text" };
+import settingSpec from "@design/concepts/Setting.md" with { type: "text" };
 import { buildPetrockAuthorizationUrl, type PetrockClient } from "./auth/petrock.ts";
 import { searchVenues, type Venue } from "./venues/places.ts";
 import { geminiFromEnv } from "./venues/model.ts";
@@ -25,6 +26,7 @@ import {
   CannotBook,
   CannotCancel as CannotCancelGathering,
   CannotConfirm,
+  CannotSetRsvpReminders,
   CannotSetVenue,
   HostingConcept,
   HostLimitReached,
@@ -55,6 +57,7 @@ import {
   SpotsAvailable,
 } from "./concepts/Reserving.ts";
 import { InvalidSessionLifetime, SessioningConcept, UnknownSession } from "./concepts/Sessioning.ts";
+import { InvalidSettings, SettingConcept } from "./concepts/Setting.ts";
 import type { EmailClient } from "./email/brevo.ts";
 
 export type MongoFloorContext = { database: Db; petrock?: PetrockClient; emailClient?: EmailClient; publicOrigin?: string };
@@ -122,6 +125,7 @@ const hosting = registerConcept({
     NOT_HOST: NotHost,
     CANNOT_CONFIRM: CannotConfirm,
     CANNOT_SET_VENUE: CannotSetVenue,
+    CANNOT_SET_RSVP_REMINDERS: CannotSetRsvpReminders,
     CANNOT_BOOK: CannotBook,
     CANNOT_CANCEL: CannotCancelGathering,
   },
@@ -201,6 +205,15 @@ const notifying = registerConcept({
   },
 });
 
+const setting = registerConcept({
+  class: SettingConcept,
+  spec: settingSpec,
+  refusals: {
+    INVALID_SETTINGS: InvalidSettings,
+  },
+  floors: { mongo: ({ database }: MongoFloorContext, name: string) => new SettingConcept(database, name) },
+});
+
 // each concept is registered above and listed here once
 export const applicationConceptSet = conceptSet(
   {
@@ -213,6 +226,7 @@ export const applicationConceptSet = conceptSet(
     Profiling: profiling,
     Polling: polling,
     Notifying: notifying,
+    Setting: setting,
   },
   {
     now: (_input: Record<string, never>) => new Date(),
@@ -298,6 +312,8 @@ export const applicationConceptSet = conceptSet(
     isInviteSendableStatus: ({ status }: { status: string }) => status === "OPEN" || status === "CONFIRMED",
     buildInvitePath: ({ token }: { token: string }) => (token ? `/invite/${token}` : null),
     matchesScope: ({ a, b }: { a: string; b: string }) => a === b,
+    resolveRsvpRemindersEnabled: ({ explicit, hostDefault }: { explicit?: boolean | null; hostDefault: boolean }) =>
+      typeof explicit === "boolean" ? explicit : hostDefault,
   },
 );
 

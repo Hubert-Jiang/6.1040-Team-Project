@@ -7,6 +7,7 @@ import { gatheringsComposition } from "./compositions/gatherings.ts";
 import { notificationsComposition } from "./compositions/notifications.ts";
 import { pollsComposition } from "./compositions/polls.ts";
 import { profilesComposition } from "./compositions/profiles.ts";
+import { settingsComposition } from "./compositions/settings.ts";
 import { applicationConceptSet } from "./concepts.ts";
 import type { EmailClient } from "./email/brevo.ts";
 
@@ -29,6 +30,7 @@ export function assembleApplication({
       Profiles: profilesComposition,
       Polls: pollsComposition,
       Notifications: notificationsComposition,
+      Settings: settingsComposition,
     },
   });
 }

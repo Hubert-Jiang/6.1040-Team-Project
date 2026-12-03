@@ -63,6 +63,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_INVITE_EMAIL: "Provide 1 to 20 valid recipient names (<= 80 chars) and @mit.edu email addresses, with an optional note of at most 300 characters.",
   EMAIL_DELIVERY_FAILED: "Could not send invite emails right now; please try again.",
 
+  // notification settings and RSVP reminder toggle
+  INVALID_SETTINGS: "Notification and reminder preferences must be boolean flags.",
+  CANNOT_SET_RSVP_REMINDERS: "RSVP reminder settings can only be updated on an open or confirmed table.",
+
   // framework / HTTP defaults
   INVALID_INPUT: "Request body is missing required fields or has invalid field types.",
   INVALID_REQUEST: "Invalid HTTP request.",

@@ -56,12 +56,19 @@ const props = defineProps<{
   cutoffTime: string;
   details?: string | null;
   hostName: string;
+  rsvpRemindersEnabled?: boolean;
+  canToggleRsvpReminders?: boolean;
+  rsvpBusy?: boolean;
+  rsvpError?: string;
 }>();
 
 const emit = defineEmits<{
   unauthorized: [];
   sent: [];
+  toggleRsvpReminders: [enabled: boolean];
 }>();
+
+const effectiveRsvpRemindersEnabled = computed(() => props.rsvpRemindersEnabled ?? true);
 
 const MAX_RECIPIENTS = 20;
 const MAX_NOTE_LENGTH = 300;
@@ -298,6 +305,27 @@ async function sendInvites() {
       <div class="muted small">
         Creates a dedicated invite link for this batch: <strong>{{ previewLinkLabel }}</strong>
       </div>
+
+      <div v-if="canToggleRsvpReminders !== false" class="rsvp-reminder-row">
+        <div class="settings-row-text">
+          <strong>Send 24h RSVP reminders</strong>
+          <span class="muted small">
+            Automatically email invited guests who haven't RSVPed yet 24 hours before RSVPs close.
+          </span>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="effectiveRsvpRemindersEnabled"
+          aria-label="Send 24h RSVP reminders"
+          :class="['toggle-switch', { on: effectiveRsvpRemindersEnabled }]"
+          :disabled="sending || rsvpBusy"
+          @click="emit('toggleRsvpReminders', !effectiveRsvpRemindersEnabled)"
+        >
+          <span class="toggle-knob" aria-hidden="true" />
+        </button>
+      </div>
+      <p v-if="rsvpError" class="error small" role="alert">{{ rsvpError }}</p>
 
       <div class="stack">
         <span class="small"><strong>Recipients</strong> <span class="muted">(@mit.edu only)</span></span>

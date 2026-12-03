@@ -6,6 +6,7 @@ export class InvalidDetails extends Error {}
 export class NotHost extends Error {}
 export class CannotConfirm extends Error {}
 export class CannotSetVenue extends Error {}
+export class CannotSetRsvpReminders extends Error {}
 export class CannotBook extends Error {}
 export class CannotCancel extends Error {}
 
@@ -27,6 +28,7 @@ interface GatheringDoc {
   area: string;
   confirmedVenue?: string;
   swipes?: SwipePolicy;
+  rsvpRemindersEnabled?: boolean;
   // which of the host's active slots this gathering holds, present only while OPEN or CONFIRMED
   slot?: number;
 }
@@ -81,6 +83,7 @@ export class HostingConcept {
     area: string;
     confirmedVenue?: string;
     swipes?: SwipePolicy | null;
+    rsvpRemindersEnabled?: boolean | null;
     now: Date;
   }) {
     const { host, startTime, endTime, cutoffTime, now } = input;
@@ -108,7 +111,17 @@ export class HostingConcept {
     }
 
     // empty optional fields are left off the document, so they read back as absent
-    const gathering: GatheringDoc = { _id: crypto.randomUUID(), host, title, status: "OPEN", startTime, endTime, cutoffTime, area };
+    const gathering: GatheringDoc = {
+      _id: crypto.randomUUID(),
+      host,
+      title,
+      status: "OPEN",
+      startTime,
+      endTime,
+      cutoffTime,
+      area,
+      rsvpRemindersEnabled: input.rsvpRemindersEnabled ?? true,
+    };
     if (details) gathering.details = details;
     if (scope) gathering.scope = scope;
     if (confirmedVenue) gathering.confirmedVenue = confirmedVenue;
@@ -145,6 +158,30 @@ export class HostingConcept {
     }
     if (await this.#move({ _id: gathering, status: { $in: ["OPEN", "CONFIRMED"] } }, { $set: { confirmedVenue: venue } })) return {};
     throw new CannotSetVenue("Venue can only be set on an open or confirmed gathering.");
+  }
+
+  /**
+   * Updates whether 24h RSVP reminders are enabled for an OPEN or CONFIRMED gathering.
+   * Raises NotHost for anyone but its host, and CannotSetRsvpReminders for BOOKED, CLOSED, or CANCELLED gatherings.
+   */
+  async setRsvpReminders({
+    gathering,
+    host,
+    rsvpRemindersEnabled,
+  }: {
+    gathering: string;
+    host: string;
+    rsvpRemindersEnabled: boolean;
+  }) {
+    const updated = await this.#move(
+      { _id: gathering, host, status: { $in: ["OPEN", "CONFIRMED"] } },
+      { $set: { rsvpRemindersEnabled } },
+    );
+    if (updated) return {};
+    if (!(await this.gatherings.findOne({ _id: gathering, host }))) {
+      throw new NotHost("Only the gathering's host can update RSVP reminder settings.");
+    }
+    throw new CannotSetRsvpReminders("RSVP reminder settings can only be updated on an open or confirmed gathering.");
   }
 
   /** Marks a CONFIRMED gathering with a venue BOOKED. Raises NotHost for anyone but its host, and CannotBook otherwise. */
@@ -190,8 +227,8 @@ export class HostingConcept {
   async _getDetails({ gathering }: { gathering: string }) {
     const found = await this.gatherings.findOne({ _id: gathering });
     if (!found) return [];
-    const { host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue, swipes } = found;
-    return [{ host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue, swipes }];
+    const { host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue, swipes, rsvpRemindersEnabled } = found;
+    return [{ host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue, swipes, rsvpRemindersEnabled: rsvpRemindersEnabled ?? true }];
   }
 
   /** Returns every gathering of the host in any status, latest start first, so a host can find their tables again. */
@@ -239,7 +276,7 @@ export class HostingConcept {
       })
       .sort({ startTime: 1, _id: 1 })
       .toArray();
-    return rows.map(({ _id, host, title, status, area, confirmedVenue, startTime, endTime, cutoffTime }) => ({
+    return rows.map(({ _id, host, title, status, area, confirmedVenue, startTime, endTime, cutoffTime, rsvpRemindersEnabled }) => ({
       gathering: _id,
       host,
       title,
@@ -249,6 +286,7 @@ export class HostingConcept {
       startTime,
       endTime,
       cutoffTime,
+      rsvpRemindersEnabled: rsvpRemindersEnabled ?? true,
     }));
   }
 }

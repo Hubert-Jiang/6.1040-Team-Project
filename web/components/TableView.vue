@@ -32,6 +32,7 @@ interface Table {
   reservedCount: number;
   waitlistCount: number;
   locked: boolean;
+  rsvpRemindersEnabled?: boolean;
 }
 
 interface LinkRow {
@@ -67,6 +68,9 @@ let loadGeneration = 0;
 
 const isActiveTable = (status: string) => status === "OPEN" || status === "CONFIRMED" || status === "BOOKED";
 const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(route.fullPath)}`);
+const settingsReturnTo = computed(() => `/settings?returnTo=${encodeURIComponent(route.fullPath)}`);
+const rsvpBusy = ref(false);
+const rsvpError = ref("");
 
 const links = ref<LinkRow[]>([]);
 const newLabel = ref("");
@@ -196,6 +200,14 @@ async function loadLinks(generation = loadGeneration) {
     return;
   }
   links.value = listed.shared.links as LinkRow[];
+  const firstActive = activeLinks.value[0];
+  if (firstActive && table.value) {
+    const view = await client.api.tables.view({ token: firstActive.token });
+    if (generation !== loadGeneration || tableId.value !== currentId) return;
+    if (!("error" in view) && table.value) {
+      table.value.rsvpRemindersEnabled = view.rsvpRemindersEnabled;
+    }
+  }
 }
 
 async function addLink() {
@@ -352,7 +364,10 @@ async function load(options: { background?: boolean } = {}) {
     }
   } else {
     loadError.value = "";
-    table.value = result;
+    table.value = {
+      ...result,
+      rsvpRemindersEnabled: table.value?.rsvpRemindersEnabled,
+    };
   }
   loaded.value = true;
 }
@@ -617,6 +632,42 @@ async function act(action: "confirm" | "book" | "cancel") {
     }
   } finally {
     actionInFlight.value = false;
+  }
+}
+
+async function toggleRsvpReminders(enabled: boolean) {
+  if (rsvpBusy.value || !table.value) return;
+  rsvpBusy.value = true;
+  rsvpError.value = "";
+  try {
+    const result = await client.api.tables["set-rsvp-reminders"]({
+      session: getStoredSession() ?? "",
+      gathering: tableId.value,
+      rsvpRemindersEnabled: enabled,
+    });
+    if ("error" in result) {
+      if (result.error === "UNAUTHORIZED") {
+        await handleUnauthorized();
+        return;
+      }
+      if (result.error === "CONFLICT") {
+        rsvpError.value = "RSVP reminders can only be updated while the table is open or confirmed.";
+      } else if (result.error === "FORBIDDEN" || result.error === "NOT_FOUND") {
+        rsvpError.value = "Only the host can update RSVP reminder settings.";
+      } else if (result.error === "TIMEOUT") {
+        rsvpError.value = "Updating RSVP reminders timed out. Please try again.";
+      } else if (result.error === "ABORTED") {
+        rsvpError.value = "Updating RSVP reminders was cancelled.";
+      } else {
+        rsvpError.value = "Could not update RSVP reminders. Please try again.";
+      }
+      return;
+    }
+    if (table.value) {
+      table.value.rsvpRemindersEnabled = result.rsvpRemindersEnabled;
+    }
+  } finally {
+    rsvpBusy.value = false;
   }
 }
 
@@ -930,7 +981,12 @@ async function signOut() {
           :cutoff-time="table.cutoffTime"
           :details="table.details"
           :host-name="hostName"
+          :rsvp-reminders-enabled="table.rsvpRemindersEnabled"
+          :can-toggle-rsvp-reminders="canAcceptGuests"
+          :rsvp-busy="rsvpBusy"
+          :rsvp-error="rsvpError"
           @sent="loadLinks()"
+          @toggle-rsvp-reminders="toggleRsvpReminders"
           @unauthorized="handleUnauthorized"
         />
       </section>
@@ -981,6 +1037,7 @@ async function signOut() {
     <p v-if="authState.user" class="muted small">
       Signed in as {{ authState.user.email }} ·
       <RouterLink :to="profileReturnTo" class="link-btn">Dining profile</RouterLink> ·
+      <RouterLink :to="settingsReturnTo" class="link-btn">Settings</RouterLink> ·
       <button type="button" class="link-btn" @click="signOut">Sign out</button>
     </p>
   </main>

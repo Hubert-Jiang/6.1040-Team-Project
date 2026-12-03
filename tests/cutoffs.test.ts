@@ -296,3 +296,147 @@ test("sweepCutoffs sends 24h deadline and event reminders once per recipient and
     ["seated@mit.edu", "Reminder: Tomorrow: Booked Brunch"],
   ]);
 });
+
+test("sweepCutoffs respects rsvpRemindersEnabled: false on gatherings and Setting reminder/status-update preferences", async () => {
+  const sentEmails: EmailMessage[] = [];
+  const emailClient: EmailClient = {
+    async sendEmail(message) {
+      sentEmails.push(message);
+      return "SENT";
+    },
+  };
+  const emailApp = assembleApplication({
+    database: await testDatabase(),
+    emailClient,
+    publicOrigin: "https://seat.mit.edu",
+  });
+
+  const makeUser = async (externalId: string, email: string, name: string) => {
+    const auth = await emailApp.concepts.Authenticating.authenticate({
+      externalId,
+      email,
+      name,
+      affiliation: "student",
+    });
+    if ("error" in auth) throw new Error(auth.error);
+    return auth.user;
+  };
+
+  const host = await makeUser("host-s", "host-s@mit.edu", "Host");
+  const registeredInvited = await makeUser("invited-s", "invited-s@mit.edu", "Invited");
+  const guestMutedStatus = await makeUser("guest-status", "guest-status@mit.edu", "MutedStatus");
+  const guestMutedReminders = await makeUser("guest-rem", "guest-rem@mit.edu", "MutedRem");
+
+  // Disable reminders for host and registeredInvited, and disable status updates for guestMutedStatus.
+  await emailApp.concepts.Setting.setSettings({
+    user: host,
+    statusUpdatesEnabled: true,
+    remindersEnabled: false,
+    defaultRsvpRemindersEnabled: true,
+  });
+  await emailApp.concepts.Setting.setSettings({
+    user: registeredInvited,
+    statusUpdatesEnabled: true,
+    remindersEnabled: false,
+    defaultRsvpRemindersEnabled: true,
+  });
+  await emailApp.concepts.Setting.setSettings({
+    user: guestMutedStatus,
+    statusUpdatesEnabled: false,
+    remindersEnabled: true,
+    defaultRsvpRemindersEnabled: true,
+  });
+  await emailApp.concepts.Setting.setSettings({
+    user: guestMutedReminders,
+    statusUpdatesEnabled: true,
+    remindersEnabled: false,
+    defaultRsvpRemindersEnabled: true,
+  });
+
+  // 1. Gathering with rsvpRemindersEnabled: false sends no RSVP_REMINDER even to unregistered emails.
+  const disabledRsvp = await emailApp.concepts.Hosting.create({
+    host,
+    title: "No RSVP Reminders",
+    area: "Kendall Square",
+    cutoffTime: at(48),
+    startTime: at(72),
+    endTime: at(74),
+    rsvpRemindersEnabled: false,
+    now: at(0),
+  });
+  if ("error" in disabledRsvp) throw new Error(disabledRsvp.error);
+  await emailApp.concepts.Reserving.openPool({ resource: disabledRsvp.gathering, capacity: 3 });
+  const link1 = await emailApp.concepts.Linking.createLink({ target: disabledRsvp.gathering, creator: host, now: at(0) });
+  await emailApp.concepts.Notifying.sendInviteBatch({
+    scope: disabledRsvp.gathering,
+    sender: host,
+    senderName: "Host",
+    eventTitle: "No RSVP Reminders",
+    area: "Kendall Square",
+    startTime: at(72),
+    endTime: at(74),
+    cutoffTime: at(48),
+    invitePath: `/invite/${link1.token}`,
+    recipients: [{ name: "Unregistered", email: "unreg@mit.edu" }],
+    now: at(1),
+  });
+
+  // 2. Gathering with rsvpRemindersEnabled: true skips registeredInvited (remindersEnabled: false)
+  //    but sends RSVP_REMINDER to unregistered email. Host gets no HOST_CONFIRM_REMINDER (remindersEnabled: false).
+  const enabledRsvp = await emailApp.concepts.Hosting.create({
+    host,
+    title: "Selective RSVP Reminders",
+    area: "Central Square",
+    cutoffTime: at(48),
+    startTime: at(72),
+    endTime: at(74),
+    rsvpRemindersEnabled: true,
+    now: at(0),
+  });
+  if ("error" in enabledRsvp) throw new Error(enabledRsvp.error);
+  await emailApp.concepts.Reserving.openPool({ resource: enabledRsvp.gathering, capacity: 3 });
+  const link2 = await emailApp.concepts.Linking.createLink({ target: enabledRsvp.gathering, creator: host, now: at(0) });
+  await emailApp.concepts.Notifying.sendInviteBatch({
+    scope: enabledRsvp.gathering,
+    sender: host,
+    senderName: "Host",
+    eventTitle: "Selective RSVP Reminders",
+    area: "Central Square",
+    startTime: at(72),
+    endTime: at(74),
+    cutoffTime: at(48),
+    invitePath: `/invite/${link2.token}`,
+    recipients: [
+      { name: "Invited", email: "invited-s@mit.edu" },
+      { name: "Unregistered", email: "unreg2@mit.edu" },
+    ],
+    now: at(1),
+  });
+
+  sentEmails.length = 0;
+  await sweepCutoffs(emailApp, at(24));
+  expect(sentEmails.map((m) => [m.to.email, m.subject])).toEqual([
+    ["unreg2@mit.edu", "Reminder: RSVP closes soon: Selective RSVP Reminders"],
+  ]);
+
+  // 3. Confirmed gathering at 24h before startTime: guestMutedStatus receives EVENT_REMINDER (remindersEnabled: true),
+  //    while guestMutedReminders and host (remindersEnabled: false) receive nothing.
+  await emailApp.concepts.Reserving.claim({ resource: enabledRsvp.gathering, user: guestMutedStatus });
+  await emailApp.concepts.Reserving.claim({ resource: enabledRsvp.gathering, user: guestMutedReminders });
+  await emailApp.concepts.Hosting.confirm({ gathering: enabledRsvp.gathering, host, now: at(25) });
+
+  sentEmails.length = 0;
+  await sweepCutoffs(emailApp, at(48));
+  expect(sentEmails.map((m) => [m.to.email, m.subject])).toEqual([
+    ["guest-status@mit.edu", "Reminder: Tomorrow: Selective RSVP Reminders"],
+  ]);
+
+  // 4. Unconfirmed gathering expiring after cutoff: guestMutedStatus (statusUpdatesEnabled: false) gets no EXPIRED email,
+  //    while host (statusUpdatesEnabled: true) gets EXPIRED email.
+  await emailApp.concepts.Reserving.claim({ resource: disabledRsvp.gathering, user: guestMutedStatus });
+  sentEmails.length = 0;
+  await sweepCutoffs(emailApp, at(49));
+  expect(sentEmails.map((m) => [m.to.email, m.subject])).toEqual([
+    ["host-s@mit.edu", "Expired: No RSVP Reminders"],
+  ]);
+});

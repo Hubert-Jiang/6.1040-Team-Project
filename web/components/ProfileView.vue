@@ -59,6 +59,7 @@ const rawReturnTo = computed(() => (typeof route.query.returnTo === "string" ? r
 const hasReturnTo = computed(() => rawReturnTo.value.length > 0);
 const backTo = computed(() => (hasReturnTo.value ? sanitizeRedirect(rawReturnTo.value) : "/"));
 const backLabel = computed(() => (hasReturnTo.value ? "Back" : "Your tables"));
+const settingsReturnTo = computed(() => `/settings?returnTo=${encodeURIComponent(route.fullPath)}`);
 
 const displayNamePreview = computed(
   () => form.preferredName.trim() || accountName.value?.trim() || accountEmail.value || authState.user?.name || authState.user?.email || "",
@@ -444,6 +445,7 @@ async function signOut() {
 
     <p v-if="authState.user" class="muted small">
       Signed in as {{ authState.user.email }} ·
+      <RouterLink :to="settingsReturnTo" class="link-btn">Settings</RouterLink> ·
       <button type="button" class="link-btn" @click="signOut">Sign out</button>
     </p>
   </main>

@@ -3,6 +3,7 @@ import {
   CannotBook,
   CannotCancel,
   CannotConfirm,
+  CannotSetRsvpReminders,
   CannotSetVenue,
   HostingConcept,
   HostLimitReached,
@@ -30,7 +31,7 @@ async function status(gathering: string) {
 test("principle: a confirmed gathering with a venue is booked and closes when it ends", async () => {
   const { gathering } = await h.create({ ...dinner, details: " Tapas, about $25 ", scope: "" });
   expect(await h._getDetails({ gathering })).toEqual([
-    { host: "noah", title: "Break dinner", status: "OPEN", startTime: at(6), endTime: at(8), cutoffTime: at(4), details: "Tapas, about $25", scope: undefined, area: "Kendall Square", confirmedVenue: undefined, swipes: undefined },
+    { host: "noah", title: "Break dinner", status: "OPEN", startTime: at(6), endTime: at(8), cutoffTime: at(4), details: "Tapas, about $25", scope: undefined, area: "Kendall Square", confirmedVenue: undefined, swipes: undefined, rsvpRemindersEnabled: true },
   ]);
 
   // booking needs a confirmation and a venue first
@@ -178,6 +179,7 @@ test("create enforces trimmed field length bounds before schedule and host limit
       area: "a".repeat(100),
       confirmedVenue: "v".repeat(100),
       swipes: undefined,
+      rsvpRemindersEnabled: true,
     },
   ]);
 
@@ -259,4 +261,73 @@ test("a dining hall gathering keeps who pays the swipe, and other gatherings hav
   expect((await h._getDetails({ gathering: hosted }))[0]?.swipes).toBe("HOST_SWIPES");
   const { gathering: restaurant } = await h.create({ ...dinner, confirmedVenue: "Oleana", swipes: null });
   expect((await h._getDetails({ gathering: restaurant }))[0]?.swipes).toBeUndefined();
+});
+
+test("create supports rsvpRemindersEnabled and setRsvpReminders updates OPEN or CONFIRMED gatherings", async () => {
+  const { gathering: defaultOn } = await h.create(dinner);
+  expect((await h._getDetails({ gathering: defaultOn }))[0]?.rsvpRemindersEnabled).toBe(true);
+
+  const { gathering: disabledOnCreate } = await h.create({ ...dinner, rsvpRemindersEnabled: false });
+  expect((await h._getDetails({ gathering: disabledOnCreate }))[0]?.rsvpRemindersEnabled).toBe(false);
+
+  // Host can toggle on OPEN and CONFIRMED gatherings
+  expect(await h.setRsvpReminders({ gathering: defaultOn, host: "noah", rsvpRemindersEnabled: false })).toEqual({});
+  expect((await h._getDetails({ gathering: defaultOn }))[0]?.rsvpRemindersEnabled).toBe(false);
+
+  await h.confirm({ gathering: defaultOn, host: "noah", now: at(1) });
+  expect(await h.setRsvpReminders({ gathering: defaultOn, host: "noah", rsvpRemindersEnabled: true })).toEqual({});
+  expect((await h._getDetails({ gathering: defaultOn }))[0]?.rsvpRemindersEnabled).toBe(true);
+
+  // Non-host or missing gathering refuses NotHost without mutating
+  await expect(h.setRsvpReminders({ gathering: defaultOn, host: "alice", rsvpRemindersEnabled: false })).rejects.toBeInstanceOf(NotHost);
+  await expect(h.setRsvpReminders({ gathering: "missing-id", host: "noah", rsvpRemindersEnabled: false })).rejects.toBeInstanceOf(NotHost);
+  expect((await h._getDetails({ gathering: defaultOn }))[0]?.rsvpRemindersEnabled).toBe(true);
+
+  // BOOKED, CLOSED, and CANCELLED gatherings refuse CannotSetRsvpReminders without mutating
+  await h.setVenue({ gathering: defaultOn, confirmedVenue: "Oleana" });
+  await h.markBooked({ gathering: defaultOn, host: "noah" });
+  await expect(h.setRsvpReminders({ gathering: defaultOn, host: "noah", rsvpRemindersEnabled: false })).rejects.toBeInstanceOf(CannotSetRsvpReminders);
+  expect((await h._getDetails({ gathering: defaultOn }))[0]?.rsvpRemindersEnabled).toBe(true);
+
+  await h.closeEnded({ gathering: defaultOn, now: at(8) });
+  await expect(h.setRsvpReminders({ gathering: defaultOn, host: "noah", rsvpRemindersEnabled: false })).rejects.toBeInstanceOf(CannotSetRsvpReminders);
+  expect((await h._getDetails({ gathering: defaultOn }))[0]?.rsvpRemindersEnabled).toBe(true);
+
+  await h.cancel({ gathering: disabledOnCreate, host: "noah", now: at(1) });
+  await expect(h.setRsvpReminders({ gathering: disabledOnCreate, host: "noah", rsvpRemindersEnabled: true })).rejects.toBeInstanceOf(CannotSetRsvpReminders);
+  expect((await h._getDetails({ gathering: disabledOnCreate }))[0]?.rsvpRemindersEnabled).toBe(false);
+});
+
+test("_getReminderCandidates returns active gatherings in horizon with rsvpRemindersEnabled, earliest startTime first", async () => {
+  const { gathering: late } = await h.create({ ...dinner, title: "Late", startTime: at(7), endTime: at(9), rsvpRemindersEnabled: false });
+  const { gathering: early } = await h.create({ ...dinner, title: "Early", startTime: at(5), endTime: at(7), cutoffTime: at(3) });
+  await h.confirm({ gathering: early, host: "noah", now: at(1) });
+
+  const candidates = await h._getReminderCandidates({ now: at(0), horizon: at(6) });
+  expect(candidates).toEqual([
+    {
+      gathering: early,
+      host: "noah",
+      title: "Early",
+      status: "CONFIRMED",
+      area: "Kendall Square",
+      confirmedVenue: undefined,
+      startTime: at(5),
+      endTime: at(7),
+      cutoffTime: at(3),
+      rsvpRemindersEnabled: true,
+    },
+    {
+      gathering: late,
+      host: "noah",
+      title: "Late",
+      status: "OPEN",
+      area: "Kendall Square",
+      confirmedVenue: undefined,
+      startTime: at(7),
+      endTime: at(9),
+      cutoffTime: at(4),
+      rsvpRemindersEnabled: false,
+    },
+  ]);
 });
