@@ -2,49 +2,49 @@
 
 [← Back to README](../README.md)
 
-This update covers where the app stands at the Beta checkpoint, what changed from the [F3 plan](../F3/development-plan.md), and what remains before the final demo on Wed, Dec 9. The F5 deadline moved from Mon, Nov 30 to Wed, Dec 2, while F6 stays on Mon, Dec 7, so the user testing window is now five days instead of seven.
+This update covers where the app stands at the F5 Beta checkpoint, what changed since F4, and what remains before the final demo on Wed, Dec 9. The F5 deadline moved from Mon, Nov 30 to Wed, Dec 2, while F6 stays on Mon, Dec 7, leaving a five-day user testing window.
 
 ## Progress since F4
 
-At the Alpha (Nov 23) the app already covered most of the MVP journey. A host signs in through MIT Touchstone, creates a table with a time window, area, seat count, and RSVP cutoff, and shares one or more revocable links. Guests open a link, sign in if needed, and claim a seat, with a FIFO waitlist once the table is full. Seats freeze at the cutoff, and tables close automatically once they expire or end. Tablemate dining profiles, venue polls for tables without a pre-selected restaurant, and a Google Places lookup with OpenTable links were also in place.
+At F4 (Nov 23) the app already covered the core MVP journey: MIT Touchstone sign-in, table creation with a time window and RSVP cutoff, revocable invite links, seat claims with a FIFO waitlist, automatic cutoff freeze and table closing, dining profiles, venue polls, and Google Places lookup with OpenTable links.
 
-Since F4, our focus has been the Beta requirements that the Alpha did not meet.
+Since F4, we finished the Beta build and deployed it at `seat.mit-sdg.dev`:
 
-- **Visual design.** Our TA mentor stressed that the interface should feel cohesive and should communicate commitment, so that a guest can tell at a glance whether a table is locked in. We are applying the palette and type from our [visual design study](../F3/visual-design-study/visual-design-study.md) across every page. The page is cream with cranberry for actions and pumpkin for highlights. Headings use Fraunces Soft and the interface uses Inter. Every table status (open, waitlist, confirmed, booked, closed, cancelled) gets its own labeled color, and the seat count is the headline of each table page.
-- **Testing our own build.** We are walking through both user journeys on the deployed app ourselves so that F6 sessions surface real usability problems rather than obvious bugs.
+- **Visual design and flows.** Applied the cream, cranberry, and pumpkin palette with Fraunces and Inter typography from our [visual design study](../F3/visual-design-study/visual-design-study.md) across every page. Added status pills, seat pips, locked-in commitment states, RSVP cutoff countdowns, a progressive host flow (`HostSteps`), a two-column table layout, a "Tables I'm in" list and profile widget on the home page, and QR code invites.
+- **Notifying, email invites, and calendar.** Implemented `Notifying` via Brevo transactional email for `@mit.edu` invite batches (each generating a fresh invite link), table status updates for guests and hosts, and 24-hour deadline/event reminders, alongside `.ics` calendar attachments and "Add to calendar" links.
+- **Group-aware venue suggestions and direct booking.** Wired Google Places nearby search into the location poll and added *"Suggest for this group"* using Gemini (with a rule-based fallback) to turn tablemates' dining profiles and notes into searches and ranked picks with explanations. Hosts can also mark a table booked by naming a venue without running a poll.
 
 ## How our plans changed
 
-- **No restaurant booking API.** OpenTable and comparable services only grant API access to established businesses through a selective process, so we cannot book tables from inside the app. Hosts instead follow an OpenTable or restaurant link, book the table themselves, and then mark the table booked. This makes the last step less seamless than we originally pitched, but it keeps the exact headcount, which is the core promise of the app. The venue lookup itself still works through Google Places.
-- **Authentication is settled.** We chose MIT Touchstone through Petrock over Commons login. Sessions are handled by a separate `Sessioning` concept, which was not in our F3 design.
-- **Notifying is still unbuilt.** It is the one concept from F3 without an implementation. Step 6 of the user journey depends on it, since that is where seated guests get a reminder to release their seat and the host gets a reminder to confirm. We are building it as the in-app inbox from our F3 fallback, which shows a member their updates and reminders when they open the app, rather than sending email or push notifications.
-- **Smaller ideas we deferred.** Invites by email, calendar invites for confirmed tables, marking a table as urgent, scraping dining hall menus, and generating Places search strings with an LLM all came up in mentor meetings. None of them are needed for the user journeys, so they wait until after F6 and only happen if time remains.
+- **No restaurant booking API.** OpenTable and comparable services gate API access to established businesses, so we do not book inside the app. Hosts follow an OpenTable or restaurant link, book manually, and mark the table booked, preserving exact headcounts.
+- **Authentication is settled.** We chose MIT Touchstone through Petrock over Commons login, backed by a separate `Sessioning` concept not in our F3 design.
+- **Notifying uses email instead of an in-app inbox.** Rather than falling back to an in-app-only inbox as planned in F3/early F5, we implemented `Notifying` with Brevo email for invites, status changes, and reminders.
+- **Previously deferred features shipped in F5.** Email invites, `.ics` / Google Calendar links, and LLM-generated Places suggestions all shipped for Beta. Smaller ideas like urgent-table flags and dining hall menu scraping remain deferred and will only be added after F6 if time permits.
 
 ## Remaining work
 
 | Stage | Due | What we need |
 |---|---|---|
-| F5 Beta | Wed, Dec 2 | Notifying implemented and wired into the cutoff and seat release reactions, the visual design applied to every page, updated designs, the deployed app running the submitted commit, and a narrated screen recording |
-| F6 User testing | Mon, Dec 7 | Sessions where participants act out the Noah and Alice journeys on the deployed app, and the fixes we make in response |
-| F7 Demo and report | Wed, Dec 9 | Final demo at the project fair, the project report, and cleanup of the repo and README |
+| F6 User testing | Mon, Dec 7 | Sessions where participants act out the host and guest journeys on the deployed app (`seat.mit-sdg.dev`), plus usability and bug fixes in response |
+| F7 Demo and report | Wed, Dec 9 | Final demo at the project fair, project report, and repo/README cleanup |
 
-Participants should be scheduled now, before the Beta is finished, so that sessions can run Thu, Dec 3 through Sat, Dec 5 and leave Sunday for fixes and the write-up.
+Testing sessions should run Thu, Dec 3 through Sat, Dec 5, leaving Sun, Dec 6 for fixes and the F6 write-up.
 
 ## Responsibilities
 
 | Member | Remaining work |
 |---|---|
-| Hubert | Visual design pass, and Notifying |
-| Elijah | Visual design pass, and Hosting and Reserving fixes that come out of testing |
-| Diego | Visual design pass, and Linking, Inviting, and Profiling fixes that come out of testing |
+| Hubert | User testing sessions, and `Authenticating`, `Polling`, and `Notifying` fixes from testing |
+| Elijah | User testing sessions, and `Hosting`, `Reserving`, and venue suggestion fixes from testing |
+| Diego | User testing sessions, and `Linking`, `Inviting`, and `Profiling` fixes from testing |
 
-All three of us are working on the visual design until the Beta. Everyone also tests the flows that touch their own concepts before Wed, Dec 2.
+All three members will run/observe F6 testing sessions and contribute to the F7 demo and report.
 
 ## Fallback
 
-If we run short on time before F6, we cut in this order.
+If we run short on time during F6/F7 fixes, we cut in this order:
 
-1. Drop scheduled reminders from Notifying and keep only immediate updates, such as a guest being promoted off the waitlist.
-2. Simplify the venue poll to host-entered options only, without the Places lookup.
+1. Fall back from Gemini-ranked venue picks to rule-based/manual poll options if model/API issues arise.
+2. Simplify scheduled email reminders and keep only immediate status/invite emails.
 
 The core we will not cut is an exact headcount from a shared link, with withdrawals reopening the seat on that same link.
