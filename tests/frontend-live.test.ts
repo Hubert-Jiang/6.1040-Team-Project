@@ -1056,7 +1056,7 @@ describe("live occupancy HTTP readback", () => {
     expect(jsBody).toContain("Download .ics");
     expect(jsBody).toContain("Add to Google Calendar");
     expect(jsBody).toContain("+ Add another person");
-    expect(jsBody).toContain("Optional note included in each personalized email");
+    expect(jsBody).toContain("Optional note included in each email");
     expect(cssBody).toContain("email-preview");
     expect(cssBody).toContain("recipient-row");
     expect(cssBody).toContain("calendar-links");

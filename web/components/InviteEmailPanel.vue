@@ -286,7 +286,7 @@ async function sendInvites() {
           {{ open ? "Hide email invites" : "Email personalized invites" }}
         </span>
         <span class="muted small">
-          Send @mit.edu invites with a personal note &amp; calendar event
+          Send invites with a personal note &amp; calendar event
         </span>
       </span>
       <span class="invite-email-toggle-action small muted" aria-hidden="true">
@@ -314,7 +314,7 @@ async function sendInvites() {
             v-model="row.email"
             type="email"
             class="input"
-            placeholder="friend@mit.edu"
+            placeholder="kerb@mit.edu"
             aria-label="Recipient email"
             :disabled="sending"
           />
@@ -347,7 +347,7 @@ async function sendInvites() {
           class="input textarea"
           maxlength="300"
           rows="2"
-          placeholder="Optional note included in each personalized email"
+          placeholder="Optional note included in each email"
           :disabled="sending"
         />
       </label>
