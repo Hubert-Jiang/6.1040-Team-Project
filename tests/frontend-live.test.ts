@@ -9,6 +9,7 @@ import { AuthenticatingConcept } from "../src/concepts/Authenticating.ts";
 import { SessioningConcept } from "../src/concepts/Sessioning.ts";
 import { startHost } from "../src/host.ts";
 import { calendarHref, googleCalendarHref } from "../web/commitment.ts";
+import { DINING_HALLS, DINING_HOURS_URL } from "../web/dining-halls.ts";
 import { createLiveRefresher, type EventListenerTarget, type VisibilityDocumentTarget } from "../web/live-refresh.ts";
 import { encodeQrMatrix, qrMatrixToPath, renderQrSvgData } from "../web/qr.ts";
 import { testDatabase } from "./support/mongo.ts";
@@ -1604,5 +1605,36 @@ describe("InviteEmailPanel accessibility", () => {
     expect(bundledCss).toContain(".invite-email-toggle");
     expect(bundledCss).toContain(".invite-email-toggle-main");
     expect(bundledCss).toContain(".invite-email-toggle-icon");
+  });
+});
+
+describe("Dining hall links and copy", () => {
+  test("uses Café Bon Appétit hours and per-hall menu URLs, and removes redundant swipe helper text", () => {
+    expect(DINING_HOURS_URL).toBe("https://mit.cafebonappetit.com/#cafe-hours");
+
+    const menusByName = Object.fromEntries(DINING_HALLS.map((hall) => [hall.name, hall.menuUrl]));
+    expect(menusByName).toEqual({
+      "Baker House": "https://mit.cafebonappetit.com/cafe/baker/",
+      "Maseeh Hall": "https://mit.cafebonappetit.com/cafe/the-howard-dining-hall-at-maseeh/",
+      "New Vassar": "https://mit.cafebonappetit.com/cafe/new-vassar/",
+      "Next House": "https://mit.cafebonappetit.com/cafe/next/",
+      "Simmons Hall": "https://mit.cafebonappetit.com/cafe/simmons/",
+    });
+
+    for (const hall of DINING_HALLS) {
+      expect(hall.menuUrl).toMatch(/^https:\/\/mit\.cafebonappetit\.com\/cafe\/.+\/$/);
+    }
+
+    const removedCopy = "Guests see this on the invite before they take a seat.";
+    const hostFlowSource = readFileSync(path.join(process.cwd(), "web/components/HostFlowView.vue"), "utf8");
+    expect(hostFlowSource).not.toContain(removedCopy);
+
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const jsAssets = readdirSync(assetsDir).filter((file) => file.endsWith(".js"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+    expect(bundledJs).not.toContain(removedCopy);
+    expect(bundledJs).toContain("https://mit.cafebonappetit.com/#cafe-hours");
+    expect(bundledJs).toContain("https://mit.cafebonappetit.com/cafe/baker/");
   });
 });

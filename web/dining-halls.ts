@@ -4,21 +4,21 @@ export type SwipePolicy = "HOST_SWIPES" | "BRING_OWN";
 export interface DiningHall {
   name: string;
   address: string;
-  /** Bon Appétit's page with this hall's menu, or the all-halls menu page when the hall has none of its own. */
+  /** Bon Appétit's page with this hall's menu. */
   menuUrl: string;
 }
 
-// Hours for every hall are on one MIT page, and Bon Appétit runs the menus. McCormick is left out while it is closed for renovation.
-export const DINING_HOURS_URL = "https://studentlife.mit.edu/dining/dining-locations/";
+// Hours and menus for every hall are on Café Bon Appétit. McCormick is left out while it is closed for renovation.
+export const DINING_HOURS_URL = "https://mit.cafebonappetit.com/#cafe-hours";
 export const DINING_MENUS_URL = "https://mit.cafebonappetit.com/";
 export const DINING_INFO_URL = "https://studentlife.mit.edu/dining/";
 
 export const DINING_HALLS: DiningHall[] = [
-  { name: "Baker House", address: "362 Memorial Dr", menuUrl: DINING_MENUS_URL },
+  { name: "Baker House", address: "362 Memorial Dr", menuUrl: "https://mit.cafebonappetit.com/cafe/baker/" },
   { name: "Maseeh Hall", address: "305 Memorial Dr", menuUrl: "https://mit.cafebonappetit.com/cafe/the-howard-dining-hall-at-maseeh/" },
-  { name: "New Vassar", address: "189 Vassar St", menuUrl: DINING_MENUS_URL },
-  { name: "Next House", address: "500 Memorial Dr", menuUrl: DINING_MENUS_URL },
-  { name: "Simmons Hall", address: "229 Vassar St", menuUrl: DINING_MENUS_URL },
+  { name: "New Vassar", address: "189 Vassar St", menuUrl: "https://mit.cafebonappetit.com/cafe/new-vassar/" },
+  { name: "Next House", address: "500 Memorial Dr", menuUrl: "https://mit.cafebonappetit.com/cafe/next/" },
+  { name: "Simmons Hall", address: "229 Vassar St", menuUrl: "https://mit.cafebonappetit.com/cafe/simmons/" },
 ];
 
 /** The dining hall a venue names, matched on the exact name the create form stores, or undefined for a restaurant. */

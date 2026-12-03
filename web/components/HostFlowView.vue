@@ -1047,7 +1047,6 @@ async function submitCreateTable() {
                     Guests bring their own swipe
                   </button>
                 </div>
-                <span class="muted small">Guests see this on the invite before they take a seat.</span>
               </template>
             </div>
           </div>
