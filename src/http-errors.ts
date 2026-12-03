@@ -27,6 +27,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   NO_SUCH_TABLE: "This table does not exist, or you are not its host.",
   NOT_HOST: "This table does not exist, or you are not its host.",
   CANNOT_CONFIRM: "This table can no longer be confirmed (it may not be open or its RSVP cutoff has passed).",
+  CANNOT_EDIT_DETAILS: "Details can only be edited on an open, confirmed, or booked table.",
   CANNOT_BOOK: "Confirm the table and set a venue before marking it booked.",
 
   // viewing and sharing links

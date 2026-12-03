@@ -22,6 +22,7 @@ export const appHttpPolicy = httpPolicy({
     NOT_HOST: "NOT_FOUND",
     CANNOT_CONFIRM: "CONFLICT",
     CANNOT_BOOK: "CONFLICT",
+    CANNOT_EDIT_DETAILS: "CONFLICT",
     // viewing and sharing links
     LINK_NOT_FOUND: "NOT_FOUND",
     INVALID_EXPIRY: "INVALID_REQUEST",

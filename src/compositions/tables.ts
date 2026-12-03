@@ -267,6 +267,40 @@ const SetRsvpReminders = endpoint(
   { input: { required: ["session", "gathering", "rsvpRemindersEnabled"] } },
 );
 
+const UpdateDetails = endpoint(
+  "/api/tables/update-details",
+  ({ session, gathering, title, area, startTime, endTime, cutoffTime, confirmedVenue, details, now, host, start, end, cutoff }) =>
+    receive({ session, gathering, title, area, startTime, endTime, cutoffTime, confirmedVenue, details })
+      .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: host })))
+      .then(
+        where(
+          compute(computations.parseTime, { raw: startTime }, start),
+          compute(computations.parseTime, { raw: endTime }, end),
+          compute(computations.parseTime, { raw: cutoffTime }, cutoff),
+        ).then(
+          Hosting.updateDetails({
+            gathering,
+            host,
+            title,
+            area,
+            startTime: start,
+            endTime: end,
+            cutoffTime: cutoff,
+            confirmedVenue,
+            details,
+            now,
+          }),
+        ),
+      )
+      .then(respond({ saved: true })),
+  {
+    input: {
+      required: ["session", "gathering", "title", "area", "startTime", "endTime", "cutoffTime"],
+      defaults: { confirmedVenue: null, details: null },
+    },
+  },
+);
+
 const CreateLink = endpoint(
   "/api/links/create",
   ({ session, gathering, label, now, host, link, token }) =>
@@ -436,7 +470,7 @@ const MyPlace = endpoint(
 );
 
 export const tablesComposition = {
-  Hosting: { CreateTable, MyTables, SetRsvpReminders, HostedTables },
+  Hosting: { CreateTable, MyTables, SetRsvpReminders, UpdateDetails, HostedTables },
   Viewing: { ViewTable, FirstName },
   Joining: { AcceptTable, WithdrawTable, GuestPlace, MyPlace },
   Sharing: { CreateLink, ListLinks, RevokeLink, ActivateLink, TableLinks },

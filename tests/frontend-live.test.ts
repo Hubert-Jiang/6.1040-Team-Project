@@ -1833,3 +1833,207 @@ describe("Notification settings and RSVP reminder toggle", () => {
     }
   });
 });
+
+describe("Host edit event details", () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 60 * 60_000).toISOString();
+
+  test("renders Edit details UI in TableView.vue and built web/dist bundle", () => {
+    const tableVue = readFileSync(path.join(process.cwd(), "web/components/TableView.vue"), "utf8");
+    expect(tableVue).toContain("Edit details");
+    expect(tableVue).toContain("editingDetails");
+    expect(tableVue).toContain('update-details');
+    expect(tableVue).toContain("Details updated. Seated guests have been notified.");
+    expect(tableVue).toContain("Confirmed venue (optional)");
+
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const jsAssets = readdirSync(assetsDir).filter((file) => file.endsWith(".js"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+
+    expect(bundledJs).toContain("Edit details");
+    expect(bundledJs).toContain("Details updated. Seated guests have been notified.");
+    expect(bundledJs).toContain("update-details");
+    expect(bundledJs).toContain("Confirmed venue (optional)");
+  });
+
+  test("supports client.api.tables['update-details'] success, refusals, and transport abort over HTTP", async () => {
+    const db = await testDatabase();
+    const server = startHost({
+      hostname: "127.0.0.1",
+      port: 0,
+      database: db,
+    });
+    const apiClient = createHttpClient<AppWireHttp>({ baseUrl: `http://127.0.0.1:${server.port}/` });
+
+    try {
+      const signInUser = async (email: string) => {
+        const { user } = await new AuthenticatingConcept(db).authenticate({
+          externalId: email,
+          email,
+          name: email.split("@")[0],
+        });
+        const { session } = await new SessioningConcept(db).start({
+          subject: user,
+          lifetime: 60 * 60_000,
+          now: new Date(),
+        });
+        return { user, session };
+      };
+
+      const host = await signInUser("edit-host@mit.edu");
+      const outsider = await signInUser("edit-outsider@mit.edu");
+
+      const created = await apiClient.api.tables.create({
+        session: host.session,
+        title: "Initial Dinner",
+        area: "Kendall Square",
+        cutoffTime: hoursFromNow(24),
+        startTime: hoursFromNow(48),
+        endTime: hoursFromNow(50),
+        capacity: 4,
+      });
+      if ("error" in created) throw new Error(created.error);
+
+      const nextCutoff = hoursFromNow(20);
+      const nextStart = hoursFromNow(46);
+      const nextEnd = hoursFromNow(49);
+
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "Updated Ramen Night",
+          area: "Central Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+          confirmedVenue: "Yume Wo Katare",
+          details: "Cash only, bring friends!",
+        }),
+      ).toEqual({ saved: true });
+
+      const updatedView = await apiClient.gatherings.view({
+        session: host.session,
+        gathering: created.gathering,
+      });
+      if ("error" in updatedView) throw new Error(updatedView.error);
+      expect(updatedView.title).toBe("Updated Ramen Night");
+      expect(updatedView.area).toBe("Central Square");
+      expect(updatedView.confirmedVenue).toBe("Yume Wo Katare");
+      expect(updatedView.details).toBe("Cash only, bring friends!");
+      expect(updatedView.startTime).toBe(nextStart);
+      expect(updatedView.endTime).toBe(nextEnd);
+      expect(updatedView.cutoffTime).toBe(nextCutoff);
+
+      // Clearing optional fields by omitting them (undefined) works.
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "Updated Ramen Night",
+          area: "Central Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+          confirmedVenue: undefined,
+          details: undefined,
+        }),
+      ).toEqual({ saved: true });
+
+      const clearedView = await apiClient.gatherings.view({
+        session: host.session,
+        gathering: created.gathering,
+      });
+      if ("error" in clearedView) throw new Error(clearedView.error);
+      expect(clearedView.confirmedVenue).toBeUndefined();
+      expect(clearedView.details).toBeUndefined();
+
+      // UNAUTHORIZED on invalid session.
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: "invalid-session",
+          gathering: created.gathering,
+          title: "Bad Session",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "UNAUTHORIZED" });
+
+      // NOT_FOUND when non-host attempts to update.
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: outsider.session,
+          gathering: created.gathering,
+          title: "Hijacked",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "NOT_FOUND" });
+
+      // INVALID_REQUEST on blank title or invalid schedule.
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "   ",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "INVALID_REQUEST" });
+
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "Bad Schedule",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextStart,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "INVALID_REQUEST" });
+
+      // CONFLICT when table is cancelled.
+      expect(await apiClient.gatherings.cancel({ session: host.session, gathering: created.gathering })).toEqual({});
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "Cancelled Edit",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "CONFLICT" });
+
+      // Transport fault (ABORTED).
+      const controller = new AbortController();
+      controller.abort();
+      const aborted = await apiClient.api.tables["update-details"](
+        {
+          session: host.session,
+          gathering: created.gathering,
+          title: "Aborted Edit",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        },
+        { signal: controller.signal },
+      );
+      expect("error" in aborted).toBe(true);
+      if ("error" in aborted) {
+        expect(aborted.error).toBe("ABORTED");
+      }
+    } finally {
+      server.stop(true);
+    }
+  });
+});

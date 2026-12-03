@@ -31,6 +31,7 @@ export type EventUpdateKind =
   | "CONFIRMED"
   | "BOOKED"
   | "CANCELLED"
+  | "DETAILS_UPDATED"
   | "EXPIRED"
   | "PROMOTED"
   | "HOST_CONFIRM_REMINDER"
@@ -376,6 +377,11 @@ const UPDATE_COPY: Record<
     subjectPrefix: "Cancelled",
     headline: "This table has been cancelled.",
     ctaLabel: "View table details",
+  },
+  DETAILS_UPDATED: {
+    subjectPrefix: "Updated details",
+    headline: "The host has updated the details for this table.",
+    ctaLabel: "View updated table",
   },
   EXPIRED: {
     subjectPrefix: "Expired",

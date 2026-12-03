@@ -10,10 +10,13 @@ A signed-in host can [list their tables](reaction:Tables.Hosting.MyTables). The 
 
 A signed-in host can [update RSVP reminder settings](reaction:Tables.Hosting.SetRsvpReminders) for one of their tables by sending `session`, `gathering`, and `rsvpRemindersEnabled`. Binding [current time](computation:now), `Sessioning.current` resolves `host` (refusing `UNKNOWN_SESSION`), and `Hosting.setRsvpReminders` enforces host ownership (`NOT_HOST` for unknown gatherings or non-hosts) and active invite-sendable status (`CANNOT_SET_RSVP_REMINDERS` when `BOOKED`, `CLOSED`, or `CANCELLED`) with no partial effect, returning `saved: true` and `rsvpRemindersEnabled` only after `Hosting.setRsvpReminders` succeeds.
 
+A signed-in host can [update details](reaction:Tables.Hosting.UpdateDetails) for an active gathering (`OPEN`, `CONFIRMED`, or `BOOKED`) by sending `session`, `gathering`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`, and optional `confirmedVenue` and `details`. Binding [current time](computation:now), `Sessioning.current` resolves `host` (refusing `UNKNOWN_SESSION`), [time parsing](computation:parseTime) reads `startTime`, `endTime`, and `cutoffTime`, and `Hosting.updateDetails` enforces host ownership (`NOT_HOST`), active-status editability (`CANNOT_EDIT_DETAILS`), field length and non-emptiness (`INVALID_DETAILS`), and schedule ordering (`INVALID_SCHEDULE` unless `cutoffTime <= startTime < endTime` and `now < endTime`) with no partial effect, returning `saved: true` only after `Hosting.updateDetails` succeeds.
+
 ```endpoints
 Tables.Hosting.CreateTable at /api/tables/create
 Tables.Hosting.MyTables at /api/tables/mine
 Tables.Hosting.SetRsvpReminders at /api/tables/set-rsvp-reminders
+Tables.Hosting.UpdateDetails at /api/tables/update-details
 ```
 
 ## Viewing a table by link

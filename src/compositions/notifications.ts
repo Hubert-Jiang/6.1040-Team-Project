@@ -134,7 +134,7 @@ const SendInviteEmails = endpoint(
 
 function tableUpdateReaction(
   trigger: (gathering: string) => ReturnType<typeof when>,
-  updateKind: "CONFIRMED" | "BOOKED" | "CANCELLED",
+  updateKind: "CONFIRMED" | "BOOKED" | "CANCELLED" | "DETAILS_UPDATED",
 ) {
   return reaction(({ gathering, now, title, area, confirmedVenue, startTime, endTime, token, invitePath, user, statusUpdatesEnabled, email, accountName, preferredName, recipientName }) =>
     trigger(gathering as unknown as string)
@@ -239,6 +239,11 @@ const OnHostTableCancelled = tableHostUpdateReaction(
   "CANCELLED",
 );
 
+const OnTableDetailsUpdated = tableUpdateReaction(
+  (gathering) => when(Hosting.updateDetails({ gathering }).responds({})),
+  "DETAILS_UPDATED",
+);
+
 const OnWaitlistPromoted = reaction(({ gathering, promoted, hasPromoted, statusUpdatesEnabled, now, title, area, confirmedVenue, startTime, endTime, token, invitePath, email, accountName, preferredName, recipientName }) =>
   when(Reserving.cancel({}).responds({ resource: gathering, promoted }))
     .afterFlowSettles()
@@ -283,6 +288,7 @@ export const notificationsComposition = {
     OnHostTableBooked,
     OnTableCancelled,
     OnHostTableCancelled,
+    OnTableDetailsUpdated,
     OnWaitlistPromoted,
   },
 };

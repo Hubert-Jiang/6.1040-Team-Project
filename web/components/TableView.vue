@@ -71,6 +71,19 @@ const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(r
 const settingsReturnTo = computed(() => `/settings?returnTo=${encodeURIComponent(route.fullPath)}`);
 const rsvpBusy = ref(false);
 const rsvpError = ref("");
+const editingDetails = ref(false);
+const editBusy = ref(false);
+const editError = ref("");
+const detailsUpdatedMessage = ref("");
+const editForm = ref({
+  title: "",
+  area: "",
+  startTime: "",
+  endTime: "",
+  cutoffTime: "",
+  confirmedVenue: "",
+  details: "",
+});
 
 const links = ref<LinkRow[]>([]);
 const newLabel = ref("");
@@ -301,6 +314,127 @@ async function copy(token: string) {
     }
     copiedTimer = null;
   }, 2000);
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function toLocalDatetimeInput(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function openEditDetails() {
+  if (!table.value || !isActiveTable(table.value.status)) return;
+  editError.value = "";
+  detailsUpdatedMessage.value = "";
+  editForm.value = {
+    title: table.value.title,
+    area: table.value.area,
+    startTime: toLocalDatetimeInput(table.value.startTime),
+    endTime: toLocalDatetimeInput(table.value.endTime),
+    cutoffTime: toLocalDatetimeInput(table.value.cutoffTime),
+    confirmedVenue: table.value.confirmedVenue ?? "",
+    details: table.value.details ?? "",
+  };
+  editingDetails.value = true;
+}
+
+function cancelEditDetails() {
+  editingDetails.value = false;
+  editError.value = "";
+}
+
+async function saveDetails() {
+  if (editBusy.value || !table.value) return;
+  const title = editForm.value.title.trim();
+  const area = editForm.value.area.trim();
+  const confirmedVenue = editForm.value.confirmedVenue.trim();
+  const details = editForm.value.details.trim();
+
+  if (!title || !area) {
+    editError.value = "Title and area are required.";
+    return;
+  }
+  if (title.length > 100 || area.length > 100 || confirmedVenue.length > 100) {
+    editError.value = "Title, area, and confirmed venue must be 100 characters or fewer.";
+    return;
+  }
+  if (details.length > 300) {
+    editError.value = "Details must be 300 characters or fewer.";
+    return;
+  }
+
+  const startDate = new Date(editForm.value.startTime);
+  const endDate = new Date(editForm.value.endTime);
+  const cutoffDate = new Date(editForm.value.cutoffTime);
+  if (
+    !editForm.value.startTime ||
+    !editForm.value.endTime ||
+    !editForm.value.cutoffTime ||
+    Number.isNaN(startDate.getTime()) ||
+    Number.isNaN(endDate.getTime()) ||
+    Number.isNaN(cutoffDate.getTime())
+  ) {
+    editError.value = "Please enter valid start, end, and RSVP cutoff times.";
+    return;
+  }
+  if (cutoffDate.getTime() > startDate.getTime() || startDate.getTime() >= endDate.getTime()) {
+    editError.value = "RSVP cutoff must be on or before start time, and start time must be before end time.";
+    return;
+  }
+  if (endDate.getTime() <= Date.now()) {
+    editError.value = "End time must be in the future.";
+    return;
+  }
+
+  editBusy.value = true;
+  editError.value = "";
+  detailsUpdatedMessage.value = "";
+  try {
+    const result = await client.api.tables["update-details"]({
+      session: getStoredSession() ?? "",
+      gathering: tableId.value,
+      title,
+      area,
+      startTime: startDate.toISOString(),
+      endTime: endDate.toISOString(),
+      cutoffTime: cutoffDate.toISOString(),
+      confirmedVenue: confirmedVenue || undefined,
+      details: details || undefined,
+    });
+    if ("error" in result) {
+      if (result.error === "UNAUTHORIZED") {
+        await handleUnauthorized();
+        return;
+      }
+      if (result.error === "CONFLICT") {
+        editError.value = "Details can only be edited on an open, confirmed, or booked gathering.";
+      } else if (result.error === "NOT_FOUND") {
+        editError.value = "Only the host can update this table's details.";
+      } else if (result.error === "INVALID_REQUEST") {
+        editError.value =
+          "Check your event details and schedule: title and area are required, and RSVP cutoff must be on or before start time, which must be before a future end time.";
+      } else if (result.error === "TIMEOUT") {
+        editError.value = "Updating details timed out. Please try again.";
+      } else if (result.error === "ABORTED") {
+        editError.value = "Updating details was cancelled.";
+      } else {
+        editError.value = "Could not update details. Please try again.";
+      }
+      return;
+    }
+    editingDetails.value = false;
+    detailsUpdatedMessage.value = "Details updated. Seated guests have been notified.";
+    await load();
+    if (table.value && isActiveTable(table.value.status)) {
+      await Promise.all([loadLinks(loadGeneration), loadRoster({ background: true }), loadPoll({ background: true })]);
+    }
+  } finally {
+    editBusy.value = false;
+  }
 }
 
 function formatSchedule(startIso: string, endIso: string): string {
@@ -544,7 +678,7 @@ async function refreshLive() {
 
 const refresher = createLiveRefresher({
   refresh: refreshLive,
-  isPaused: () => !table.value || actionInFlight.value || pollBusy.value,
+  isPaused: () => !table.value || actionInFlight.value || pollBusy.value || editingDetails.value,
 });
 
 async function consumeCreatedQueryFlag() {
@@ -573,6 +707,10 @@ async function initForTable() {
   pollBusy.value = false;
   showVenueEntry.value = false;
   bookedVenue.value = "";
+  editingDetails.value = false;
+  editBusy.value = false;
+  editError.value = "";
+  detailsUpdatedMessage.value = "";
   qrLink.value = null;
   clearCopied();
   await consumeCreatedQueryFlag();
@@ -690,11 +828,70 @@ async function signOut() {
             <strong class="title">{{ table.title }}</strong>
             <!-- the tracker below already says open, confirmed or booked -->
             <span v-if="!isActiveTable(table.status)" :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+            <button
+              v-if="isActiveTable(table.status)"
+              type="button"
+              class="link-btn small"
+              :disabled="editBusy || actionInFlight"
+              @click="editingDetails ? cancelEditDetails() : openEditDetails()"
+            >
+              {{ editingDetails ? "Cancel" : "Edit details" }}
+            </button>
           </div>
           <div class="muted">
             {{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template>
           </div>
         </div>
+
+        <p v-if="detailsUpdatedMessage" class="success small" role="status">{{ detailsUpdatedMessage }}</p>
+
+        <form v-if="editingDetails && isActiveTable(table.status)" class="stack" @submit.prevent="saveDetails">
+          <label class="field">
+            <span>Title</span>
+            <input v-model="editForm.title" type="text" required maxlength="100" />
+          </label>
+          <label class="field">
+            <span>Area</span>
+            <input v-model="editForm.area" type="text" required maxlength="100" />
+          </label>
+          <label class="field">
+            <span>Starts</span>
+            <input v-model="editForm.startTime" type="datetime-local" required />
+          </label>
+          <label class="field">
+            <span>Ends</span>
+            <input v-model="editForm.endTime" type="datetime-local" required />
+          </label>
+          <label class="field">
+            <span>RSVP cutoff</span>
+            <input v-model="editForm.cutoffTime" type="datetime-local" required />
+          </label>
+          <label class="field">
+            <span>Confirmed venue (optional)</span>
+            <input
+              v-model="editForm.confirmedVenue"
+              type="text"
+              maxlength="100"
+              placeholder="Leave blank if undecided"
+            />
+          </label>
+          <label class="field">
+            <span>Details (optional)</span>
+            <textarea
+              v-model="editForm.details"
+              class="textarea"
+              maxlength="300"
+              placeholder="Dietary notes, vibe, etc."
+            />
+          </label>
+          <p v-if="editError" class="error small" role="alert">{{ editError }}</p>
+          <div class="wizard-actions">
+            <button type="button" class="btn" :disabled="editBusy" @click="cancelEditDetails">Cancel</button>
+            <button type="submit" class="btn btn-primary" :disabled="editBusy">
+              {{ editBusy ? "Saving…" : "Save changes" }}
+            </button>
+          </div>
+        </form>
 
         <div class="muted meta">
           <div>{{ formatSchedule(table.startTime, table.endTime) }}</div>

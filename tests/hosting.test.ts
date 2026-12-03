@@ -3,6 +3,7 @@ import {
   CannotBook,
   CannotCancel,
   CannotConfirm,
+  CannotEditDetails,
   CannotSetRsvpReminders,
   CannotSetVenue,
   HostingConcept,
@@ -330,4 +331,153 @@ test("_getReminderCandidates returns active gatherings in horizon with rsvpRemin
       rsvpRemindersEnabled: false,
     },
   ]);
+});
+
+test("updateDetails updates OPEN, CONFIRMED, and BOOKED gatherings and clears blank or omitted optional fields", async () => {
+  const { gathering } = await h.create({ ...dinner, confirmedVenue: "Oleana", details: "Initial details" });
+
+  // Update while OPEN (also allows now >= cutoffTime as long as now < endTime, and cutoffTime === startTime)
+  expect(
+    await h.updateDetails({
+      gathering,
+      host: "noah",
+      title: "  Updated open title  ",
+      area: "  Central Square  ",
+      startTime: at(6),
+      endTime: at(9),
+      cutoffTime: at(6),
+      confirmedVenue: "  Sarma  ",
+      details: "  Bring cash  ",
+      now: at(7),
+    }),
+  ).toEqual({});
+  expect(await h._getDetails({ gathering })).toEqual([
+    {
+      host: "noah",
+      title: "Updated open title",
+      status: "OPEN",
+      startTime: at(6),
+      endTime: at(9),
+      cutoffTime: at(6),
+      details: "Bring cash",
+      scope: undefined,
+      area: "Central Square",
+      confirmedVenue: "Sarma",
+      swipes: undefined,
+      rsvpRemindersEnabled: true,
+    },
+  ]);
+
+  // Confirm and update while CONFIRMED, clearing confirmedVenue and details via blank strings
+  await h.confirm({ gathering, host: "noah", now: at(5) });
+  expect(
+    await h.updateDetails({
+      gathering,
+      host: "noah",
+      title: "Confirmed title",
+      area: "Inman Square",
+      startTime: at(7),
+      endTime: at(10),
+      cutoffTime: at(5),
+      confirmedVenue: "   ",
+      details: "",
+      now: at(6),
+    }),
+  ).toEqual({});
+  expect((await h._getDetails({ gathering }))[0]).toMatchObject({
+    title: "Confirmed title",
+    status: "CONFIRMED",
+    area: "Inman Square",
+    startTime: at(7),
+    endTime: at(10),
+    cutoffTime: at(5),
+    confirmedVenue: undefined,
+    details: undefined,
+  });
+
+  // Set venue, mark BOOKED, update while BOOKED, clearing optional fields by omitting them
+  await h.setVenue({ gathering, confirmedVenue: "Oleana" });
+  await h.markBooked({ gathering, host: "noah" });
+  expect(
+    await h.updateDetails({
+      gathering,
+      host: "noah",
+      title: "Booked title",
+      area: "Kendall Square",
+      startTime: at(8),
+      endTime: at(11),
+      cutoffTime: at(5),
+      now: at(7),
+    }),
+  ).toEqual({});
+  expect((await h._getDetails({ gathering }))[0]).toMatchObject({
+    title: "Booked title",
+    status: "BOOKED",
+    area: "Kendall Square",
+    startTime: at(8),
+    endTime: at(11),
+    cutoffTime: at(5),
+    confirmedVenue: undefined,
+    details: undefined,
+  });
+});
+
+test("updateDetails refuses NotHost, CannotEditDetails, InvalidDetails, and InvalidSchedule without mutating", async () => {
+  const { gathering } = await h.create({ ...dinner, confirmedVenue: "Oleana", details: "Keep me" });
+  const validUpdate = {
+    gathering,
+    host: "noah",
+    title: "New title",
+    area: "New area",
+    startTime: at(6),
+    endTime: at(8),
+    cutoffTime: at(4),
+    confirmedVenue: "Sarma",
+    details: "New details",
+    now: at(1),
+  };
+
+  // NotHost for wrong host or missing gathering (even with invalid details)
+  await expect(h.updateDetails({ ...validUpdate, host: "alice", title: "" })).rejects.toBeInstanceOf(NotHost);
+  await expect(h.updateDetails({ ...validUpdate, gathering: "missing-id" })).rejects.toBeInstanceOf(NotHost);
+
+  // InvalidDetails checks (empty title/area and length limits)
+  await expect(h.updateDetails({ ...validUpdate, title: "   " })).rejects.toBeInstanceOf(InvalidDetails);
+  await expect(h.updateDetails({ ...validUpdate, area: "" })).rejects.toBeInstanceOf(InvalidDetails);
+  await expect(h.updateDetails({ ...validUpdate, title: "t".repeat(101) })).rejects.toBeInstanceOf(InvalidDetails);
+  await expect(h.updateDetails({ ...validUpdate, area: "a".repeat(101) })).rejects.toBeInstanceOf(InvalidDetails);
+  await expect(h.updateDetails({ ...validUpdate, confirmedVenue: "v".repeat(101) })).rejects.toBeInstanceOf(InvalidDetails);
+  await expect(h.updateDetails({ ...validUpdate, details: "d".repeat(301) })).rejects.toBeInstanceOf(InvalidDetails);
+  // InvalidDetails takes precedence over InvalidSchedule
+  await expect(h.updateDetails({ ...validUpdate, title: "", now: at(9) })).rejects.toBeInstanceOf(InvalidDetails);
+
+  // InvalidSchedule checks
+  await expect(h.updateDetails({ ...validUpdate, cutoffTime: at(7) })).rejects.toBeInstanceOf(InvalidSchedule);
+  await expect(h.updateDetails({ ...validUpdate, endTime: at(6) })).rejects.toBeInstanceOf(InvalidSchedule);
+  await expect(h.updateDetails({ ...validUpdate, now: at(8) })).rejects.toBeInstanceOf(InvalidSchedule);
+  await expect(h.updateDetails({ ...validUpdate, startTime: new Date("bad") })).rejects.toBeInstanceOf(InvalidSchedule);
+
+  // Original details remain untouched
+  expect((await h._getDetails({ gathering }))[0]).toMatchObject({
+    title: "Break dinner",
+    area: "Kendall Square",
+    confirmedVenue: "Oleana",
+    details: "Keep me",
+  });
+
+  // CannotEditDetails on CANCELLED gathering (and takes precedence over InvalidDetails/InvalidSchedule)
+  await h.cancel({ gathering, host: "noah", now: at(1) });
+  await expect(h.updateDetails(validUpdate)).rejects.toBeInstanceOf(CannotEditDetails);
+  await expect(h.updateDetails({ ...validUpdate, title: "" })).rejects.toBeInstanceOf(CannotEditDetails);
+
+  // CannotEditDetails on CLOSED gathering (expired OPEN or ended BOOKED)
+  const { gathering: expired } = await h.create(dinner);
+  await h.expireUnconfirmed({ gathering: expired, now: at(5) });
+  await expect(h.updateDetails({ ...validUpdate, gathering: expired })).rejects.toBeInstanceOf(CannotEditDetails);
+
+  const { gathering: ended } = await h.create({ ...dinner, confirmedVenue: "Oleana" });
+  await h.confirm({ gathering: ended, host: "noah", now: at(1) });
+  await h.markBooked({ gathering: ended, host: "noah" });
+  await h.closeEnded({ gathering: ended, now: at(8) });
+  await expect(h.updateDetails({ ...validUpdate, gathering: ended })).rejects.toBeInstanceOf(CannotEditDetails);
 });

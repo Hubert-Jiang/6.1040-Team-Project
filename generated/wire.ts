@@ -430,6 +430,23 @@ export type AppWire = {
     };
     error: { error: AppWideError | "CANNOT_SET_RSVP_REMINDERS" | "INVALID_INPUT" | "NOT_HOST" | "UNKNOWN_SESSION" };
   };
+  "/api/tables/update-details": {
+    input: {
+      "area": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["area"]>>;
+      "confirmedVenue"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["confirmedVenue"]>>;
+      "cutoffTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
+      "details"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["details"]>>;
+      "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
+      "gathering": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["gathering"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+      "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
+      "title": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["title"]>>;
+    };
+    output: {
+      "saved": true;
+    };
+    error: { error: AppWideError | "CANNOT_EDIT_DETAILS" | "INVALID_DETAILS" | "INVALID_INPUT" | "INVALID_SCHEDULE" | "NOT_HOST" | "UNKNOWN_SESSION" };
+  };
   "/api/tables/view": {
     input: {
       "token": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Linking"]["_resolve"]>[0], ["token"]>>;
@@ -1050,6 +1067,23 @@ export type AppWireHttp = {
     };
     output: {
       "rsvpRemindersEnabled": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["setRsvpReminders"]>[0], ["rsvpRemindersEnabled"]>>;
+      "saved": true;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/api/tables/update-details": {
+    input: {
+      "area": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["area"]>>;
+      "confirmedVenue"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["confirmedVenue"]>>;
+      "cutoffTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
+      "details"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["details"]>>;
+      "endTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
+      "gathering": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["gathering"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+      "startTime": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.computations)["parseTime"]["fn"]>[0], ["raw"]>>;
+      "title": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["updateDetails"]>[0], ["title"]>>;
+    };
+    output: {
       "saved": true;
     };
     error: { error: HttpAppWideError | "CONFLICT" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };

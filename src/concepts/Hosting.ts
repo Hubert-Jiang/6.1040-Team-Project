@@ -7,6 +7,7 @@ export class NotHost extends Error {}
 export class CannotConfirm extends Error {}
 export class CannotSetVenue extends Error {}
 export class CannotSetRsvpReminders extends Error {}
+export class CannotEditDetails extends Error {}
 export class CannotBook extends Error {}
 export class CannotCancel extends Error {}
 
@@ -182,6 +183,78 @@ export class HostingConcept {
       throw new NotHost("Only the gathering's host can update RSVP reminder settings.");
     }
     throw new CannotSetRsvpReminders("RSVP reminder settings can only be updated on an open or confirmed gathering.");
+  }
+
+  /**
+   * Updates editable details of an OPEN, CONFIRMED, or BOOKED gathering.
+   * Raises NotHost for anyone but its host, CannotEditDetails when CLOSED or CANCELLED,
+   * InvalidDetails for empty or oversized text fields, and InvalidSchedule unless cutoffTime <= startTime < endTime and now < endTime.
+   */
+  async updateDetails(input: {
+    gathering: string;
+    host: string;
+    title: string;
+    area: string;
+    startTime: Date;
+    endTime: Date;
+    cutoffTime: Date;
+    confirmedVenue?: string;
+    details?: string;
+    now: Date;
+  }) {
+    const { gathering, host, startTime, endTime, cutoffTime, now } = input;
+    const existing = await this.gatherings.findOne({ _id: gathering, host });
+    if (!existing) {
+      throw new NotHost("Only the gathering's host can update this gathering's details.");
+    }
+    if (existing.status === "CLOSED" || existing.status === "CANCELLED") {
+      throw new CannotEditDetails("Details can only be edited on an open, confirmed, or booked gathering.");
+    }
+
+    const title = input.title.trim();
+    const area = input.area.trim();
+    const confirmedVenue = input.confirmedVenue?.trim();
+    const details = input.details?.trim();
+    if (
+      !title ||
+      !area ||
+      title.length > MAX_SHORT_FIELD_LENGTH ||
+      area.length > MAX_SHORT_FIELD_LENGTH ||
+      (confirmedVenue !== undefined && confirmedVenue.length > MAX_SHORT_FIELD_LENGTH) ||
+      (details !== undefined && details.length > MAX_DETAILS_LENGTH)
+    ) {
+      throw new InvalidDetails(
+        "Gathering title and area must be non-empty, title, area, and confirmedVenue must be at most 100 characters, and details must be at most 300 characters.",
+      );
+    }
+
+    if (!(cutoffTime <= startTime && startTime < endTime && now < endTime)) {
+      throw new InvalidSchedule("Gathering requires a future end time with cutoff <= start < end.");
+    }
+
+    const $set: Partial<GatheringDoc> = { title, area, startTime, endTime, cutoffTime };
+    const $unset: Record<string, ""> = {};
+    if (confirmedVenue) {
+      $set.confirmedVenue = confirmedVenue;
+    } else {
+      $unset.confirmedVenue = "";
+    }
+    if (details) {
+      $set.details = details;
+    } else {
+      $unset.details = "";
+    }
+    const change: UpdateFilter<GatheringDoc> = Object.keys($unset).length > 0 ? { $set, $unset } : { $set };
+
+    const updated = await this.#move(
+      { _id: gathering, host, status: { $in: ["OPEN", "CONFIRMED", "BOOKED"] } },
+      change,
+    );
+    if (updated) return {};
+    if (!(await this.gatherings.findOne({ _id: gathering, host }))) {
+      throw new NotHost("Only the gathering's host can update this gathering's details.");
+    }
+    throw new CannotEditDetails("Details can only be edited on an open, confirmed, or booked gathering.");
   }
 
   /** Marks a CONFIRMED gathering with a venue BOOKED. Raises NotHost for anyone but its host, and CannotBook otherwise. */

@@ -606,3 +606,133 @@ test("a dining hall table tells guests who pays the swipe, and an unknown swipe 
 
   expect(await client.api.tables.create({ session: noah.session, ...dinner, swipes: "FREE_FOOD" as never })).toMatchObject({ error: "INVALID_REQUEST" });
 });
+
+test("a host can update details on an active table (OPEN, CONFIRMED, BOOKED), while non-hosts, bad schedules/details, and closed/cancelled tables are refused", async () => {
+  const noah = await signIn("noah@mit.edu");
+  const bea = await signIn("bea@mit.edu");
+  const created = await createTable(noah.session, { details: "Bring cash", confirmedVenue: "Area Four" });
+
+  const newCutoff = hoursFromNow(12);
+  const newStart = hoursFromNow(36);
+  const newEnd = hoursFromNow(39);
+
+  // Host can update an OPEN table, including clearing optional fields
+  expect(
+    await client.api.tables["update-details"]({
+      session: noah.session,
+      gathering: created.gathering,
+      title: "Updated dinner",
+      area: "Kendall Square",
+      cutoffTime: newCutoff,
+      startTime: newStart,
+      endTime: newEnd,
+      confirmedVenue: "Sarma",
+      details: "Meet outside",
+    }),
+  ).toEqual({ saved: true });
+
+  const afterOpen = await client.api.tables.view({ token: created.token });
+  if ("error" in afterOpen) throw new Error(afterOpen.error);
+  expect(afterOpen.title).toBe("Updated dinner");
+  expect(afterOpen.area).toBe("Kendall Square");
+  expect(afterOpen.confirmedVenue).toBe("Sarma");
+  expect(afterOpen.details).toBe("Meet outside");
+
+  // Confirm and book, then update details again while BOOKED (and clear confirmedVenue/details when omitted)
+  await client.gatherings.confirm({ session: noah.session, gathering: created.gathering });
+  expect(
+    await client.api.tables["update-details"]({
+      session: noah.session,
+      gathering: created.gathering,
+      title: "Confirmed dinner",
+      area: "Harvard Square",
+      cutoffTime: newCutoff,
+      startTime: newStart,
+      endTime: newEnd,
+      confirmedVenue: "Alden & Harlow",
+    }),
+  ).toEqual({ saved: true });
+  await client.gatherings.book({ session: noah.session, gathering: created.gathering, venue: "Alden & Harlow" });
+  expect(
+    await client.api.tables["update-details"]({
+      session: noah.session,
+      gathering: created.gathering,
+      title: "Booked dinner",
+      area: "Porter Square",
+      cutoffTime: newCutoff,
+      startTime: newStart,
+      endTime: newEnd,
+      confirmedVenue: "Bagelsaurus",
+    }),
+  ).toEqual({ saved: true });
+
+  const afterBooked = await client.api.tables.view({ token: created.token });
+  if ("error" in afterBooked) throw new Error(afterBooked.error);
+  expect(afterBooked.title).toBe("Booked dinner");
+  expect(afterBooked.area).toBe("Porter Square");
+  expect(afterBooked.confirmedVenue).toBe("Bagelsaurus");
+  expect(afterBooked.details ?? null).toBeNull();
+
+  // Non-host, unknown session, invalid details, and invalid schedule are refused
+  expect(
+    await client.api.tables["update-details"]({
+      session: bea.session,
+      gathering: created.gathering,
+      title: "Hijacked",
+      area: "Kendall Square",
+      cutoffTime: newCutoff,
+      startTime: newStart,
+      endTime: newEnd,
+    }),
+  ).toMatchObject({ error: "NOT_FOUND" });
+
+  expect(
+    await client.api.tables["update-details"]({
+      session: "not-a-session",
+      gathering: created.gathering,
+      title: "No session",
+      area: "Kendall Square",
+      cutoffTime: newCutoff,
+      startTime: newStart,
+      endTime: newEnd,
+    }),
+  ).toMatchObject({ error: "UNAUTHORIZED" });
+
+  expect(
+    await client.api.tables["update-details"]({
+      session: noah.session,
+      gathering: created.gathering,
+      title: "   ",
+      area: "Kendall Square",
+      cutoffTime: newCutoff,
+      startTime: newStart,
+      endTime: newEnd,
+    }),
+  ).toMatchObject({ error: "INVALID_REQUEST" });
+
+  expect(
+    await client.api.tables["update-details"]({
+      session: noah.session,
+      gathering: created.gathering,
+      title: "Bad schedule",
+      area: "Kendall Square",
+      cutoffTime: hoursFromNow(40),
+      startTime: newStart,
+      endTime: newEnd,
+    }),
+  ).toMatchObject({ error: "INVALID_REQUEST" });
+
+  // Cancelled table refuses edits with CONFLICT
+  await client.gatherings.cancel({ session: noah.session, gathering: created.gathering });
+  expect(
+    await client.api.tables["update-details"]({
+      session: noah.session,
+      gathering: created.gathering,
+      title: "Too late",
+      area: "Kendall Square",
+      cutoffTime: newCutoff,
+      startTime: newStart,
+      endTime: newEnd,
+    }),
+  ).toMatchObject({ error: "CONFLICT" });
+});

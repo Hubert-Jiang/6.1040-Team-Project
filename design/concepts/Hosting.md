@@ -94,6 +94,24 @@ setRsvpReminders(gathering: Gathering, host: Host, rsvpRemindersEnabled: Flag) :
     set gathering's rsvpRemindersEnabled to rsvpRemindersEnabled
     returns
 
+updateDetails(gathering: Gathering, host: Host, title: String, area: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, confirmedVenue?: String, details?: String, now: DateTime) : returns ()
+  where gathering is not in Gatherings or gathering's host is not host
+  then
+    refuses NOT_HOST "Only the gathering's host can update this gathering's details."
+  where gathering is in Gatherings and gathering's host is host and (gathering's status is CLOSED or gathering's status is CANCELLED)
+  then
+    refuses CANNOT_EDIT_DETAILS "Details can only be edited on an open, confirmed, or booked gathering."
+  where gathering is in Gatherings and gathering's host is host and (gathering's status is OPEN or gathering's status is CONFIRMED or gathering's status is BOOKED) and (trimmed title is empty or trimmed area is empty or trimmed title exceeds 100 characters or trimmed area exceeds 100 characters or (confirmedVenue is present and trimmed confirmedVenue exceeds 100 characters) or (details is present and trimmed details exceeds 300 characters))
+  then
+    refuses INVALID_DETAILS "Gathering title and area must be non-empty, title, area, and confirmedVenue must be at most 100 characters, and details must be at most 300 characters."
+  where gathering is in Gatherings and gathering's host is host and (gathering's status is OPEN or gathering's status is CONFIRMED or gathering's status is BOOKED) and trimmed title is non-empty and trimmed area is non-empty and trimmed title is at most 100 characters and trimmed area is at most 100 characters and (confirmedVenue is absent or trimmed confirmedVenue is at most 100 characters) and (details is absent or trimmed details is at most 300 characters) and (cutoffTime > startTime or startTime >= endTime or now >= endTime)
+  then
+    refuses INVALID_SCHEDULE "Gathering requires a future end time with cutoff <= start < end."
+  where gathering is in Gatherings and gathering's host is host and (gathering's status is OPEN or gathering's status is CONFIRMED or gathering's status is BOOKED) and trimmed title is non-empty and trimmed area is non-empty and trimmed title is at most 100 characters and trimmed area is at most 100 characters and (confirmedVenue is absent or trimmed confirmedVenue is at most 100 characters) and (details is absent or trimmed details is at most 300 characters) and cutoffTime <= startTime and startTime < endTime and now < endTime
+  then
+    set gathering's title to trimmed title, area to trimmed area, startTime, endTime, cutoffTime, confirmedVenue to trimmed confirmedVenue when non-blank (otherwise unset), and details to trimmed details when non-blank (otherwise unset)
+    returns
+
 markBooked(gathering: Gathering, host: Host) : returns ()
   where gathering is in Gatherings and gathering's host is host and gathering's status is CONFIRMED and gathering's confirmedVenue is present
   then
