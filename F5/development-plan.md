@@ -12,14 +12,14 @@ Since F4, we finished the Beta build and deployed it at `seat.mit-sdg.dev`:
 
 - **Visual design and flows.** Applied the cream, cranberry, and pumpkin palette with Fraunces and Inter typography from our [visual design study](../F3/visual-design-study/visual-design-study.md) across every page. Added status pills, seat pips, locked-in commitment states, RSVP cutoff countdowns, a progressive host flow (`HostSteps`), a two-column table layout, a "Tables I'm in" list and profile widget on the home page, and QR code invites.
 - **Notifying, email invites, and calendar.** Implemented `Notifying` via Brevo transactional email for `@mit.edu` invite batches (each generating a fresh invite link), table status updates for guests and hosts, and 24-hour deadline/event reminders, alongside `.ics` calendar attachments and "Add to calendar" links.
-- **Group-aware venue suggestions and direct booking.** Wired Google Places nearby search into the location poll and added *"Suggest for this group"* using Gemini (with a rule-based fallback) to turn tablemates' dining profiles and notes into searches and ranked picks with explanations. Hosts can also mark a table booked by naming a venue without running a poll.
+- **Group-aware venue suggestions, dining halls, and direct booking.** Wired Google Places nearby search into the location poll and added *"Suggest for this group"* using Gemini (with a rule-based fallback) to turn tablemates' dining profiles and notes into searches and ranked picks with explanations. Hosts can also select an MIT dining hall with a swipe policy (linking to Café Bon Appétit menus and hours), or mark a table booked by naming a venue without running a poll.
 
 ## How our plans changed
 
 - **No restaurant booking API.** OpenTable and comparable services gate API access to established businesses, so we do not book inside the app. Hosts follow an OpenTable or restaurant link, book manually, and mark the table booked, preserving exact headcounts.
 - **Authentication is settled.** We chose MIT Touchstone through Petrock over Commons login, backed by a separate `Sessioning` concept not in our F3 design.
 - **Notifying uses email instead of an in-app inbox.** Rather than falling back to an in-app-only inbox as planned in F3/early F5, we implemented `Notifying` with Brevo email for invites, status changes, and reminders.
-- **Previously deferred features shipped in F5.** Email invites, `.ics` / Google Calendar links, and LLM-generated Places suggestions all shipped for Beta. Smaller ideas like urgent-table flags and dining hall menu scraping remain deferred and will only be added after F6 if time permits.
+- **Previously deferred features shipped in F5.** Email invites, `.ics` / Google Calendar links, LLM-generated Places suggestions, and MIT dining hall support (via swipe policies and Café Bon Appétit links instead of menu scraping) all shipped for Beta. Urgent-table flags and menu scraping remain deferred and will only be added after F6 if time permits.
 
 ## Remaining work
 
