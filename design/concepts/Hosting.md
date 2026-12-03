@@ -6,7 +6,7 @@ Manage the lifecycle, basic event details, and active-table limits of informal m
 
 ## Principle
 
-A host creates a meal gathering within their active-table limit, setting its time window, cutoff, area, and optional event details or venue. The host must confirm the gathering before its cutoff or it automatically closes; once confirmed with a venue, it can be marked booked and closes when its time window ends.
+A host creates a meal gathering within their active-table limit, setting its time window, cutoff, area, and optional event details or venue, and for a dining hall whether the host swipes guests in or guests bring their own swipe. The host must confirm the gathering before its cutoff or it automatically closes; once confirmed with a venue, it can be marked booked and closes when its time window ends.
 
 ## Types
 
@@ -15,6 +15,8 @@ external Host
   An authenticated user who organizes a gathering.
 
 GatheringStatus is OPEN or CONFIRMED or BOOKED or CLOSED or CANCELLED
+
+SwipePolicy is HOST_SWIPES or BRING_OWN
 ```
 
 ## State
@@ -31,6 +33,7 @@ a set of Gatherings with
   an optional scope String
   a area String
   an optional confirmedVenue String
+  an optional swipes SwipePolicy
   Rule: cutoffTime <= startTime and startTime < endTime
   Rule: each Host has at most 3 Gatherings with status OPEN or CONFIRMED
   Rule: trimmed title, area, scope, and confirmedVenue are at most 100 characters, and trimmed details is at most 300 characters
@@ -39,7 +42,7 @@ a set of Gatherings with
 ## Actions
 
 ```actions
-create(host: Host, title: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, now: DateTime) : returns (gathering: Gathering)
+create(host: Host, title: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, swipes?: SwipePolicy, now: DateTime) : returns (gathering: Gathering)
   where trimmed title is empty or trimmed area is empty or trimmed title exceeds 100 characters or trimmed area exceeds 100 characters or (confirmedVenue is present and trimmed confirmedVenue exceeds 100 characters) or (scope is present and trimmed scope exceeds 100 characters) or (details is present and trimmed details exceeds 300 characters)
   then
     refuses INVALID_DETAILS "Gathering title and area must be non-empty, title, area, scope, and confirmedVenue must be at most 100 characters, and details must be at most 300 characters."
@@ -118,7 +121,7 @@ closeEnded(gathering: Gathering, now: DateTime) : returns ()
 ## Queries
 
 ```queries
-_getDetails(gathering: Gathering) : optional (host: Host, title: String, status: GatheringStatus, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String)
+_getDetails(gathering: Gathering) : optional (host: Host, title: String, status: GatheringStatus, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, swipes?: SwipePolicy)
   Returns details of gathering, or no row if gathering does not exist.
 
 _getHosted(host: Host) : many (gathering: Gathering, title: String, status: GatheringStatus, startTime: DateTime)

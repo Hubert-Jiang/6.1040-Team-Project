@@ -30,7 +30,7 @@ async function status(gathering: string) {
 test("principle: a confirmed gathering with a venue is booked and closes when it ends", async () => {
   const { gathering } = await h.create({ ...dinner, details: " Tapas, about $25 ", scope: "" });
   expect(await h._getDetails({ gathering })).toEqual([
-    { host: "noah", title: "Break dinner", status: "OPEN", startTime: at(6), endTime: at(8), cutoffTime: at(4), details: "Tapas, about $25", scope: undefined, area: "Kendall Square", confirmedVenue: undefined },
+    { host: "noah", title: "Break dinner", status: "OPEN", startTime: at(6), endTime: at(8), cutoffTime: at(4), details: "Tapas, about $25", scope: undefined, area: "Kendall Square", confirmedVenue: undefined, swipes: undefined },
   ]);
 
   // booking needs a confirmation and a venue first
@@ -177,6 +177,7 @@ test("create enforces trimmed field length bounds before schedule and host limit
       scope: "s".repeat(100),
       area: "a".repeat(100),
       confirmedVenue: "v".repeat(100),
+      swipes: undefined,
     },
   ]);
 
@@ -249,4 +250,13 @@ test("setVenue succeeds on OPEN and CONFIRMED gatherings and refuses missing, BO
   // InvalidDetails takes precedence over CannotSetVenue
   await expect(h.setVenue({ gathering: "missing-id", confirmedVenue: "   " })).rejects.toBeInstanceOf(InvalidDetails);
   await expect(h.setVenue({ gathering: openG, confirmedVenue: "v".repeat(101) })).rejects.toBeInstanceOf(InvalidDetails);
+});
+
+test("a dining hall gathering keeps who pays the swipe, and other gatherings have none", async () => {
+  const { gathering } = await h.create({ ...dinner, confirmedVenue: "Maseeh Hall", swipes: "BRING_OWN" });
+  expect((await h._getDetails({ gathering }))[0]?.swipes).toBe("BRING_OWN");
+  const { gathering: hosted } = await h.create({ ...dinner, confirmedVenue: "Baker House", swipes: "HOST_SWIPES" });
+  expect((await h._getDetails({ gathering: hosted }))[0]?.swipes).toBe("HOST_SWIPES");
+  const { gathering: restaurant } = await h.create({ ...dinner, confirmedVenue: "Oleana", swipes: null });
+  expect((await h._getDetails({ gathering: restaurant }))[0]?.swipes).toBeUndefined();
 });

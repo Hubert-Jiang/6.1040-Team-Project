@@ -11,6 +11,9 @@ export class CannotCancel extends Error {}
 
 export type GatheringStatus = "OPEN" | "CONFIRMED" | "BOOKED" | "CLOSED" | "CANCELLED";
 
+/** Who pays the dining hall swipe: the host swipes guests in, or each guest brings their own. */
+export type SwipePolicy = "HOST_SWIPES" | "BRING_OWN";
+
 interface GatheringDoc {
   _id: string;
   host: string;
@@ -23,6 +26,7 @@ interface GatheringDoc {
   scope?: string;
   area: string;
   confirmedVenue?: string;
+  swipes?: SwipePolicy;
   // which of the host's active slots this gathering holds, present only while OPEN or CONFIRMED
   slot?: number;
 }
@@ -76,6 +80,7 @@ export class HostingConcept {
     scope?: string;
     area: string;
     confirmedVenue?: string;
+    swipes?: SwipePolicy | null;
     now: Date;
   }) {
     const { host, startTime, endTime, cutoffTime, now } = input;
@@ -107,6 +112,7 @@ export class HostingConcept {
     if (details) gathering.details = details;
     if (scope) gathering.scope = scope;
     if (confirmedVenue) gathering.confirmedVenue = confirmedVenue;
+    if (input.swipes) gathering.swipes = input.swipes;
 
     // takes the first free slot; all of them taken means the host is at the limit
     await this.#ready();
@@ -184,8 +190,8 @@ export class HostingConcept {
   async _getDetails({ gathering }: { gathering: string }) {
     const found = await this.gatherings.findOne({ _id: gathering });
     if (!found) return [];
-    const { host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue } = found;
-    return [{ host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue }];
+    const { host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue, swipes } = found;
+    return [{ host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue, swipes }];
   }
 
   /** Returns every gathering of the host in any status, latest start first, so a host can find their tables again. */
