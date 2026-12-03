@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createHttpClient, type HttpClientError } from "@mit-sdg/sync-engine-http/client";
@@ -9,7 +9,9 @@ import { AuthenticatingConcept } from "../src/concepts/Authenticating.ts";
 import { SessioningConcept } from "../src/concepts/Sessioning.ts";
 import { startHost } from "../src/host.ts";
 import { calendarHref, googleCalendarHref } from "../web/commitment.ts";
+import { DINING_HALLS, DINING_HOURS_URL } from "../web/dining-halls.ts";
 import { createLiveRefresher, type EventListenerTarget, type VisibilityDocumentTarget } from "../web/live-refresh.ts";
+import { encodeQrMatrix, qrMatrixToPath, renderQrSvgData } from "../web/qr.ts";
 import { testDatabase } from "./support/mongo.ts";
 
 function createTestHarness() {
@@ -473,7 +475,7 @@ describe("live occupancy HTTP readback", () => {
     const host = await signIn("host@mit.edu");
     const table = await createTable(host.session, 2);
 
-    expect(await client.api.tables.accept({ session: host.session, token: table.token })).toEqual({ error: "CONFLICT" });
+    expect(await client.api.tables.accept({ session: host.session, token: table.token })).toMatchObject({ error: "CONFLICT" });
     expect(await client.api.tables.place({ session: host.session, gathering: table.gathering })).toEqual({
       hosting: true,
       place: { reservation: null, position: null },
@@ -493,7 +495,7 @@ describe("live occupancy HTTP readback", () => {
     const table = await createTable(host.session, 2);
 
     expect(await client.api.links.revoke({ session: host.session, link: table.link })).toEqual({ revoked: true });
-    expect(await client.api.tables.view({ token: table.token })).toEqual({ error: "NOT_FOUND" });
+    expect(await client.api.tables.view({ token: table.token })).toMatchObject({ error: "NOT_FOUND" });
   });
 
   test("toggling a share link off and back on updates links.list and restores tables.view, while refusing non-creators and invalid sessions", async () => {
@@ -508,7 +510,7 @@ describe("live occupancy HTTP readback", () => {
     ]);
 
     expect(await client.api.links.revoke({ session: host.session, link: table.link })).toEqual({ revoked: true });
-    expect(await client.api.tables.view({ token: table.token })).toEqual({ error: "NOT_FOUND" });
+    expect(await client.api.tables.view({ token: table.token })).toMatchObject({ error: "NOT_FOUND" });
 
     const offList = await client.api.links.list({ session: host.session, gathering: table.gathering });
     if ("error" in offList) throw new Error(offList.error);
@@ -516,8 +518,8 @@ describe("live occupancy HTTP readback", () => {
       { link: table.link, active: false },
     ]);
 
-    expect(await client.api.links.activate({ session: other.session, link: table.link })).toEqual({ error: "FORBIDDEN" });
-    expect(await client.api.links.activate({ session: "missing-session", link: table.link })).toEqual({ error: "UNAUTHORIZED" });
+    expect(await client.api.links.activate({ session: other.session, link: table.link })).toMatchObject({ error: "FORBIDDEN" });
+    expect(await client.api.links.activate({ session: "missing-session", link: table.link })).toMatchObject({ error: "UNAUTHORIZED" });
 
     expect(await client.api.links.activate({ session: host.session, link: table.link })).toEqual({ activated: true });
 
@@ -574,7 +576,7 @@ describe("live occupancy HTTP readback", () => {
         capacity: 4,
         scope: "harvard.edu",
       }),
-    ).toEqual({ error: "FORBIDDEN" });
+    ).toMatchObject({ error: "FORBIDDEN" });
 
     // Valid scoped table with initial link label creates table + link atomically.
     const created = await client.api.tables.create({
@@ -608,7 +610,7 @@ describe("live occupancy HTTP readback", () => {
     expect(publicView.confirmedVenue ?? null).toBeNull();
 
     // Domain scope blocks non-matching domain and permits matching domain.
-    expect(await client.api.tables.accept({ session: outsider.session, token: created.token })).toEqual({ error: "FORBIDDEN" });
+    expect(await client.api.tables.accept({ session: outsider.session, token: created.token })).toMatchObject({ error: "FORBIDDEN" });
     const accepted = await client.api.tables.accept({ session: classmate.session, token: created.token });
     expect("error" in accepted).toBe(false);
 
@@ -644,7 +646,7 @@ describe("live occupancy HTTP readback", () => {
         endTime: hoursFromNow(122),
         capacity: 2,
       }),
-    ).toEqual({ error: "CONFLICT" });
+    ).toMatchObject({ error: "CONFLICT" });
 
     expect(await client.gatherings.cancel({ session: host.session, gathering: third.gathering })).toEqual({});
     const replacement = await client.api.tables.create({
@@ -689,7 +691,7 @@ describe("live occupancy HTTP readback", () => {
         endTime: hoursFromNow(26),
         capacity: computeGuestCapacity(1, true),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
     expect(
       await client.api.tables.create({
         session: host.session,
@@ -700,7 +702,7 @@ describe("live occupancy HTTP readback", () => {
         endTime: hoursFromNow(26),
         capacity: computeGuestCapacity(52, true),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
 
     // Step 1: Create decide-together table + initial named share link in a single call.
     const created = await client.api.tables.create({
@@ -836,27 +838,27 @@ describe("live occupancy HTTP readback", () => {
         session: alice.session,
         walkPreferenceMinutes: 0,
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
     expect(
       await client.api.profiles.save({
         session: alice.session,
         walkPreferenceMinutes: 1441,
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
     expect(
       await client.api.profiles.save({
         session: alice.session,
         preferredName: "x".repeat(81),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
     expect(
       await client.api.profiles.save({
         session: alice.session,
         notes: "x".repeat(501),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.profiles.me({ session: "missing-session" })).toEqual({ error: "UNAUTHORIZED" });
-    expect(await client.api.profiles.clear({ session: "missing-session" })).toEqual({ error: "UNAUTHORIZED" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.profiles.me({ session: "missing-session" })).toMatchObject({ error: "UNAUTHORIZED" });
+    expect(await client.api.profiles.clear({ session: "missing-session" })).toMatchObject({ error: "UNAUTHORIZED" });
 
     expect(await client.api.profiles.clear({ session: alice.session })).toEqual({ cleared: true });
   });
@@ -873,22 +875,22 @@ describe("live occupancy HTTP readback", () => {
       capacity: 4,
     };
 
-    expect(await client.api.tables.create({ ...baseInput, title: "t".repeat(101) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, area: "a".repeat(101) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, confirmedVenue: "v".repeat(101) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, details: "d".repeat(301) })).toEqual({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, title: "t".repeat(101) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, area: "a".repeat(101) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, confirmedVenue: "v".repeat(101) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, details: "d".repeat(301) })).toMatchObject({ error: "INVALID_REQUEST" });
     const longDomain = `${"s".repeat(97)}.edu`;
     const longScopeHost = await signIn(`scope-host@${longDomain}`);
-    expect(await client.api.tables.create({ ...baseInput, session: longScopeHost.session, scope: longDomain })).toEqual({
+    expect(await client.api.tables.create({ ...baseInput, session: longScopeHost.session, scope: longDomain })).toMatchObject({
       error: "INVALID_REQUEST",
     });
-    expect(await client.api.tables.create({ ...baseInput, linkLabel: "l".repeat(81) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, capacity: 0 })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.api.tables.create({ ...baseInput, capacity: 51 })).toEqual({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, linkLabel: "l".repeat(81) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, capacity: 0 })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.api.tables.create({ ...baseInput, capacity: 51 })).toMatchObject({ error: "INVALID_REQUEST" });
 
-    expect(await client.gatherings.create({ ...baseInput, title: "t".repeat(101) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.gatherings.create({ ...baseInput, details: "d".repeat(301) })).toEqual({ error: "INVALID_REQUEST" });
-    expect(await client.gatherings.create({ ...baseInput, capacity: 0 })).toEqual({ error: "INVALID_REQUEST" });
+    expect(await client.gatherings.create({ ...baseInput, title: "t".repeat(101) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.gatherings.create({ ...baseInput, details: "d".repeat(301) })).toMatchObject({ error: "INVALID_REQUEST" });
+    expect(await client.gatherings.create({ ...baseInput, capacity: 0 })).toMatchObject({ error: "INVALID_REQUEST" });
 
     const created = await client.api.tables.create({
       ...baseInput,
@@ -907,7 +909,7 @@ describe("live occupancy HTTP readback", () => {
         gathering: created.gathering,
         label: "l".repeat(81),
       }),
-    ).toEqual({ error: "INVALID_REQUEST" });
+    ).toMatchObject({ error: "INVALID_REQUEST" });
 
     const maxLabel = "m".repeat(80);
     const createdLink = await client.api.links.create({
@@ -943,10 +945,15 @@ describe("live occupancy HTTP readback", () => {
     expect(jsBody).toContain("How many seats?");
     expect(jsBody).toContain("Have a venue in mind?");
     expect(jsBody).toContain("Anything else?");
-    expect(jsBody).toContain("Personalized venue suggestions from dining profiles are coming soon.");
+    expect(jsBody).toContain("restaurant suggestions tailored to everyone's dining profiles.");
+    expect(jsBody).toContain("Set up dining profile");
+    expect(jsBody).toContain("Edit dining profile");
+    expect(jsBody).toContain("Group suggestions use everyone's dining profiles.");
+    expect(jsBody).toContain("Mediterranean");
+    expect(jsBody).toContain("Vietnamese");
     expect(jsBody).toContain("Host a table");
     expect(jsBody).toContain("Continue table draft");
-    expect(jsBody).toContain("+ Add link for another chat");
+    expect(jsBody).toContain("+ Create a new link");
     expect(jsBody).toContain("Already booked a venue directly?");
 
     const cssResponse = await fetch(`http://127.0.0.1:${server!.port}${styleMatch![1]}`);
@@ -985,6 +992,12 @@ describe("live occupancy HTTP readback", () => {
     expect(homeSource).toContain("Continue table draft");
     expect(homeSource).toContain("You have 3 active tables");
     expect(homeSource).toContain("past-details");
+    expect(homeSource).toContain("Dining profile");
+    expect(homeSource).toContain("Set up dining profile");
+    expect(homeSource).toContain("Edit dining profile");
+    expect(homeSource).toContain("client.api.profiles.me");
+    expect(homeSource).toContain("DIETARY_OPTIONS");
+    expect(homeSource).toContain("BUDGET_OPTIONS");
     expect(homeSource).not.toContain("createTable");
 
     expect(hostFlowSource).toContain("seat.hostDraft");
@@ -994,8 +1007,8 @@ describe("live occupancy HTTP readback", () => {
     expect(hostFlowSource).not.toContain("quickSeatChoices");
     expect(hostFlowSource).not.toContain("Only allow @");
     expect(hostFlowSource).toContain('min="2" max="51"');
-    expect(hostFlowSource).toContain("vote on where to go");
-    expect(hostFlowSource).toContain("suggestions from dining profiles are coming soon");
+    expect(hostFlowSource).toContain("restaurant suggestions tailored to everyone's dining profiles.");
+    expect(hostFlowSource).not.toContain("coming soon");
     expect(hostFlowSource).toContain('maxlength="100"');
     expect(hostFlowSource).toContain('maxlength="300"');
     expect(hostFlowSource).toContain('maxlength="80"');
@@ -1005,7 +1018,7 @@ describe("live occupancy HTTP readback", () => {
     expect(tableSource).toContain('maxlength="80"');
     expect(tableSource).toContain("Link name must be 80 characters or fewer.");
     expect(tableSource).toContain("Invite links");
-    expect(tableSource).toContain("+ Add link for another chat");
+    expect(tableSource).toContain("+ Create a new link");
     expect(tableSource).toContain("copy-btn-primary");
     expect(tableSource).toContain("Already booked a venue directly?");
     expect(tableSource).toContain("table.reservedCount + 1");
@@ -1020,15 +1033,23 @@ describe("live occupancy HTTP readback", () => {
     expect(tableTemplate.indexOf("Invite links")).toBeLessThan(tableTemplate.indexOf("<TablePoll"));
     expect(tableTemplate.indexOf("<TablePoll")).toBeGreaterThan(-1);
     expect(tableTemplate.indexOf("<TablePoll")).toBeLessThan(tableTemplate.indexOf("<TableRoster"));
+    expect(tableTemplate).toContain(':gathering="tableId"');
+    expect(tableTemplate).toContain(':edit-profile-to="profileReturnTo"');
+    expect(tableTemplate).not.toContain('table?.gathering');
     expect(inviteTemplate.indexOf("<TablePoll")).toBeGreaterThan(-1);
     expect(inviteTemplate.indexOf("<TablePoll")).toBeLessThan(inviteTemplate.indexOf("<TableRoster"));
+    expect(inviteTemplate).toContain(':edit-profile-to="profileReturnTo"');
     expect(pollSource).toContain('maxlength="100"');
+    expect(pollSource).toContain("editProfileTo");
+    expect(pollSource).toContain("Group suggestions use everyone's dining profiles.");
     expect(pollSource).toContain("poll-summary");
     expect(pollSource).toContain("This closes the poll and cannot be undone.");
     expect(pollSource).toContain("Confirm venue");
     expect(rosterSource).toContain("roster.seated.length === 0");
     expect(profileSource).toContain('min="1" max="1440"');
     expect(profileSource).toContain("Max travel time must be a positive number up to 1440 minutes.");
+    expect(profileSource).toContain("CUISINE_PRESETS");
+    expect(profileSource).toContain("toggleCuisinePreset");
 
     const inviteEmailPanelSource = readFileSync(path.join(webComponentsDir, "InviteEmailPanel.vue"), "utf8");
     const commitmentSource = readFileSync(path.join(webDir, "commitment.ts"), "utf8");
@@ -1036,7 +1057,7 @@ describe("live occupancy HTTP readback", () => {
     expect(jsBody).toContain("Download .ics");
     expect(jsBody).toContain("Add to Google Calendar");
     expect(jsBody).toContain("+ Add another person");
-    expect(jsBody).toContain("Optional note included in each personalized email");
+    expect(jsBody).toContain("Optional note included in each email");
     expect(cssBody).toContain("email-preview");
     expect(cssBody).toContain("recipient-row");
     expect(cssBody).toContain("calendar-links");
@@ -1053,6 +1074,57 @@ describe("live occupancy HTTP readback", () => {
     expect(inviteSource).toContain("googleCalendarHref");
     expect(inviteSource).toContain("Add to Google Calendar");
     expect(inviteSource).toContain("Download .ics");
+
+    expect(jsBody).toContain("Scan to open invite");
+    expect(jsBody).toContain("Show QR code for ");
+    expect(cssBody).toContain("qr-widget");
+    expect(cssBody).toContain("qr-svg-wrap");
+    expect(tableSource).toContain("renderQrSvgData");
+    expect(tableSource).toContain("qr-btn");
+    expect(tableSource).toContain("qr-widget");
+    expect(tableSource).toContain("Scan to open invite");
+  });
+
+  test("encodes invite URLs into valid ISO/IEC 18004 QR matrices and SVG paths", () => {
+    const sampleUrl = "http://127.0.0.1:8080/invite/sample-token";
+    const matrix = encodeQrMatrix(sampleUrl);
+    const size = matrix.length;
+    expect(size).toBeGreaterThanOrEqual(21);
+    expect((size - 21) % 4).toBe(0);
+    expect(matrix.every((row) => row.length === size)).toBe(true);
+
+    // Verify 7x7 finder patterns at top-left, top-right, and bottom-left.
+    const checkFinderAt = (top: number, left: number) => {
+      for (let dr = 0; dr < 7; dr += 1) {
+        for (let dc = 0; dc < 7; dc += 1) {
+          const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+          const inInner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+          expect(matrix[top + dr]![left + dc]).toBe(onBorder || inInner);
+        }
+      }
+    };
+    checkFinderAt(0, 0);
+    checkFinderAt(0, size - 7);
+    checkFinderAt(size - 7, 0);
+
+    // Verify dark module at (size - 8, 8).
+    expect(matrix[size - 8]![8]).toBe(true);
+
+    const svgData = renderQrSvgData(sampleUrl);
+    expect(svgData.size).toBe(size);
+    expect(svgData.path.length).toBeGreaterThan(0);
+    expect(svgData.path).toBe(qrMatrixToPath(matrix, 4));
+    expect(svgData.path.startsWith("M")).toBe(true);
+
+    // Also verify a longer URL (>125 bytes, version >= 7) encodes cleanly.
+    const longUrl = `https://example.mit.edu/invite/${"a".repeat(120)}`;
+    const longSvg = renderQrSvgData(longUrl);
+    expect(longSvg.size).toBeGreaterThanOrEqual(45);
+    expect((longSvg.size - 21) % 4).toBe(0);
+    expect(longSvg.path.length).toBeGreaterThan(0);
+
+    // Oversized payloads throw rather than silently truncating.
+    expect(() => encodeQrMatrix("x".repeat(250))).toThrow();
   });
 
   test("live table roster updates across seat accept, waitlist promotion, withdrawal, profile edits, and closes on cancel", async () => {
@@ -1094,7 +1166,7 @@ describe("live occupancy HTTP readback", () => {
     });
 
     // Outsider cannot read roster.
-    expect(await client.api.tables.profiles({ session: outsider.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: outsider.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
 
@@ -1131,13 +1203,13 @@ describe("live occupancy HTTP readback", () => {
     const acceptB = await client.api.tables.accept({ session: guestB.session, token: table.token });
     if ("error" in acceptB) throw new Error(acceptB.error);
     expect(acceptB.place.position).toBe(1);
-    expect(await client.api.tables.profiles({ session: guestB.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: guestB.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
 
     // Guest A withdraws: Guest A loses roster access, Guest B is promoted and gains roster access.
     expect(await client.api.tables.withdraw({ session: guestA.session, gathering: table.gathering })).toEqual({ withdrawn: true });
-    expect(await client.api.tables.profiles({ session: guestA.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: guestA.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
     const guestBRoster = await client.api.tables.profiles({ session: guestB.session, gathering: table.gathering });
@@ -1146,13 +1218,13 @@ describe("live occupancy HTTP readback", () => {
 
     // Cancelling the table transitions /api/tables/profiles to CONFLICT.
     expect(await client.gatherings.cancel({ session: host.session, gathering: table.gathering })).toEqual({});
-    expect(await client.api.tables.profiles({ session: host.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: host.session, gathering: table.gathering })).toMatchObject({
       error: "CONFLICT",
     });
-    expect(await client.api.tables.profiles({ session: host.session, gathering: "missing-gathering" })).toEqual({
+    expect(await client.api.tables.profiles({ session: host.session, gathering: "missing-gathering" })).toMatchObject({
       error: "NOT_FOUND",
     });
-    expect(await client.api.tables.profiles({ session: "missing-session", gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.profiles({ session: "missing-session", gathering: table.gathering })).toMatchObject({
       error: "UNAUTHORIZED",
     });
   });
@@ -1183,13 +1255,13 @@ describe("live occupancy HTTP readback", () => {
     expect(initialPoll.hosting).toBe(true);
     expect(initialPoll.votedOption).toBeNull();
     expect(initialPoll.options).toEqual([]);
-    expect(await client.api.tables.poll({ session: outsider.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: outsider.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
-    expect(await client.api.tables.poll({ session: "missing-session", gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: "missing-session", gathering: table.gathering })).toMatchObject({
       error: "UNAUTHORIZED",
     });
-    expect(await client.api.tables.poll({ session: host.session, gathering: "missing-gathering" })).toEqual({
+    expect(await client.api.tables.poll({ session: host.session, gathering: "missing-gathering" })).toMatchObject({
       error: "NOT_FOUND",
     });
 
@@ -1201,12 +1273,12 @@ describe("live occupancy HTTP readback", () => {
     expect(acceptB.place.position).toBe(1);
 
     // Waitlisted Guest B cannot view or mutate the poll.
-    expect(await client.api.tables.poll({ session: guestB.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: guestB.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
     expect(
       await client.api.tables.poll.add({ session: guestB.session, gathering: table.gathering, label: "Veggie Galaxy" }),
-    ).toEqual({ error: "FORBIDDEN" });
+    ).toMatchObject({ error: "FORBIDDEN" });
 
     // Seated Guest A adds an option and votes for it; Host adds another option.
     const addedFlour = await client.api.tables.poll.add({
@@ -1227,12 +1299,12 @@ describe("live occupancy HTTP readback", () => {
     if ("error" in addedTatte) throw new Error(addedTatte.error);
 
     // Validation and duplicate refusals.
-    expect(await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "   " })).toEqual({
+    expect(await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "   " })).toMatchObject({
       error: "INVALID_REQUEST",
     });
     expect(
       await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "flour bakery" }),
-    ).toEqual({ error: "CONFLICT" });
+    ).toMatchObject({ error: "CONFLICT" });
 
     // Guest A sees canRemove=true only for their own option; cannot remove host's option.
     const pollForGuestA = await client.api.tables.poll({ session: guestA.session, gathering: table.gathering });
@@ -1247,7 +1319,7 @@ describe("live occupancy HTTP readback", () => {
     ]);
     expect(
       await client.api.tables.poll.remove({ session: guestA.session, gathering: table.gathering, option: addedTatte.option }),
-    ).toEqual({ error: "FORBIDDEN" });
+    ).toMatchObject({ error: "FORBIDDEN" });
 
     // Host votes Tatte, switches to Flour Bakery, then clears vote.
     expect(await client.api.tables.poll.vote({ session: host.session, gathering: table.gathering, option: addedTatte.option })).toEqual({
@@ -1268,7 +1340,7 @@ describe("live occupancy HTTP readback", () => {
 
     // Guest A withdraws: Guest A's vote is cleared by reaction, Guest A loses poll access, Guest B is promoted and gains poll access.
     expect(await client.api.tables.withdraw({ session: guestA.session, gathering: table.gathering })).toEqual({ withdrawn: true });
-    expect(await client.api.tables.poll({ session: guestA.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: guestA.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
     });
 
@@ -1288,7 +1360,7 @@ describe("live occupancy HTTP readback", () => {
         gathering: table.gathering,
         option: addedFlour.option,
       }),
-    ).toEqual({ error: "NOT_FOUND" });
+    ).toMatchObject({ error: "NOT_FOUND" });
 
     expect(
       await client.api.tables.poll["choose-venue"]({
@@ -1313,25 +1385,25 @@ describe("live occupancy HTTP readback", () => {
     expect(closedPoll.options).toHaveLength(2);
 
     // Poll mutations fail with CONFLICT once venue is set.
-    expect(await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "Area Four" })).toEqual({
+    expect(await client.api.tables.poll.add({ session: host.session, gathering: table.gathering, label: "Area Four" })).toMatchObject({
       error: "CONFLICT",
     });
     expect(
       await client.api.tables.poll.vote({ session: guestB.session, gathering: table.gathering, option: addedTatte.option }),
-    ).toEqual({ error: "CONFLICT" });
-    expect(await client.api.tables.poll.unvote({ session: host.session, gathering: table.gathering })).toEqual({
+    ).toMatchObject({ error: "CONFLICT" });
+    expect(await client.api.tables.poll.unvote({ session: host.session, gathering: table.gathering })).toMatchObject({
       error: "CONFLICT",
     });
     expect(
       await client.api.tables.poll.remove({ session: host.session, gathering: table.gathering, option: addedTatte.option }),
-    ).toEqual({ error: "CONFLICT" });
+    ).toMatchObject({ error: "CONFLICT" });
     expect(
       await client.api.tables.poll["choose-venue"]({
         session: host.session,
         gathering: table.gathering,
         option: addedTatte.option,
       }),
-    ).toEqual({ error: "CONFLICT" });
+    ).toMatchObject({ error: "CONFLICT" });
 
     // Table created with a pre-set confirmedVenue starts closed with 0 options.
     const presetCreated = await client.api.tables.create({
@@ -1355,7 +1427,7 @@ describe("live occupancy HTTP readback", () => {
 
     // Cancelling a table makes poll return CONFLICT (TABLE_INACTIVE).
     expect(await client.gatherings.cancel({ session: host.session, gathering: table.gathering })).toEqual({});
-    expect(await client.api.tables.poll({ session: host.session, gathering: table.gathering })).toEqual({
+    expect(await client.api.tables.poll({ session: host.session, gathering: table.gathering })).toMatchObject({
       error: "CONFLICT",
     });
   });
@@ -1455,7 +1527,7 @@ describe("live occupancy HTTP readback", () => {
           token: created.token,
           recipients: [{ name: "Alice", email: "alice@mit.edu" }],
         }),
-      ).toEqual({ error: "UNAUTHORIZED" });
+      ).toMatchObject({ error: "UNAUTHORIZED" });
 
       expect(
         await emailClient.api.links["send-invites"]({
@@ -1464,7 +1536,7 @@ describe("live occupancy HTTP readback", () => {
           token: created.token,
           recipients: [{ name: "Alice", email: "alice@mit.edu" }],
         }),
-      ).toEqual({ error: "NOT_FOUND" });
+      ).toMatchObject({ error: "NOT_FOUND" });
 
       expect(
         await emailClient.api.links["send-invites"]({
@@ -1473,7 +1545,7 @@ describe("live occupancy HTTP readback", () => {
           token: created.token,
           recipients: [{ name: "", email: "not-an-email" }],
         }),
-      ).toEqual({ error: "INVALID_REQUEST" });
+      ).toMatchObject({ error: "INVALID_REQUEST" });
 
       expect(await emailClient.gatherings.cancel({ session: host.session, gathering: created.gathering })).toEqual({});
       expect(
@@ -1483,7 +1555,7 @@ describe("live occupancy HTTP readback", () => {
           token: created.token,
           recipients: [{ name: "Alice", email: "alice@mit.edu" }],
         }),
-      ).toEqual({ error: "CONFLICT" });
+      ).toMatchObject({ error: "CONFLICT" });
 
       const controller = new AbortController();
       controller.abort();
@@ -1505,6 +1577,463 @@ describe("live occupancy HTTP readback", () => {
         process.env.BREVO_API_KEY = previousBrevoKey;
       }
       emailServer.stop(true);
+    }
+  });
+});
+
+describe("InviteEmailPanel accessibility", () => {
+  test("renders prominent .invite-email-toggle with icon, title, subtitle, and built bundle styles", () => {
+    const vueSource = readFileSync(path.join(process.cwd(), "web/components/InviteEmailPanel.vue"), "utf8");
+    expect(vueSource).toContain('class="invite-email-toggle"');
+    expect(vueSource).toContain("Email personalized invites");
+    expect(vueSource).toContain("Hide email invites");
+    expect(vueSource).toContain('class="invite-email-toggle-icon"');
+    expect(vueSource).toContain('class="invite-email-toggle-main"');
+
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const assetFiles = readdirSync(assetsDir);
+    const jsAssets = assetFiles.filter((file) => file.endsWith(".js"));
+    const cssAssets = assetFiles.filter((file) => file.endsWith(".css"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    expect(cssAssets.length).toBeGreaterThan(0);
+
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+    const bundledCss = cssAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+
+    expect(bundledJs).toContain("Email personalized invites");
+    expect(bundledJs).toContain("invite-email-toggle");
+    expect(bundledCss).toContain(".invite-email-toggle");
+    expect(bundledCss).toContain(".invite-email-toggle-main");
+    expect(bundledCss).toContain(".invite-email-toggle-icon");
+  });
+});
+
+describe("Dining hall links and copy", () => {
+  test("uses Café Bon Appétit hours and per-hall menu URLs, and removes redundant swipe helper text", () => {
+    expect(DINING_HOURS_URL).toBe("https://mit.cafebonappetit.com/#cafe-hours");
+
+    const menusByName = Object.fromEntries(DINING_HALLS.map((hall) => [hall.name, hall.menuUrl]));
+    expect(menusByName).toEqual({
+      "Baker House": "https://mit.cafebonappetit.com/cafe/baker/",
+      "Maseeh Hall": "https://mit.cafebonappetit.com/cafe/the-howard-dining-hall-at-maseeh/",
+      "New Vassar": "https://mit.cafebonappetit.com/cafe/new-vassar/",
+      "Next House": "https://mit.cafebonappetit.com/cafe/next/",
+      "Simmons Hall": "https://mit.cafebonappetit.com/cafe/simmons/",
+    });
+
+    for (const hall of DINING_HALLS) {
+      expect(hall.menuUrl).toMatch(/^https:\/\/mit\.cafebonappetit\.com\/cafe\/.+\/$/);
+    }
+
+    const removedCopy = "Guests see this on the invite before they take a seat.";
+    const hostFlowSource = readFileSync(path.join(process.cwd(), "web/components/HostFlowView.vue"), "utf8");
+    expect(hostFlowSource).not.toContain(removedCopy);
+
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const jsAssets = readdirSync(assetsDir).filter((file) => file.endsWith(".js"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+    expect(bundledJs).not.toContain(removedCopy);
+    expect(bundledJs).toContain("https://mit.cafebonappetit.com/#cafe-hours");
+    expect(bundledJs).toContain("https://mit.cafebonappetit.com/cafe/baker/");
+  });
+});
+
+describe("Notification settings and RSVP reminder toggle", () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 60 * 60_000).toISOString();
+
+  test("renders SettingsView, navigation links, and InviteEmailPanel RSVP toggle in source and built bundle", () => {
+    const settingsVue = readFileSync(path.join(process.cwd(), "web/components/SettingsView.vue"), "utf8");
+    expect(settingsVue).toContain("Notification settings");
+    expect(settingsVue).toContain("Preferred name (optional)");
+    expect(settingsVue).toContain("Shown on tables as:");
+    expect(settingsVue).toContain("Table status update emails");
+    expect(settingsVue).toContain("Upcoming &amp; RSVP reminders");
+    expect(settingsVue).not.toContain("Default 24h RSVP reminders for tables you host");
+    expect(settingsVue).not.toContain("defaultRsvpRemindersEnabled");
+    expect(settingsVue).toContain('class="settings-row"');
+    expect(settingsVue).toContain('class="settings-row-text"');
+
+    const invitePanelVue = readFileSync(path.join(process.cwd(), "web/components/InviteEmailPanel.vue"), "utf8");
+    expect(invitePanelVue).toContain('class="rsvp-reminder-row"');
+    expect(invitePanelVue).toContain("Send 24h RSVP reminders");
+
+    const homeVue = readFileSync(path.join(process.cwd(), "web/components/HomeView.vue"), "utf8");
+    expect(homeVue).toContain('to="/settings"');
+    expect(homeVue).toContain("client.api.settings.me");
+    expect(homeVue).toContain("Manage settings");
+    expect(homeVue.indexOf("<strong>Settings</strong>")).toBeGreaterThan(
+      homeVue.indexOf("<strong>Dining profile</strong>"),
+    );
+    const yourTablesSection = homeVue.slice(homeVue.indexOf("Your tables"), homeVue.indexOf("Dining profile"));
+    expect(yourTablesSection).not.toContain('to="/settings"');
+
+    const mainCss = readFileSync(path.join(process.cwd(), "web/styles/main.css"), "utf8");
+    expect(mainCss).toContain("--sage:");
+    expect(mainCss).toContain("--sage-wash:");
+
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const assetFiles = readdirSync(assetsDir);
+    const jsAssets = assetFiles.filter((file) => file.endsWith(".js"));
+    const cssAssets = assetFiles.filter((file) => file.endsWith(".css"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    expect(cssAssets.length).toBeGreaterThan(0);
+
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+    const bundledCss = cssAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+
+    expect(bundledJs).toContain("Notification settings");
+    expect(bundledJs).toContain("Preferred name (optional)");
+    expect(bundledJs).toContain("Manage settings");
+    expect(bundledJs).toContain("Send 24h RSVP reminders");
+    expect(bundledCss).toContain("--sage-wash");
+    expect(bundledCss).toContain(".success");
+    expect(bundledCss).toContain(".settings-row");
+    expect(bundledCss).toContain(".settings-row-text");
+    expect(bundledCss).toContain(".rsvp-reminder-row");
+  });
+
+  test("serves GET /settings SPA HTML and supports /api/settings/me, /api/settings/save, and /api/tables/set-rsvp-reminders", async () => {
+    const db = await testDatabase();
+    const server = startHost({
+      hostname: "127.0.0.1",
+      port: 0,
+      database: db,
+    });
+    const apiClient = createHttpClient<AppWireHttp>({ baseUrl: `http://127.0.0.1:${server.port}/` });
+
+    try {
+      const spaResponse = await fetch(`http://127.0.0.1:${server.port}/settings`);
+      expect(spaResponse.status).toBe(200);
+      const spaHtml = await spaResponse.text();
+      expect(spaHtml).toContain("<div id=\"app\"></div>");
+
+      const signInUser = async (email: string) => {
+        const { user } = await new AuthenticatingConcept(db).authenticate({
+          externalId: email,
+          email,
+          name: email.split("@")[0],
+        });
+        const { session } = await new SessioningConcept(db).start({
+          subject: user,
+          lifetime: 60 * 60_000,
+          now: new Date(),
+        });
+        return { user, session };
+      };
+
+      const host = await signInUser("settings-host@mit.edu");
+      const outsider = await signInUser("settings-outsider@mit.edu");
+
+      // Defaults when no settings have been saved yet.
+      expect(await apiClient.api.settings.me({ session: host.session })).toEqual({
+        email: "settings-host@mit.edu",
+        accountName: "settings-host",
+        displayName: "settings-host",
+        preferredName: null,
+        statusUpdatesEnabled: true,
+        remindersEnabled: true,
+      });
+
+      // Unauthorized on bad session.
+      expect(await apiClient.api.settings.me({ session: "invalid-session" })).toMatchObject({
+        error: "UNAUTHORIZED",
+      });
+
+      // Save updated preferences and preferredName, and verify persistence and sync with /api/profiles/me.
+      expect(
+        await apiClient.api.settings.save({
+          session: host.session,
+          preferredName: "Chef Host",
+          statusUpdatesEnabled: false,
+          remindersEnabled: true,
+        }),
+      ).toEqual({
+        saved: true,
+        preferredName: "Chef Host",
+        statusUpdatesEnabled: false,
+        remindersEnabled: true,
+      });
+
+      expect(await apiClient.api.settings.me({ session: host.session })).toEqual({
+        email: "settings-host@mit.edu",
+        accountName: "settings-host",
+        displayName: "Chef Host",
+        preferredName: "Chef Host",
+        statusUpdatesEnabled: false,
+        remindersEnabled: true,
+      });
+
+      const profileAfterSettingsSave = await apiClient.api.profiles.me({ session: host.session });
+      if ("error" in profileAfterSettingsSave) throw new Error(profileAfterSettingsSave.error);
+      expect(profileAfterSettingsSave.preferredName).toBe("Chef Host");
+      expect(profileAfterSettingsSave.displayName).toBe("Chef Host");
+
+      // Creating a table defaults rsvpRemindersEnabled to true when omitted.
+      const created = await apiClient.api.tables.create({
+        session: host.session,
+        title: "Settings Dinner",
+        area: "Kendall Square",
+        cutoffTime: hoursFromNow(24),
+        startTime: hoursFromNow(48),
+        endTime: hoursFromNow(50),
+        capacity: 4,
+      });
+      if ("error" in created) throw new Error(created.error);
+
+      const initialView = await apiClient.api.tables.view({ token: created.token });
+      if ("error" in initialView) throw new Error(initialView.error);
+      expect(initialView.rsvpRemindersEnabled).toBe(true);
+
+      // Host can toggle per-table RSVP reminders off and back on.
+      expect(
+        await apiClient.api.tables["set-rsvp-reminders"]({
+          session: host.session,
+          gathering: created.gathering,
+          rsvpRemindersEnabled: false,
+        }),
+      ).toEqual({
+        saved: true,
+        rsvpRemindersEnabled: false,
+      });
+
+      const updatedView = await apiClient.api.tables.view({ token: created.token });
+      if ("error" in updatedView) throw new Error(updatedView.error);
+      expect(updatedView.rsvpRemindersEnabled).toBe(false);
+
+      // Non-host cannot toggle per-table RSVP reminders.
+      expect(
+        await apiClient.api.tables["set-rsvp-reminders"]({
+          session: outsider.session,
+          gathering: created.gathering,
+          rsvpRemindersEnabled: false,
+        }),
+      ).toMatchObject({ error: "NOT_FOUND" });
+
+      // Cancelled table cannot have RSVP reminders toggled.
+      expect(await apiClient.gatherings.cancel({ session: host.session, gathering: created.gathering })).toEqual({});
+      expect(
+        await apiClient.api.tables["set-rsvp-reminders"]({
+          session: host.session,
+          gathering: created.gathering,
+          rsvpRemindersEnabled: false,
+        }),
+      ).toMatchObject({ error: "CONFLICT" });
+
+      // Transport fault (ABORTED) on settings.me.
+      const controller = new AbortController();
+      controller.abort();
+      const aborted = await apiClient.api.settings.me({ session: host.session }, { signal: controller.signal });
+      expect("error" in aborted).toBe(true);
+      if ("error" in aborted) {
+        expect(aborted.error).toBe("ABORTED");
+      }
+    } finally {
+      server.stop(true);
+    }
+  });
+});
+
+describe("Host edit event details", () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 60 * 60_000).toISOString();
+
+  test("renders Edit details UI in TableView.vue and built web/dist bundle", () => {
+    const tableVue = readFileSync(path.join(process.cwd(), "web/components/TableView.vue"), "utf8");
+    expect(tableVue).toContain("Edit details");
+    expect(tableVue).toContain("editingDetails");
+    expect(tableVue).toContain('update-details');
+    expect(tableVue).toContain("Details updated. Seated guests have been notified.");
+    expect(tableVue).toContain("Confirmed venue (optional)");
+
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const jsAssets = readdirSync(assetsDir).filter((file) => file.endsWith(".js"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+
+    expect(bundledJs).toContain("Edit details");
+    expect(bundledJs).toContain("Details updated. Seated guests have been notified.");
+    expect(bundledJs).toContain("update-details");
+    expect(bundledJs).toContain("Confirmed venue (optional)");
+  });
+
+  test("supports client.api.tables['update-details'] success, refusals, and transport abort over HTTP", async () => {
+    const db = await testDatabase();
+    const server = startHost({
+      hostname: "127.0.0.1",
+      port: 0,
+      database: db,
+    });
+    const apiClient = createHttpClient<AppWireHttp>({ baseUrl: `http://127.0.0.1:${server.port}/` });
+
+    try {
+      const signInUser = async (email: string) => {
+        const { user } = await new AuthenticatingConcept(db).authenticate({
+          externalId: email,
+          email,
+          name: email.split("@")[0],
+        });
+        const { session } = await new SessioningConcept(db).start({
+          subject: user,
+          lifetime: 60 * 60_000,
+          now: new Date(),
+        });
+        return { user, session };
+      };
+
+      const host = await signInUser("edit-host@mit.edu");
+      const outsider = await signInUser("edit-outsider@mit.edu");
+
+      const created = await apiClient.api.tables.create({
+        session: host.session,
+        title: "Initial Dinner",
+        area: "Kendall Square",
+        cutoffTime: hoursFromNow(24),
+        startTime: hoursFromNow(48),
+        endTime: hoursFromNow(50),
+        capacity: 4,
+      });
+      if ("error" in created) throw new Error(created.error);
+
+      const nextCutoff = hoursFromNow(20);
+      const nextStart = hoursFromNow(46);
+      const nextEnd = hoursFromNow(49);
+
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "Updated Ramen Night",
+          area: "Central Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+          confirmedVenue: "Yume Wo Katare",
+          details: "Cash only, bring friends!",
+        }),
+      ).toEqual({ saved: true });
+
+      const updatedView = await apiClient.gatherings.view({
+        session: host.session,
+        gathering: created.gathering,
+      });
+      if ("error" in updatedView) throw new Error(updatedView.error);
+      expect(updatedView.title).toBe("Updated Ramen Night");
+      expect(updatedView.area).toBe("Central Square");
+      expect(updatedView.confirmedVenue).toBe("Yume Wo Katare");
+      expect(updatedView.details).toBe("Cash only, bring friends!");
+      expect(updatedView.startTime).toBe(nextStart);
+      expect(updatedView.endTime).toBe(nextEnd);
+      expect(updatedView.cutoffTime).toBe(nextCutoff);
+
+      // Clearing optional fields by omitting them (undefined) works.
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "Updated Ramen Night",
+          area: "Central Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+          confirmedVenue: undefined,
+          details: undefined,
+        }),
+      ).toEqual({ saved: true });
+
+      const clearedView = await apiClient.gatherings.view({
+        session: host.session,
+        gathering: created.gathering,
+      });
+      if ("error" in clearedView) throw new Error(clearedView.error);
+      expect(clearedView.confirmedVenue).toBeUndefined();
+      expect(clearedView.details).toBeUndefined();
+
+      // UNAUTHORIZED on invalid session.
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: "invalid-session",
+          gathering: created.gathering,
+          title: "Bad Session",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "UNAUTHORIZED" });
+
+      // NOT_FOUND when non-host attempts to update.
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: outsider.session,
+          gathering: created.gathering,
+          title: "Hijacked",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "NOT_FOUND" });
+
+      // INVALID_REQUEST on blank title or invalid schedule.
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "   ",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "INVALID_REQUEST" });
+
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "Bad Schedule",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextStart,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "INVALID_REQUEST" });
+
+      // CONFLICT when table is cancelled.
+      expect(await apiClient.gatherings.cancel({ session: host.session, gathering: created.gathering })).toEqual({});
+      expect(
+        await apiClient.api.tables["update-details"]({
+          session: host.session,
+          gathering: created.gathering,
+          title: "Cancelled Edit",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        }),
+      ).toMatchObject({ error: "CONFLICT" });
+
+      // Transport fault (ABORTED).
+      const controller = new AbortController();
+      controller.abort();
+      const aborted = await apiClient.api.tables["update-details"](
+        {
+          session: host.session,
+          gathering: created.gathering,
+          title: "Aborted Edit",
+          area: "Kendall Square",
+          startTime: nextStart,
+          endTime: nextEnd,
+          cutoffTime: nextCutoff,
+        },
+        { signal: controller.signal },
+      );
+      expect("error" in aborted).toBe(true);
+      if ("error" in aborted) {
+        expect(aborted.error).toBe("ABORTED");
+      }
+    } finally {
+      server.stop(true);
     }
   });
 });

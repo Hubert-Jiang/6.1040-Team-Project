@@ -1,3 +1,18 @@
+<script lang="ts">
+export const CUISINE_PRESETS = [
+  "American",
+  "Chinese",
+  "Indian",
+  "Italian",
+  "Japanese",
+  "Korean",
+  "Mediterranean",
+  "Mexican",
+  "Thai",
+  "Vietnamese",
+] as const;
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -44,6 +59,7 @@ const rawReturnTo = computed(() => (typeof route.query.returnTo === "string" ? r
 const hasReturnTo = computed(() => rawReturnTo.value.length > 0);
 const backTo = computed(() => (hasReturnTo.value ? sanitizeRedirect(rawReturnTo.value) : "/"));
 const backLabel = computed(() => (hasReturnTo.value ? "Back" : "Your tables"));
+const settingsReturnTo = computed(() => `/settings?returnTo=${encodeURIComponent(route.fullPath)}`);
 
 const displayNamePreview = computed(
   () => form.preferredName.trim() || accountName.value?.trim() || accountEmail.value || authState.user?.name || authState.user?.email || "",
@@ -118,6 +134,31 @@ function toggleBudget(value: BudgetPreference) {
   }
 }
 
+const customCuisines = computed(() =>
+  form.cuisines
+    .map((cuisine, index) => ({ cuisine, index }))
+    .filter(({ cuisine }) => !CUISINE_PRESETS.some((preset) => preset.toLowerCase() === cuisine.toLowerCase())),
+);
+
+function isPresetSelected(preset: string): boolean {
+  return form.cuisines.some((cuisine) => cuisine.toLowerCase() === preset.toLowerCase());
+}
+
+function toggleCuisinePreset(preset: string) {
+  const index = form.cuisines.findIndex((cuisine) => cuisine.toLowerCase() === preset.toLowerCase());
+  if (index >= 0) {
+    form.cuisines.splice(index, 1);
+    errorMessage.value = "";
+    return;
+  }
+  if (form.cuisines.length >= 20) {
+    errorMessage.value = "You can add up to 20 cuisine preferences.";
+    return;
+  }
+  errorMessage.value = "";
+  form.cuisines.push(preset);
+}
+
 async function startAddingCuisine() {
   addingCuisine.value = true;
   await nextTick();
@@ -140,12 +181,15 @@ function commitCuisineInput(): boolean {
     errorMessage.value = "Each cuisine preference must be 50 characters or fewer.";
     return false;
   }
-  if (!form.cuisines.includes(trimmed)) {
+  const presetMatch = CUISINE_PRESETS.find((preset) => preset.toLowerCase() === trimmed.toLowerCase());
+  const canonical = presetMatch ?? trimmed;
+  const alreadyPresent = form.cuisines.some((cuisine) => cuisine.toLowerCase() === canonical.toLowerCase());
+  if (!alreadyPresent) {
     if (form.cuisines.length >= 20) {
       errorMessage.value = "You can add up to 20 cuisine preferences.";
       return false;
     }
-    form.cuisines.push(trimmed);
+    form.cuisines.push(canonical);
   }
   errorMessage.value = "";
   newCuisine.value = "";
@@ -325,17 +369,27 @@ async function signOut() {
           <div class="field">
             <span>Cuisine preferences (optional)</span>
             <div class="chip-group">
+              <button
+                v-for="preset in CUISINE_PRESETS"
+                :key="preset"
+                type="button"
+                :class="['chip', { selected: isPresetSelected(preset) }]"
+                :aria-pressed="isPresetSelected(preset)"
+                @click="toggleCuisinePreset(preset)"
+              >
+                {{ preset }}
+              </button>
               <span
-                v-for="(cuisine, index) in form.cuisines"
-                :key="cuisine"
+                v-for="item in customCuisines"
+                :key="item.cuisine"
                 class="chip selected chip-tag"
               >
-                <span>{{ cuisine }}</span>
+                <span>{{ item.cuisine }}</span>
                 <button
                   type="button"
                   class="chip-remove"
-                  :aria-label="`Remove ${cuisine}`"
-                  @click="removeCuisine(index)"
+                  :aria-label="`Remove ${item.cuisine}`"
+                  @click="removeCuisine(item.index)"
                 >
                   ×
                 </button>
@@ -391,6 +445,7 @@ async function signOut() {
 
     <p v-if="authState.user" class="muted small">
       Signed in as {{ authState.user.email }} ·
+      <RouterLink :to="settingsReturnTo" class="link-btn">Settings</RouterLink> ·
       <button type="button" class="link-btn" @click="signOut">Sign out</button>
     </p>
   </main>

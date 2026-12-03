@@ -9,10 +9,11 @@ import pollingSpec from "@design/concepts/Polling.md" with { type: "text" };
 import profilingSpec from "@design/concepts/Profiling.md" with { type: "text" };
 import reservingSpec from "@design/concepts/Reserving.md" with { type: "text" };
 import sessioningSpec from "@design/concepts/Sessioning.md" with { type: "text" };
+import settingSpec from "@design/concepts/Setting.md" with { type: "text" };
 import { buildPetrockAuthorizationUrl, type PetrockClient } from "./auth/petrock.ts";
 import { searchVenues, type Venue } from "./venues/places.ts";
 import { geminiFromEnv } from "./venues/model.ts";
-import { cleanDiners, type Diner, groupQueries, rankVenues } from "./venues/queries.ts";
+import { cleanDiners, type Diner, filterFreshCandidates, groupQueries, rankVenues } from "./venues/queries.ts";
 import {
   AuthenticatingConcept,
   EmailConflict,
@@ -25,6 +26,8 @@ import {
   CannotBook,
   CannotCancel as CannotCancelGathering,
   CannotConfirm,
+  CannotEditDetails,
+  CannotSetRsvpReminders,
   CannotSetVenue,
   HostingConcept,
   HostLimitReached,
@@ -55,6 +58,7 @@ import {
   SpotsAvailable,
 } from "./concepts/Reserving.ts";
 import { InvalidSessionLifetime, SessioningConcept, UnknownSession } from "./concepts/Sessioning.ts";
+import { InvalidSettings, SettingConcept } from "./concepts/Setting.ts";
 import type { EmailClient } from "./email/brevo.ts";
 
 export type MongoFloorContext = { database: Db; petrock?: PetrockClient; emailClient?: EmailClient; publicOrigin?: string };
@@ -122,6 +126,8 @@ const hosting = registerConcept({
     NOT_HOST: NotHost,
     CANNOT_CONFIRM: CannotConfirm,
     CANNOT_SET_VENUE: CannotSetVenue,
+    CANNOT_SET_RSVP_REMINDERS: CannotSetRsvpReminders,
+    CANNOT_EDIT_DETAILS: CannotEditDetails,
     CANNOT_BOOK: CannotBook,
     CANNOT_CANCEL: CannotCancelGathering,
   },
@@ -201,6 +207,15 @@ const notifying = registerConcept({
   },
 });
 
+const setting = registerConcept({
+  class: SettingConcept,
+  spec: settingSpec,
+  refusals: {
+    INVALID_SETTINGS: InvalidSettings,
+  },
+  floors: { mongo: ({ database }: MongoFloorContext, name: string) => new SettingConcept(database, name) },
+});
+
 // each concept is registered above and listed here once
 export const applicationConceptSet = conceptSet(
   {
@@ -213,6 +228,7 @@ export const applicationConceptSet = conceptSet(
     Profiling: profiling,
     Polling: polling,
     Notifying: notifying,
+    Setting: setting,
   },
   {
     now: (_input: Record<string, never>) => new Date(),
@@ -270,15 +286,27 @@ export const applicationConceptSet = conceptSet(
     // a language model writes restaurant searches that suit the group, Google runs them, and the model picks the best
     // few with a reason each. without GEMINI_API_KEY, or when the model fails, a fixed rule writes the searches and the
     // places come back in search order
-    suggestVenues: async ({ title, area, diners }: { title: string; area: string; diners?: Diner[] | null }) => {
+    suggestVenues: async ({
+      title,
+      area,
+      diners,
+      existingOptions,
+    }: {
+      title: string;
+      area: string;
+      diners?: Diner[] | null;
+      existingOptions?: string[] | null;
+    }) => {
       const ask = geminiFromEnv();
       const group = cleanDiners(diners);
-      const queries = await groupQueries(group, { title, area }, ask);
+      const existing = Array.isArray(existingOptions) ? existingOptions : [];
+      const queries = await groupQueries(group, { title, area, existingOptions: existing }, ask);
       const found = await Promise.all(queries.map((query) => searchVenues({ query, area })));
-      // the top few of each search, so one search doesn't crowd out the others, with repeats dropped
+      // the top few of each search, so one search doesn't crowd out the others, with repeats and existing poll options dropped
       const candidates = new Map<string, Venue>();
       for (const venue of found.flatMap((list) => list.slice(0, ask ? 4 : 2))) candidates.set(venue.id, venue);
-      const venues = await rankVenues(group, { title, area }, [...candidates.values()], ask);
+      const freshCandidates = filterFreshCandidates([...candidates.values()], existing);
+      const venues = await rankVenues(group, { title, area, existingOptions: existing }, freshCandidates, ask);
       return { queries, venues };
     },
     canRemovePollOption: ({ hosting, proposedBy, viewer }: { hosting: boolean; proposedBy: string; viewer: string }) =>
@@ -286,6 +314,7 @@ export const applicationConceptSet = conceptSet(
     isInviteSendableStatus: ({ status }: { status: string }) => status === "OPEN" || status === "CONFIRMED",
     buildInvitePath: ({ token }: { token: string }) => (token ? `/invite/${token}` : null),
     matchesScope: ({ a, b }: { a: string; b: string }) => a === b,
+    isSupplied: ({ value }: { value?: string | null }) => typeof value === "string",
   },
 );
 

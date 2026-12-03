@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import DiningHallInfo from "./DiningHallInfo.vue";
+import { diningHallNamed } from "../dining-halls.ts";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { openTableUrl } from "../../src/venues/opentable.ts";
 import { authState, client, getStoredSession, logoutCurrentSession, setStoredSession } from "../auth-client.ts";
 import { calendarHref, googleCalendarHref } from "../commitment.ts";
 import { createLiveRefresher } from "../live-refresh.ts";
+import { renderQrSvgData } from "../qr.ts";
 import HostSteps from "./HostSteps.vue";
 import InviteEmailPanel from "./InviteEmailPanel.vue";
 import TablePoll, {
@@ -24,10 +27,12 @@ interface Table {
   cutoffTime: string;
   details?: string;
   confirmedVenue?: string;
+  swipes?: string | null;
   capacity: number;
   reservedCount: number;
   waitlistCount: number;
   locked: boolean;
+  rsvpRemindersEnabled?: boolean;
 }
 
 interface LinkRow {
@@ -63,13 +68,31 @@ let loadGeneration = 0;
 
 const isActiveTable = (status: string) => status === "OPEN" || status === "CONFIRMED" || status === "BOOKED";
 const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(route.fullPath)}`);
+const settingsReturnTo = computed(() => `/settings?returnTo=${encodeURIComponent(route.fullPath)}`);
+const rsvpBusy = ref(false);
+const rsvpError = ref("");
+const editingDetails = ref(false);
+const editBusy = ref(false);
+const editError = ref("");
+const detailsUpdatedMessage = ref("");
+const editForm = ref({
+  title: "",
+  area: "",
+  startTime: "",
+  endTime: "",
+  cutoffTime: "",
+  confirmedVenue: "",
+  details: "",
+});
 
 const links = ref<LinkRow[]>([]);
 const newLabel = ref("");
 const copied = ref("");
+const qrLink = ref<string | null>(null);
 const togglingLink = ref<string | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 const shareUrl = (token: string) => `${window.location.origin}/invite/${token}`;
+const activeQr = computed(() => (qrLink.value ? renderQrSvgData(shareUrl(qrLink.value)) : null));
 
 const canAcceptGuests = computed(() =>
   Boolean(table.value && ["OPEN", "CONFIRMED"].includes(table.value.status) && !table.value.locked),
@@ -80,7 +103,7 @@ const hostName = computed(
   () => roster.value?.host?.name || authState.user?.name || authState.user?.email || "Your host",
 );
 const showHostCalendarLinks = computed(() =>
-  Boolean(table.value && (table.value.status === "CONFIRMED" || table.value.status === "BOOKED")),
+  Boolean(table.value && isActiveTable(table.value.status)),
 );
 const calendarLink = computed(() =>
   table.value && showHostCalendarLinks.value
@@ -190,6 +213,14 @@ async function loadLinks(generation = loadGeneration) {
     return;
   }
   links.value = listed.shared.links as LinkRow[];
+  const firstActive = activeLinks.value[0];
+  if (firstActive && table.value) {
+    const view = await client.api.tables.view({ token: firstActive.token });
+    if (generation !== loadGeneration || tableId.value !== currentId) return;
+    if (!("error" in view) && table.value) {
+      table.value.rsvpRemindersEnabled = view.rsvpRemindersEnabled;
+    }
+  }
 }
 
 async function addLink() {
@@ -251,12 +282,19 @@ async function toggleLink(link: LinkRow) {
       if (link.active && copied.value === link.token) {
         clearCopied();
       }
+      if (link.active && qrLink.value === link.token) {
+        qrLink.value = null;
+      }
     }
     await loadLinks();
   } finally {
     togglingLink.value = null;
     actionInFlight.value = false;
   }
+}
+
+function toggleQr(token: string) {
+  qrLink.value = qrLink.value === token ? null : token;
 }
 
 async function copy(token: string) {
@@ -276,6 +314,127 @@ async function copy(token: string) {
     }
     copiedTimer = null;
   }, 2000);
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function toLocalDatetimeInput(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function openEditDetails() {
+  if (!table.value || !isActiveTable(table.value.status)) return;
+  editError.value = "";
+  detailsUpdatedMessage.value = "";
+  editForm.value = {
+    title: table.value.title,
+    area: table.value.area,
+    startTime: toLocalDatetimeInput(table.value.startTime),
+    endTime: toLocalDatetimeInput(table.value.endTime),
+    cutoffTime: toLocalDatetimeInput(table.value.cutoffTime),
+    confirmedVenue: table.value.confirmedVenue ?? "",
+    details: table.value.details ?? "",
+  };
+  editingDetails.value = true;
+}
+
+function cancelEditDetails() {
+  editingDetails.value = false;
+  editError.value = "";
+}
+
+async function saveDetails() {
+  if (editBusy.value || !table.value) return;
+  const title = editForm.value.title.trim();
+  const area = editForm.value.area.trim();
+  const confirmedVenue = editForm.value.confirmedVenue.trim();
+  const details = editForm.value.details.trim();
+
+  if (!title || !area) {
+    editError.value = "Title and area are required.";
+    return;
+  }
+  if (title.length > 100 || area.length > 100 || confirmedVenue.length > 100) {
+    editError.value = "Title, area, and confirmed venue must be 100 characters or fewer.";
+    return;
+  }
+  if (details.length > 300) {
+    editError.value = "Details must be 300 characters or fewer.";
+    return;
+  }
+
+  const startDate = new Date(editForm.value.startTime);
+  const endDate = new Date(editForm.value.endTime);
+  const cutoffDate = new Date(editForm.value.cutoffTime);
+  if (
+    !editForm.value.startTime ||
+    !editForm.value.endTime ||
+    !editForm.value.cutoffTime ||
+    Number.isNaN(startDate.getTime()) ||
+    Number.isNaN(endDate.getTime()) ||
+    Number.isNaN(cutoffDate.getTime())
+  ) {
+    editError.value = "Please enter valid start, end, and RSVP cutoff times.";
+    return;
+  }
+  if (cutoffDate.getTime() > startDate.getTime() || startDate.getTime() >= endDate.getTime()) {
+    editError.value = "RSVP cutoff must be on or before start time, and start time must be before end time.";
+    return;
+  }
+  if (endDate.getTime() <= Date.now()) {
+    editError.value = "End time must be in the future.";
+    return;
+  }
+
+  editBusy.value = true;
+  editError.value = "";
+  detailsUpdatedMessage.value = "";
+  try {
+    const result = await client.api.tables["update-details"]({
+      session: getStoredSession() ?? "",
+      gathering: tableId.value,
+      title,
+      area,
+      startTime: startDate.toISOString(),
+      endTime: endDate.toISOString(),
+      cutoffTime: cutoffDate.toISOString(),
+      confirmedVenue: confirmedVenue || undefined,
+      details: details || undefined,
+    });
+    if ("error" in result) {
+      if (result.error === "UNAUTHORIZED") {
+        await handleUnauthorized();
+        return;
+      }
+      if (result.error === "CONFLICT") {
+        editError.value = "Details can only be edited on an open, confirmed, or booked gathering.";
+      } else if (result.error === "NOT_FOUND") {
+        editError.value = "Only the host can update this table's details.";
+      } else if (result.error === "INVALID_REQUEST") {
+        editError.value =
+          "Check your event details and schedule: title and area are required, and RSVP cutoff must be on or before start time, which must be before a future end time.";
+      } else if (result.error === "TIMEOUT") {
+        editError.value = "Updating details timed out. Please try again.";
+      } else if (result.error === "ABORTED") {
+        editError.value = "Updating details was cancelled.";
+      } else {
+        editError.value = "Could not update details. Please try again.";
+      }
+      return;
+    }
+    editingDetails.value = false;
+    detailsUpdatedMessage.value = "Details updated. Seated guests have been notified.";
+    await load();
+    if (table.value && isActiveTable(table.value.status)) {
+      await Promise.all([loadLinks(loadGeneration), loadRoster({ background: true }), loadPoll({ background: true })]);
+    }
+  } finally {
+    editBusy.value = false;
+  }
 }
 
 function formatSchedule(startIso: string, endIso: string): string {
@@ -307,7 +466,7 @@ function formatCutoff(iso: string): string {
 
 // the party is the guests with a spot plus the host
 const bookingUrl = computed(() =>
-  table.value?.confirmedVenue
+  table.value?.confirmedVenue && !diningHallNamed(table.value.confirmedVenue)
     ? openTableUrl({ venue: table.value.confirmedVenue, partySize: table.value.reservedCount + 1, time: new Date(table.value.startTime) })
     : "",
 );
@@ -339,7 +498,10 @@ async function load(options: { background?: boolean } = {}) {
     }
   } else {
     loadError.value = "";
-    table.value = result;
+    table.value = {
+      ...result,
+      rsvpRemindersEnabled: table.value?.rsvpRemindersEnabled,
+    };
   }
   loaded.value = true;
 }
@@ -516,7 +678,7 @@ async function refreshLive() {
 
 const refresher = createLiveRefresher({
   refresh: refreshLive,
-  isPaused: () => !table.value || actionInFlight.value || pollBusy.value,
+  isPaused: () => !table.value || actionInFlight.value || pollBusy.value || editingDetails.value,
 });
 
 async function consumeCreatedQueryFlag() {
@@ -545,6 +707,11 @@ async function initForTable() {
   pollBusy.value = false;
   showVenueEntry.value = false;
   bookedVenue.value = "";
+  editingDetails.value = false;
+  editBusy.value = false;
+  editError.value = "";
+  detailsUpdatedMessage.value = "";
+  qrLink.value = null;
   clearCopied();
   await consumeCreatedQueryFlag();
   await load();
@@ -606,6 +773,42 @@ async function act(action: "confirm" | "book" | "cancel") {
   }
 }
 
+async function toggleRsvpReminders(enabled: boolean) {
+  if (rsvpBusy.value || !table.value) return;
+  rsvpBusy.value = true;
+  rsvpError.value = "";
+  try {
+    const result = await client.api.tables["set-rsvp-reminders"]({
+      session: getStoredSession() ?? "",
+      gathering: tableId.value,
+      rsvpRemindersEnabled: enabled,
+    });
+    if ("error" in result) {
+      if (result.error === "UNAUTHORIZED") {
+        await handleUnauthorized();
+        return;
+      }
+      if (result.error === "CONFLICT") {
+        rsvpError.value = "RSVP reminders can only be updated while the table is open or confirmed.";
+      } else if (result.error === "FORBIDDEN" || result.error === "NOT_FOUND") {
+        rsvpError.value = "Only the host can update RSVP reminder settings.";
+      } else if (result.error === "TIMEOUT") {
+        rsvpError.value = "Updating RSVP reminders timed out. Please try again.";
+      } else if (result.error === "ABORTED") {
+        rsvpError.value = "Updating RSVP reminders was cancelled.";
+      } else {
+        rsvpError.value = "Could not update RSVP reminders. Please try again.";
+      }
+      return;
+    }
+    if (table.value) {
+      table.value.rsvpRemindersEnabled = result.rsvpRemindersEnabled;
+    }
+  } finally {
+    rsvpBusy.value = false;
+  }
+}
+
 async function signOut() {
   refresher.stop();
   await logoutCurrentSession();
@@ -625,11 +828,70 @@ async function signOut() {
             <strong class="title">{{ table.title }}</strong>
             <!-- the tracker below already says open, confirmed or booked -->
             <span v-if="!isActiveTable(table.status)" :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
+            <button
+              v-if="isActiveTable(table.status)"
+              type="button"
+              class="link-btn small"
+              :disabled="editBusy || actionInFlight"
+              @click="editingDetails ? cancelEditDetails() : openEditDetails()"
+            >
+              {{ editingDetails ? "Cancel" : "Edit details" }}
+            </button>
           </div>
           <div class="muted">
             {{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template>
           </div>
         </div>
+
+        <p v-if="detailsUpdatedMessage" class="success small" role="status">{{ detailsUpdatedMessage }}</p>
+
+        <form v-if="editingDetails && isActiveTable(table.status)" class="stack" @submit.prevent="saveDetails">
+          <label class="field">
+            <span>Title</span>
+            <input v-model="editForm.title" type="text" required maxlength="100" />
+          </label>
+          <label class="field">
+            <span>Area</span>
+            <input v-model="editForm.area" type="text" required maxlength="100" />
+          </label>
+          <label class="field">
+            <span>Starts</span>
+            <input v-model="editForm.startTime" type="datetime-local" required />
+          </label>
+          <label class="field">
+            <span>Ends</span>
+            <input v-model="editForm.endTime" type="datetime-local" required />
+          </label>
+          <label class="field">
+            <span>RSVP cutoff</span>
+            <input v-model="editForm.cutoffTime" type="datetime-local" required />
+          </label>
+          <label class="field">
+            <span>Confirmed venue (optional)</span>
+            <input
+              v-model="editForm.confirmedVenue"
+              type="text"
+              maxlength="100"
+              placeholder="Leave blank if undecided"
+            />
+          </label>
+          <label class="field">
+            <span>Details (optional)</span>
+            <textarea
+              v-model="editForm.details"
+              class="textarea"
+              maxlength="300"
+              placeholder="Dietary notes, vibe, etc."
+            />
+          </label>
+          <p v-if="editError" class="error small" role="alert">{{ editError }}</p>
+          <div class="wizard-actions">
+            <button type="button" class="btn" :disabled="editBusy" @click="cancelEditDetails">Cancel</button>
+            <button type="submit" class="btn btn-primary" :disabled="editBusy">
+              {{ editBusy ? "Saving…" : "Save changes" }}
+            </button>
+          </div>
+        </form>
 
         <div class="muted meta">
           <div>{{ formatSchedule(table.startTime, table.endTime) }}</div>
@@ -650,6 +912,7 @@ async function signOut() {
         </div>
 
         <p v-if="table.details">{{ table.details }}</p>
+        <DiningHallInfo :venue="table.confirmedVenue" :swipes="table.swipes" />
 
         <HostSteps :status="table.status">
           <template v-if="table.status === 'OPEN'">Confirm before RSVPs close, or the table expires.</template>
@@ -813,6 +1076,20 @@ async function signOut() {
                   <span>{{ copied === l.token ? "Copied" : "Copy" }}</span>
                 </button>
                 <button
+                  v-if="l.active"
+                  type="button"
+                  class="copy-btn qr-btn"
+                  :aria-expanded="qrLink === l.token"
+                  :aria-label="`Show QR code for ${l.label || 'Invite link'}`"
+                  @click="toggleQr(l.token)"
+                >
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <path
+                      d="M1 1h6v6H1V1zm1.5 1.5v3h3v-3h-3zM9 1h6v6H9V1zm1.5 1.5v3h3v-3h-3zM1 9h6v6H1V9zm1.5 1.5v3h3v-3h-3zM9 9h2v2H9V9zm4 0h2v2h-2V9zm-2 2h2v2h-2v-2zm-2 2h2v2H9v-2zm4 0h2v2h-2v-2z"
+                    />
+                  </svg>
+                </button>
+                <button
                   type="button"
                   role="switch"
                   :aria-checked="l.active"
@@ -824,6 +1101,22 @@ async function signOut() {
                   <span class="toggle-knob" aria-hidden="true" />
                 </button>
               </span>
+            </div>
+            <div v-if="qrLink === l.token && l.active && activeQr" class="qr-widget">
+              <div class="qr-svg-wrap">
+                <svg
+                  :viewBox="`0 0 ${activeQr.size + 8} ${activeQr.size + 8}`"
+                  role="img"
+                  :aria-label="`QR code for ${l.label || 'Invite link'}`"
+                >
+                  <path :d="activeQr.path" fill="currentColor" />
+                </svg>
+              </div>
+              <div class="qr-widget-meta">
+                <strong>{{ l.label || "Invite link" }}</strong>
+                <span class="muted small">Scan to open invite</span>
+                <button type="button" class="link-btn small" @click="qrLink = null">Close</button>
+              </div>
             </div>
           </li>
         </ul>
@@ -853,7 +1146,7 @@ async function signOut() {
             :disabled="actionInFlight"
             @click="startAddingLink"
           >
-            + Add link for another chat
+            + Create a new link
           </button>
 
           <form v-else class="row" @submit.prevent="addLink">
@@ -885,7 +1178,12 @@ async function signOut() {
           :cutoff-time="table.cutoffTime"
           :details="table.details"
           :host-name="hostName"
+          :rsvp-reminders-enabled="table.rsvpRemindersEnabled"
+          :can-toggle-rsvp-reminders="canAcceptGuests"
+          :rsvp-busy="rsvpBusy"
+          :rsvp-error="rsvpError"
           @sent="loadLinks()"
+          @toggle-rsvp-reminders="toggleRsvpReminders"
           @unauthorized="handleUnauthorized"
         />
       </section>
@@ -895,12 +1193,13 @@ async function signOut() {
       <div v-if="isActiveTable(table.status)" class="col">
       <!-- 3. Location Poll (before TableRoster) -->
       <TablePoll
-        :gathering="table?.gathering"
+        :gathering="tableId"
         :diners="roster ? [roster.host, ...roster.seated] : []"
         :poll="poll"
         :loading="pollLoading"
         :busy="pollBusy"
         :error="pollError"
+        :edit-profile-to="profileReturnTo"
         @add="addPollOption"
         @vote="votePollOption"
         @unvote="unvotePollOption"
@@ -935,6 +1234,7 @@ async function signOut() {
     <p v-if="authState.user" class="muted small">
       Signed in as {{ authState.user.email }} ·
       <RouterLink :to="profileReturnTo" class="link-btn">Dining profile</RouterLink> ·
+      <RouterLink :to="settingsReturnTo" class="link-btn">Settings</RouterLink> ·
       <button type="button" class="link-btn" @click="signOut">Sign out</button>
     </p>
   </main>

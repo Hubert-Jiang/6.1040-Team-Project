@@ -22,6 +22,7 @@ export const appHttpPolicy = httpPolicy({
     NOT_HOST: "NOT_FOUND",
     CANNOT_CONFIRM: "CONFLICT",
     CANNOT_BOOK: "CONFLICT",
+    CANNOT_EDIT_DETAILS: "CONFLICT",
     // viewing and sharing links
     LINK_NOT_FOUND: "NOT_FOUND",
     INVALID_EXPIRY: "INVALID_REQUEST",
@@ -51,5 +52,8 @@ export const appHttpPolicy = httpPolicy({
     // invite emails
     INVALID_INVITE_EMAIL: "INVALID_REQUEST",
     EMAIL_DELIVERY_FAILED: "CONFLICT",
+    // notification settings and RSVP reminder toggle
+    INVALID_SETTINGS: "INVALID_REQUEST",
+    CANNOT_SET_RSVP_REMINDERS: "CONFLICT",
   },
 });

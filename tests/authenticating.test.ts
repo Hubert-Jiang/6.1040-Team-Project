@@ -67,6 +67,44 @@ test("authenticate creates and updates a user by externalId and answers queries"
   ]);
 });
 
+test("_getUserByEmail matches trimmed email case-insensitively and returns exact row shape", async () => {
+  const created = await auth.authenticate({
+    externalId: "alyssa@mit.edu",
+    email: "Alyssa@MIT.EDU",
+    name: "Alyssa P. Hacker",
+    affiliation: "student",
+  });
+
+  const rows = await auth._getUserByEmail({ email: "  ALYSSA@MIT.EDU  " });
+  expect(rows).toEqual([
+    {
+      user: created.user,
+      externalId: "alyssa@mit.edu",
+      domain: "mit.edu",
+      name: "Alyssa P. Hacker",
+      affiliation: "student",
+    },
+  ]);
+  expect("email" in rows[0]).toBe(false);
+
+  // Reflects updated email and omitted optional fields
+  await auth.authenticate({
+    externalId: "alyssa@mit.edu",
+    email: "alyssa@csail.mit.edu",
+  });
+  expect(await auth._getUserByEmail({ email: "alyssa@mit.edu" })).toEqual([]);
+  expect(await auth._getUserByEmail({ email: "ALYSSA@CSAIL.MIT.EDU" })).toEqual([
+    {
+      user: created.user,
+      externalId: "alyssa@mit.edu",
+      domain: "csail.mit.edu",
+    },
+  ]);
+
+  expect(await auth._getUserByEmail({ email: "nobody@mit.edu" })).toEqual([]);
+  expect(await auth._getUserByEmail({ email: "   " })).toEqual([]);
+});
+
 test("authenticate refuses invalid identity and email conflicts across externalIds", async () => {
   await expect(auth.authenticate({ externalId: "", email: "ben@mit.edu" })).rejects.toBeInstanceOf(InvalidIdentity);
   await expect(auth.authenticate({ externalId: "ben", email: "not-an-email" })).rejects.toBeInstanceOf(InvalidIdentity);

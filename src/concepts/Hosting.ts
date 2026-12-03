@@ -6,10 +6,15 @@ export class InvalidDetails extends Error {}
 export class NotHost extends Error {}
 export class CannotConfirm extends Error {}
 export class CannotSetVenue extends Error {}
+export class CannotSetRsvpReminders extends Error {}
+export class CannotEditDetails extends Error {}
 export class CannotBook extends Error {}
 export class CannotCancel extends Error {}
 
 export type GatheringStatus = "OPEN" | "CONFIRMED" | "BOOKED" | "CLOSED" | "CANCELLED";
+
+/** Who pays the dining hall swipe: the host swipes guests in, or each guest brings their own. */
+export type SwipePolicy = "HOST_SWIPES" | "BRING_OWN";
 
 interface GatheringDoc {
   _id: string;
@@ -23,6 +28,8 @@ interface GatheringDoc {
   scope?: string;
   area: string;
   confirmedVenue?: string;
+  swipes?: SwipePolicy;
+  rsvpRemindersEnabled?: boolean;
   // which of the host's active slots this gathering holds, present only while OPEN or CONFIRMED
   slot?: number;
 }
@@ -76,6 +83,8 @@ export class HostingConcept {
     scope?: string;
     area: string;
     confirmedVenue?: string;
+    swipes?: SwipePolicy | null;
+    rsvpRemindersEnabled?: boolean | null;
     now: Date;
   }) {
     const { host, startTime, endTime, cutoffTime, now } = input;
@@ -103,10 +112,21 @@ export class HostingConcept {
     }
 
     // empty optional fields are left off the document, so they read back as absent
-    const gathering: GatheringDoc = { _id: crypto.randomUUID(), host, title, status: "OPEN", startTime, endTime, cutoffTime, area };
+    const gathering: GatheringDoc = {
+      _id: crypto.randomUUID(),
+      host,
+      title,
+      status: "OPEN",
+      startTime,
+      endTime,
+      cutoffTime,
+      area,
+      rsvpRemindersEnabled: input.rsvpRemindersEnabled ?? true,
+    };
     if (details) gathering.details = details;
     if (scope) gathering.scope = scope;
     if (confirmedVenue) gathering.confirmedVenue = confirmedVenue;
+    if (input.swipes) gathering.swipes = input.swipes;
 
     // takes the first free slot; all of them taken means the host is at the limit
     await this.#ready();
@@ -139,6 +159,102 @@ export class HostingConcept {
     }
     if (await this.#move({ _id: gathering, status: { $in: ["OPEN", "CONFIRMED"] } }, { $set: { confirmedVenue: venue } })) return {};
     throw new CannotSetVenue("Venue can only be set on an open or confirmed gathering.");
+  }
+
+  /**
+   * Updates whether 24h RSVP reminders are enabled for an OPEN or CONFIRMED gathering.
+   * Raises NotHost for anyone but its host, and CannotSetRsvpReminders for BOOKED, CLOSED, or CANCELLED gatherings.
+   */
+  async setRsvpReminders({
+    gathering,
+    host,
+    rsvpRemindersEnabled,
+  }: {
+    gathering: string;
+    host: string;
+    rsvpRemindersEnabled: boolean;
+  }) {
+    const updated = await this.#move(
+      { _id: gathering, host, status: { $in: ["OPEN", "CONFIRMED"] } },
+      { $set: { rsvpRemindersEnabled } },
+    );
+    if (updated) return {};
+    if (!(await this.gatherings.findOne({ _id: gathering, host }))) {
+      throw new NotHost("Only the gathering's host can update RSVP reminder settings.");
+    }
+    throw new CannotSetRsvpReminders("RSVP reminder settings can only be updated on an open or confirmed gathering.");
+  }
+
+  /**
+   * Updates editable details of an OPEN, CONFIRMED, or BOOKED gathering.
+   * Raises NotHost for anyone but its host, CannotEditDetails when CLOSED or CANCELLED,
+   * InvalidDetails for empty or oversized text fields, and InvalidSchedule unless cutoffTime <= startTime < endTime and now < endTime.
+   */
+  async updateDetails(input: {
+    gathering: string;
+    host: string;
+    title: string;
+    area: string;
+    startTime: Date;
+    endTime: Date;
+    cutoffTime: Date;
+    confirmedVenue?: string;
+    details?: string;
+    now: Date;
+  }) {
+    const { gathering, host, startTime, endTime, cutoffTime, now } = input;
+    const existing = await this.gatherings.findOne({ _id: gathering, host });
+    if (!existing) {
+      throw new NotHost("Only the gathering's host can update this gathering's details.");
+    }
+    if (existing.status === "CLOSED" || existing.status === "CANCELLED") {
+      throw new CannotEditDetails("Details can only be edited on an open, confirmed, or booked gathering.");
+    }
+
+    const title = input.title.trim();
+    const area = input.area.trim();
+    const confirmedVenue = input.confirmedVenue?.trim();
+    const details = input.details?.trim();
+    if (
+      !title ||
+      !area ||
+      title.length > MAX_SHORT_FIELD_LENGTH ||
+      area.length > MAX_SHORT_FIELD_LENGTH ||
+      (confirmedVenue !== undefined && confirmedVenue.length > MAX_SHORT_FIELD_LENGTH) ||
+      (details !== undefined && details.length > MAX_DETAILS_LENGTH)
+    ) {
+      throw new InvalidDetails(
+        "Gathering title and area must be non-empty, title, area, and confirmedVenue must be at most 100 characters, and details must be at most 300 characters.",
+      );
+    }
+
+    if (!(cutoffTime <= startTime && startTime < endTime && now < endTime)) {
+      throw new InvalidSchedule("Gathering requires a future end time with cutoff <= start < end.");
+    }
+
+    const $set: Partial<GatheringDoc> = { title, area, startTime, endTime, cutoffTime };
+    const $unset: Record<string, ""> = {};
+    if (confirmedVenue) {
+      $set.confirmedVenue = confirmedVenue;
+    } else {
+      $unset.confirmedVenue = "";
+    }
+    if (details) {
+      $set.details = details;
+    } else {
+      $unset.details = "";
+    }
+    const change: UpdateFilter<GatheringDoc> = Object.keys($unset).length > 0 ? { $set, $unset } : { $set };
+
+    const updated = await this.#move(
+      { _id: gathering, host, status: { $in: ["OPEN", "CONFIRMED", "BOOKED"] } },
+      change,
+    );
+    if (updated) return {};
+    if (!(await this.gatherings.findOne({ _id: gathering, host }))) {
+      throw new NotHost("Only the gathering's host can update this gathering's details.");
+    }
+    throw new CannotEditDetails("Details can only be edited on an open, confirmed, or booked gathering.");
   }
 
   /** Marks a CONFIRMED gathering with a venue BOOKED. Raises NotHost for anyone but its host, and CannotBook otherwise. */
@@ -184,8 +300,8 @@ export class HostingConcept {
   async _getDetails({ gathering }: { gathering: string }) {
     const found = await this.gatherings.findOne({ _id: gathering });
     if (!found) return [];
-    const { host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue } = found;
-    return [{ host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue }];
+    const { host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue, swipes, rsvpRemindersEnabled } = found;
+    return [{ host, title, status, startTime, endTime, cutoffTime, details, scope, area, confirmedVenue, swipes, rsvpRemindersEnabled: rsvpRemindersEnabled ?? true }];
   }
 
   /** Returns every gathering of the host in any status, latest start first, so a host can find their tables again. */
@@ -233,7 +349,7 @@ export class HostingConcept {
       })
       .sort({ startTime: 1, _id: 1 })
       .toArray();
-    return rows.map(({ _id, host, title, status, area, confirmedVenue, startTime, endTime, cutoffTime }) => ({
+    return rows.map(({ _id, host, title, status, area, confirmedVenue, startTime, endTime, cutoffTime, rsvpRemindersEnabled }) => ({
       gathering: _id,
       host,
       title,
@@ -243,6 +359,7 @@ export class HostingConcept {
       startTime,
       endTime,
       cutoffTime,
+      rsvpRemindersEnabled: rsvpRemindersEnabled ?? true,
     }));
   }
 }

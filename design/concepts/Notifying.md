@@ -17,7 +17,7 @@ external Scope
 external Sender
   An authenticated user initiating an outbound invite batch.
 
-UpdateKind is CONFIRMED or BOOKED or CANCELLED or EXPIRED or PROMOTED or HOST_CONFIRM_REMINDER or RSVP_REMINDER or HOST_BOOK_REMINDER or EVENT_REMINDER
+UpdateKind is CONFIRMED or BOOKED or CANCELLED or EXPIRED or PROMOTED or DETAILS_UPDATED or HOST_CONFIRM_REMINDER or RSVP_REMINDER or HOST_BOOK_REMINDER or EVENT_REMINDER
 
 opaque RecipientList
   A non-empty list of 1 to 20 `{ name: String, email: String }` recipient pairs.

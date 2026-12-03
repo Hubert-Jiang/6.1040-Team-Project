@@ -27,6 +27,7 @@ Defined in [Authenticating](../design/concepts/Authenticating.md), line 1.
 #### Queries
 
 - `_getUser(user: User) : optional (externalId: String, email: String, domain: String, name?: String, affiliation?: String)`
+- `_getUserByEmail(email: String) : optional (user: User, externalId: String, domain: String, name?: String, affiliation?: String)`
 - `_hasDomain(user: User, domain: String) : one (matches: Flag)`
 
 #### Instances
@@ -39,7 +40,7 @@ Defined in [Hosting](../design/concepts/Hosting.md), line 1.
 
 #### Actions
 
-- `create(host: Host, title: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, now: DateTime) : returns (gathering: Gathering)`
+- `create(host: Host, title: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, swipes?: SwipePolicy, rsvpRemindersEnabled?: Flag, now: DateTime) : returns (gathering: Gathering)`
   - Refuses `INVALID_DETAILS`: Gathering title and area must be non-empty, title, area, scope, and confirmedVenue must be at most 100 characters, and details must be at most 300 characters.
   - Refuses `INVALID_SCHEDULE`: Gathering requires valid future cutoff, start, and end times.
   - Refuses `HOST_LIMIT_REACHED`: You already have the maximum number of active unbooked gatherings.
@@ -49,6 +50,14 @@ Defined in [Hosting](../design/concepts/Hosting.md), line 1.
 - `setVenue(gathering: Gathering, confirmedVenue: String) : returns ()`
   - Refuses `INVALID_DETAILS`: Confirmed venue must be non-empty and at most 100 characters.
   - Refuses `CANNOT_SET_VENUE`: Venue can only be set on an open or confirmed gathering.
+- `setRsvpReminders(gathering: Gathering, host: Host, rsvpRemindersEnabled: Flag) : returns ()`
+  - Refuses `NOT_HOST`: Only the gathering's host can update RSVP reminder settings.
+  - Refuses `CANNOT_SET_RSVP_REMINDERS`: RSVP reminder settings can only be updated on an open or confirmed gathering.
+- `updateDetails(gathering: Gathering, host: Host, title: String, area: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, confirmedVenue?: String, details?: String, now: DateTime) : returns ()`
+  - Refuses `NOT_HOST`: Only the gathering's host can update this gathering's details.
+  - Refuses `CANNOT_EDIT_DETAILS`: Details can only be edited on an open, confirmed, or booked gathering.
+  - Refuses `INVALID_DETAILS`: Gathering title and area must be non-empty, title, area, and confirmedVenue must be at most 100 characters, and details must be at most 300 characters.
+  - Refuses `INVALID_SCHEDULE`: Gathering requires a future end time with cutoff <= start < end.
 - `markBooked(gathering: Gathering, host: Host) : returns ()`
   - Refuses `NOT_HOST`: Only the gathering's host can mark it booked.
   - Refuses `CANNOT_BOOK`: Confirm the gathering and set a venue before marking it booked.
@@ -60,11 +69,11 @@ Defined in [Hosting](../design/concepts/Hosting.md), line 1.
 
 #### Queries
 
-- `_getDetails(gathering: Gathering) : optional (host: Host, title: String, status: GatheringStatus, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String)`
+- `_getDetails(gathering: Gathering) : optional (host: Host, title: String, status: GatheringStatus, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, details?: String, scope?: String, area: String, confirmedVenue?: String, swipes?: SwipePolicy, rsvpRemindersEnabled: Flag)`
 - `_getHosted(host: Host) : many (gathering: Gathering, title: String, status: GatheringStatus, startTime: DateTime)`
 - `_getPastCutoff(now: DateTime) : many (gathering: Gathering, status: GatheringStatus)`
 - `_getEnded(now: DateTime) : many (gathering: Gathering)`
-- `_getReminderCandidates(now: DateTime, horizon: DateTime) : many (gathering: Gathering, host: Host, title: String, status: GatheringStatus, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime)`
+- `_getReminderCandidates(now: DateTime, horizon: DateTime) : many (gathering: Gathering, host: Host, title: String, status: GatheringStatus, area: String, confirmedVenue?: String, startTime: DateTime, endTime: DateTime, cutoffTime: DateTime, rsvpRemindersEnabled: Flag)`
 
 #### Instances
 
@@ -168,6 +177,7 @@ Defined in [Polling](../design/concepts/Polling.md), line 1.
 - `_getOption(option: Option) : optional (scope: Scope, label: String, proposedBy: Participant)`
 - `_getVoteCount(option: Option) : one (voteCount: Number)`
 - `_getVote(scope: Scope, voter: Participant) : optional (option: Option)`
+- `_getOptionLabels(scope: Scope) : one (labels: OptionLabels)`
 
 #### Instances
 
@@ -258,21 +268,40 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 - `Sessioning` — instance of `Sessioning` — [Application Types and Instances](../design/types.md), line 8.
   - `Subject` is `Authenticating.User` — [Application Types and Instances](../design/types.md), line 9.
 
+### Setting
+
+Defined in [Setting](../design/concepts/Setting.md), line 1.
+
+#### Actions
+
+- `setSettings(user: User, statusUpdatesEnabled: Flag, remindersEnabled: Flag) : returns ()`
+  - Refuses `INVALID_SETTINGS`: Notification and reminder preferences must be boolean flags.
+
+#### Queries
+
+- `_getSettings(user: User) : one (statusUpdatesEnabled: Flag, remindersEnabled: Flag)`
+
+#### Instances
+
+- `Setting` — instance of `Setting` — [Application Types and Instances](../design/types.md), line 29.
+  - `User` is `Authenticating.User` — [Application Types and Instances](../design/types.md), line 30.
+
 ## Computations
 
-- `buildInvitePath(token: String) : String` — [Notifications](../design/compositions/Notifications.md), line 41.
+- `buildInvitePath(token: String) : String` — [Notifications](../design/compositions/Notifications.md), line 42.
 - `buildPetrockAuthUrl(state: String) : String` — [Auth](../design/compositions/Auth.md), line 39.
 - `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 70.
-- `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 61.
+- `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 67.
 - `hasSession(session?: String) : Flag` — [Auth](../design/compositions/Auth.md), line 33.
-- `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 52.
-- `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
+- `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 58.
+- `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 70.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
-- `isInviteSendableStatus(status: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 38.
+- `isInviteSendableStatus(status: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 39.
 - `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 61.
-- `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 55.
-- `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 58.
-- `matchesScope(a: String, b: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 44.
+- `isSupplied(value?: String) : Flag` — [Settings](../design/compositions/Settings.md), line 17.
+- `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 61.
+- `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
+- `matchesScope(a: String, b: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 45.
 - `matchesUser(a: String, b: String) : Flag` — [Polls](../design/compositions/Polls.md), line 58.
 - `normalizeReturnTo(raw?: String) : String` — [Auth](../design/compositions/Auth.md), line 36.
 - `now() : DateTime` — [Auth](../design/compositions/Auth.md), line 27.
@@ -280,7 +309,7 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 - `resolveDisplayName(preferredName?: String, accountName?: String, email: String) : String` — [Profiles](../design/compositions/Profiles.md), line 30.
 - `searchVenues(query?: String, area: String) : VenueList` — [Polls](../design/compositions/Polls.md), line 64.
 - `sessionLifetimeMs() : Number` — [Auth](../design/compositions/Auth.md), line 30.
-- `suggestVenues(title: String, area: String, diners?: DinerList) : (queries: QueryList, venues: VenueList)` — [Polls](../design/compositions/Polls.md), line 67.
+- `suggestVenues(title: String, area: String, diners?: DinerList, existingOptions?: OptionLabels) : (queries: QueryList, venues: VenueList)` — [Polls](../design/compositions/Polls.md), line 67.
 - `testAccountAffiliation(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 54.
 - `testAccountEmail(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 48.
 - `testAccountExternalId(account?: String) : String` — [Auth](../design/compositions/Auth.md), line 45.
@@ -295,8 +324,8 @@ _the authored explanation; this section records the generated shape._
 ### a guest's place at a table
 
 Authored path: `Tables.Joining.GuestPlace`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 38.
 
 ```former
 Former "a guest's place at a table" — inputs (gathering, guest); bindings (reservation, position); promises exactly one record — forms:
@@ -332,7 +361,7 @@ Former "a participant's profile" — inputs (user); bindings (email, accountName
 ### a person's first name
 
 Authored path: `Tables.Viewing.FirstName`.
-- Covered by [Tables](../design/compositions/Tables.md), line 18.
+- Covered by [Tables](../design/compositions/Tables.md), line 24.
 
 ```former
 Former "a person's first name" — inputs (user); bindings (accountName, preferredName, name); promises exactly one record — forms:
@@ -347,7 +376,7 @@ Former "a person's first name" — inputs (user); bindings (accountName, preferr
 ### a table's links
 
 Authored path: `Tables.Sharing.TableLinks`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
 
 ```former
 Former "a table's links" — inputs (gathering); bindings (link, token, label, active, expiresAt); promises exactly one record — forms:
@@ -461,10 +490,11 @@ Authored path: `Polls.Searching.GroupVenues`.
 - Covered by [Polls](../design/compositions/Polls.md), line 32.
 
 ```former
-Former "the venues suggested for a gathering" — inputs (gathering, diners); bindings (title, area, queries, venues); promises exactly one record — forms:
+Former "the venues suggested for a gathering" — inputs (gathering, diners); bindings (title, area, existingOptions, queries, venues); promises exactly one record — forms:
   a record of
     where Hosting._getDetails (gathering) has (area, title)
-    where (queries, venues) is suggestVenues (area, diners, title)
+    where Polling._getOptionLabels (scope: gathering) has (labels: existingOptions)
+    where (queries, venues) is suggestVenues (area, diners, existingOptions, title)
     queries
     venues
 ```
@@ -1157,10 +1187,10 @@ Authored path: `Gatherings.Viewing.View`.
 when Sessioning.current (now, session, subject: user), asked by Gatherings.Viewing.View
 where
   earlier, RequestBoundary.request (gathering, path: "/gatherings/view", requestId, session)
-  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host: user, startTime, status, title)
+  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host: user, startTime, status, swipes, title)
   Reserving._getAvailability (resource: gathering) has (capacity, locked, remaining, reservedCount, waitlistCount)
 then
-  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, locked, remaining, requestId, reservedCount, startTime, status, title, waitlistCount)
+  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, locked, remaining, requestId, reservedCount, startTime, status, swipes, title, waitlistCount)
 ```
 
 ### Notifications.Inviting.SendInviteEmails
@@ -1324,6 +1354,8 @@ at the flow's settlement frontier
 where
   now is now
   Hosting._getDetails (gathering) has (area, endTime, host, startTime, title)
+  Setting._getSettings (user: host) has (statusUpdatesEnabled)
+  statusUpdatesEnabled is among [true]
   whether Hosting._getDetails (gathering) has (confirmedVenue)
   whether Linking._getActiveToken (now, target: gathering) has (token)
   invitePath is buildInvitePath (token)
@@ -1346,6 +1378,8 @@ at the flow's settlement frontier
 where
   now is now
   Hosting._getDetails (gathering) has (area, endTime, host, startTime, title)
+  Setting._getSettings (user: host) has (statusUpdatesEnabled)
+  statusUpdatesEnabled is among [true]
   whether Hosting._getDetails (gathering) has (confirmedVenue)
   whether Linking._getActiveToken (now, target: gathering) has (token)
   invitePath is buildInvitePath (token)
@@ -1368,6 +1402,8 @@ at the flow's settlement frontier
 where
   now is now
   Hosting._getDetails (gathering) has (area, endTime, host, startTime, title)
+  Setting._getSettings (user: host) has (statusUpdatesEnabled)
+  statusUpdatesEnabled is among [true]
   whether Hosting._getDetails (gathering) has (confirmedVenue)
   whether Linking._getActiveToken (now, target: gathering) has (token)
   invitePath is buildInvitePath (token)
@@ -1394,6 +1430,8 @@ where
   whether Linking._getActiveToken (now, target: gathering) has (token)
   invitePath is buildInvitePath (token)
   Reserving._getReservedUsers (resource: gathering) has (user)
+  Setting._getSettings (user) has (statusUpdatesEnabled)
+  statusUpdatesEnabled is among [true]
   Authenticating._getUser (user) has (email)
   whether Authenticating._getUser (user) has (name: accountName)
   whether Profiling._getProfile (user) has (preferredName)
@@ -1417,6 +1455,8 @@ where
   whether Linking._getActiveToken (now, target: gathering) has (token)
   invitePath is buildInvitePath (token)
   Reserving._getReservedUsers (resource: gathering) has (user)
+  Setting._getSettings (user) has (statusUpdatesEnabled)
+  statusUpdatesEnabled is among [true]
   Authenticating._getUser (user) has (email)
   whether Authenticating._getUser (user) has (name: accountName)
   whether Profiling._getProfile (user) has (preferredName)
@@ -1440,6 +1480,8 @@ where
   whether Linking._getActiveToken (now, target: gathering) has (token)
   invitePath is buildInvitePath (token)
   Reserving._getReservedUsers (resource: gathering) has (user)
+  Setting._getSettings (user) has (statusUpdatesEnabled)
+  statusUpdatesEnabled is among [true]
   Authenticating._getUser (user) has (email)
   whether Authenticating._getUser (user) has (name: accountName)
   whether Profiling._getProfile (user) has (preferredName)
@@ -1448,10 +1490,35 @@ then
   Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "CONFIRMED")
 ```
 
+### Notifications.Updates.OnTableDetailsUpdated
+
+Authored path: `Notifications.Updates.OnTableDetailsUpdated`.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 22.
+
+```reaction
+when Hosting.updateDetails (gathering)
+at the flow's settlement frontier
+where
+  now is now
+  Hosting._getDetails (gathering) has (area, endTime, startTime, title)
+  whether Hosting._getDetails (gathering) has (confirmedVenue)
+  whether Linking._getActiveToken (now, target: gathering) has (token)
+  invitePath is buildInvitePath (token)
+  Reserving._getReservedUsers (resource: gathering) has (user)
+  Setting._getSettings (user) has (statusUpdatesEnabled)
+  statusUpdatesEnabled is among [true]
+  Authenticating._getUser (user) has (email)
+  whether Authenticating._getUser (user) has (name: accountName)
+  whether Profiling._getProfile (user) has (preferredName)
+  recipientName is resolveDisplayName (accountName, email, preferredName)
+then
+  Notifying.notifyEventUpdate (area, confirmedVenue, endTime, eventTitle: title, invitePath, now, recipientEmail: email, recipientName, scope: gathering, startTime, updateKind: "DETAILS_UPDATED")
+```
+
 ### Notifications.Updates.OnWaitlistPromoted
 
 Authored path: `Notifications.Updates.OnWaitlistPromoted`.
-- Covered by [Notifications](../design/compositions/Notifications.md), line 22.
+- Covered by [Notifications](../design/compositions/Notifications.md), line 23.
 
 ```reaction
 when Reserving.cancel (promoted, resource: gathering)
@@ -1459,6 +1526,8 @@ at the flow's settlement frontier
 where
   hasPromoted is hasText (value: promoted)
   hasPromoted is among [true]
+  Setting._getSettings (user: promoted) has (statusUpdatesEnabled)
+  statusUpdatesEnabled is among [true]
   now is now
   Hosting._getDetails (gathering) has (area, endTime, startTime, title)
   whether Hosting._getDetails (gathering) has (confirmedVenue)
@@ -3140,14 +3209,200 @@ then
   RequestBoundary.respond (error: "TABLE_INACTIVE", requestId)
 ```
 
+### Settings.Self.GetSettings
+
+Authored path: `Settings.Self.GetSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 5.
+- Covered by [Settings](../design/compositions/Settings.md), line 10.
+
+```reaction
+when RequestBoundary.request (path: "/api/settings/me", requestId, session)
+where
+  now is now
+then
+  Sessioning.current (now, session)
+```
+
+### Settings.Self.GetSettings:unknown-user#2
+
+Authored path: `Settings.Self.GetSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 5.
+- Covered by [Settings](../design/compositions/Settings.md), line 10.
+
+```reaction
+when Sessioning.current (now, session, subject: user), asked by Settings.Self.GetSettings
+where
+  no Authenticating._getUser (user)
+  earlier, RequestBoundary.request (path: "/api/settings/me", requestId, session)
+then
+  RequestBoundary.respond (error: "UNKNOWN_SESSION", requestId)
+```
+
+### Settings.Self.GetSettings:with-user#2
+
+Authored path: `Settings.Self.GetSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 5.
+- Covered by [Settings](../design/compositions/Settings.md), line 10.
+
+```reaction
+when Sessioning.current (now, session, subject: user), asked by Settings.Self.GetSettings
+where
+  Authenticating._getUser (user) has (email)
+  whether Authenticating._getUser (user) has (name: accountName)
+  Setting._getSettings (user) has (remindersEnabled, statusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName)
+  displayName is resolveDisplayName (accountName, email, preferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/me", requestId, session)
+then
+  RequestBoundary.respond (accountName, displayName, email, preferredName, remindersEnabled, requestId, statusUpdatesEnabled)
+```
+
+### Settings.Self.SaveSettings
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+where
+  now is now
+then
+  Sessioning.current (now, session)
+```
+
+### Settings.Self.SaveSettings#2
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Sessioning.current (now, session, subject: user), asked by Settings.Self.SaveSettings
+where
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+then
+  Setting.setSettings (remindersEnabled, statusUpdatesEnabled, user)
+```
+
+### Settings.Self.SaveSettings:with-existing-profile#3
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Setting.setSettings (remindersEnabled, statusUpdatesEnabled, user), asked by Settings.Self.SaveSettings#2
+where
+  Profiling._getProfile (user) has (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, walkPreferenceMinutes)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+then
+  Profiling.setProfile (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, user, walkPreferenceMinutes)
+```
+
+### Settings.Self.SaveSettings:with-existing-profile#4
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Profiling.setProfile (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, user, walkPreferenceMinutes), asked by Settings.Self.SaveSettings:with-existing-profile#3
+at the flow's settlement frontier
+where
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+  Setting._getSettings (user) has (remindersEnabled: settledRemindersEnabled, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName: settledPreferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+then
+  RequestBoundary.respond (preferredName: settledPreferredName, remindersEnabled: settledRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+```
+
+### Settings.Self.SaveSettings:without-existing-profile#3
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Setting.setSettings (remindersEnabled, statusUpdatesEnabled, user), asked by Settings.Self.SaveSettings#2
+where
+  no Profiling._getProfile (user)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+then
+  Profiling.setProfile (budgetPreferences: [], cuisinePreferences: [], dietaryRestrictions: [], preferredName, user)
+```
+
+### Settings.Self.SaveSettings:without-existing-profile#4
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Profiling.setProfile (budgetPreferences: [], cuisinePreferences: [], dietaryRestrictions: [], preferredName, user), asked by Settings.Self.SaveSettings:without-existing-profile#3
+at the flow's settlement frontier
+where
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+  Setting._getSettings (user) has (remindersEnabled: settledRemindersEnabled, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName: settledPreferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+then
+  RequestBoundary.respond (preferredName: settledPreferredName, remindersEnabled: settledRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+```
+
+### Settings.Self.SaveSettings:without-preferred-name#3
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when Setting.setSettings (remindersEnabled, statusUpdatesEnabled, user), asked by Settings.Self.SaveSettings#2
+where
+  Setting._getSettings (user) has (remindersEnabled: savedRemindersEnabled, statusUpdatesEnabled: savedStatusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName: savedPreferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+  supplied is isSupplied (value: preferredName)
+  supplied is among [false]
+then
+  RequestBoundary.respond (preferredName: savedPreferredName, remindersEnabled: savedRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: savedStatusUpdatesEnabled)
+```
+
+### Settings.Self.SaveSettings:without-preferred-name#4
+
+Authored path: `Settings.Self.SaveSettings`.
+- Covered by [Settings](../design/compositions/Settings.md), line 7.
+- Covered by [Settings](../design/compositions/Settings.md), line 11.
+
+```reaction
+when RequestBoundary.respond (preferredName: savedPreferredName, remindersEnabled: savedRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: savedStatusUpdatesEnabled), asked by Settings.Self.SaveSettings:without-preferred-name#3
+at the flow's settlement frontier
+where
+  earlier, Sessioning.current (now, session, subject: user), asked by Settings.Self.SaveSettings
+  Setting._getSettings (user) has (remindersEnabled: settledRemindersEnabled, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+  whether Profiling._getProfile (user) has (preferredName: settledPreferredName)
+  earlier, RequestBoundary.request (path: "/api/settings/save", preferredName, remindersEnabled, requestId, session, statusUpdatesEnabled)
+  supplied is isSupplied (value: preferredName)
+  supplied is among [true]
+then
+  RequestBoundary.respond (preferredName: settledPreferredName, remindersEnabled: settledRemindersEnabled, requestId, saved: true, statusUpdatesEnabled: settledStatusUpdatesEnabled)
+```
+
 ### Tables.Hosting.CreateTable
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
-when RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+when RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 where
   now is now
 then
@@ -3158,12 +3413,12 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
   labelOk is isValidLabel (label: linkLabel)
@@ -3176,19 +3431,19 @@ where
   end is parseTime (raw: endTime)
   cutoff is parseTime (raw: cutoffTime)
 then
-  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, title)
+  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled, scope, startTime: start, swipes, title)
 ```
 
 ### Tables.Hosting.CreateTable:host-in-scope#3
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
-when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, title, gathering), asked by Tables.Hosting.CreateTable:host-in-scope#2
+when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled, scope, startTime: start, swipes, title, gathering), asked by Tables.Hosting.CreateTable:host-in-scope#2
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 then
   Reserving.openPool (capacity, resource: gathering)
 ```
@@ -3197,13 +3452,13 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Reserving.openPool (capacity, resource: gathering), asked by Tables.Hosting.CreateTable:host-in-scope#3
 where
   earlier, Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 then
   Linking.createLink (creator: host, label: linkLabel, now, target: gathering)
 ```
@@ -3212,12 +3467,12 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Linking.createLink (creator: host, label: linkLabel, now, target: gathering, link, token), asked by Tables.Hosting.CreateTable:host-in-scope#4
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 then
   RequestBoundary.respond (gathering, link, requestId, token)
 ```
@@ -3226,12 +3481,12 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
   labelOk is isValidLabel (label: linkLabel)
@@ -3248,12 +3503,12 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [false]
 then
@@ -3264,12 +3519,12 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
   labelOk is isValidLabel (label: linkLabel)
@@ -3282,12 +3537,12 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
   capacityOk is isValidCapacity (capacity)
   capacityOk is among [true]
   labelOk is isValidLabel (label: linkLabel)
@@ -3298,19 +3553,19 @@ where
   end is parseTime (raw: endTime)
   cutoff is parseTime (raw: cutoffTime)
 then
-  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, title)
+  Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled, scope, startTime: start, swipes, title)
 ```
 
 ### Tables.Hosting.CreateTable:open-to-anyone#3
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
-when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, scope, startTime: start, title, gathering), asked by Tables.Hosting.CreateTable:open-to-anyone#2
+when Hosting.create (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, host, now, rsvpRemindersEnabled, scope, startTime: start, swipes, title, gathering), asked by Tables.Hosting.CreateTable:open-to-anyone#2
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 then
   Reserving.openPool (capacity, resource: gathering)
 ```
@@ -3319,13 +3574,13 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Reserving.openPool (capacity, resource: gathering), asked by Tables.Hosting.CreateTable:open-to-anyone#3
 where
   earlier, Sessioning.current (now, session, subject: host), asked by Tables.Hosting.CreateTable
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 then
   Linking.createLink (creator: host, label: linkLabel, now, target: gathering)
 ```
@@ -3334,12 +3589,12 @@ then
 
 Authored path: `Tables.Hosting.CreateTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 5.
-- Covered by [Tables](../design/compositions/Tables.md), line 12.
+- Covered by [Tables](../design/compositions/Tables.md), line 16.
 
 ```reaction
 when Linking.createLink (creator: host, label: linkLabel, now, target: gathering, link, token), asked by Tables.Hosting.CreateTable:open-to-anyone#4
 where
-  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, scope, session, startTime, title)
+  earlier, RequestBoundary.request (area, capacity, confirmedVenue, cutoffTime, details, endTime, linkLabel, path: "/api/tables/create", requestId, rsvpRemindersEnabled, scope, session, startTime, swipes, title)
 then
   RequestBoundary.respond (gathering, link, requestId, token)
 ```
@@ -3348,7 +3603,7 @@ then
 
 Authored path: `Tables.Hosting.MyTables`.
 - Covered by [Tables](../design/compositions/Tables.md), line 9.
-- Covered by [Tables](../design/compositions/Tables.md), line 13.
+- Covered by [Tables](../design/compositions/Tables.md), line 17.
 
 ```reaction
 when RequestBoundary.request (path: "/api/tables/mine", requestId, session)
@@ -3362,7 +3617,7 @@ then
 
 Authored path: `Tables.Hosting.MyTables`.
 - Covered by [Tables](../design/compositions/Tables.md), line 9.
-- Covered by [Tables](../design/compositions/Tables.md), line 13.
+- Covered by [Tables](../design/compositions/Tables.md), line 17.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.MyTables
@@ -3372,11 +3627,98 @@ then
   RequestBoundary.respond (hosted: former "the host's tables" with (host), requestId)
 ```
 
+### Tables.Hosting.SetRsvpReminders
+
+Authored path: `Tables.Hosting.SetRsvpReminders`.
+- Covered by [Tables](../design/compositions/Tables.md), line 11.
+- Covered by [Tables](../design/compositions/Tables.md), line 18.
+
+```reaction
+when RequestBoundary.request (gathering, path: "/api/tables/set-rsvp-reminders", requestId, rsvpRemindersEnabled, session)
+where
+  now is now
+then
+  Sessioning.current (now, session)
+```
+
+### Tables.Hosting.SetRsvpReminders#2
+
+Authored path: `Tables.Hosting.SetRsvpReminders`.
+- Covered by [Tables](../design/compositions/Tables.md), line 11.
+- Covered by [Tables](../design/compositions/Tables.md), line 18.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.SetRsvpReminders
+where
+  earlier, RequestBoundary.request (gathering, path: "/api/tables/set-rsvp-reminders", requestId, rsvpRemindersEnabled, session)
+then
+  Hosting.setRsvpReminders (gathering, host, rsvpRemindersEnabled)
+```
+
+### Tables.Hosting.SetRsvpReminders#3
+
+Authored path: `Tables.Hosting.SetRsvpReminders`.
+- Covered by [Tables](../design/compositions/Tables.md), line 11.
+- Covered by [Tables](../design/compositions/Tables.md), line 18.
+
+```reaction
+when Hosting.setRsvpReminders (gathering, host, rsvpRemindersEnabled), asked by Tables.Hosting.SetRsvpReminders#2
+where
+  earlier, RequestBoundary.request (gathering, path: "/api/tables/set-rsvp-reminders", requestId, rsvpRemindersEnabled, session)
+then
+  RequestBoundary.respond (requestId, rsvpRemindersEnabled, saved: true)
+```
+
+### Tables.Hosting.UpdateDetails
+
+Authored path: `Tables.Hosting.UpdateDetails`.
+- Covered by [Tables](../design/compositions/Tables.md), line 13.
+- Covered by [Tables](../design/compositions/Tables.md), line 19.
+
+```reaction
+when RequestBoundary.request (area, confirmedVenue, cutoffTime, details, endTime, gathering, path: "/api/tables/update-details", requestId, session, startTime, title)
+where
+  now is now
+then
+  Sessioning.current (now, session)
+```
+
+### Tables.Hosting.UpdateDetails#2
+
+Authored path: `Tables.Hosting.UpdateDetails`.
+- Covered by [Tables](../design/compositions/Tables.md), line 13.
+- Covered by [Tables](../design/compositions/Tables.md), line 19.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Tables.Hosting.UpdateDetails
+where
+  earlier, RequestBoundary.request (area, confirmedVenue, cutoffTime, details, endTime, gathering, path: "/api/tables/update-details", requestId, session, startTime, title)
+  start is parseTime (raw: startTime)
+  end is parseTime (raw: endTime)
+  cutoff is parseTime (raw: cutoffTime)
+then
+  Hosting.updateDetails (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, gathering, host, now, startTime: start, title)
+```
+
+### Tables.Hosting.UpdateDetails#3
+
+Authored path: `Tables.Hosting.UpdateDetails`.
+- Covered by [Tables](../design/compositions/Tables.md), line 13.
+- Covered by [Tables](../design/compositions/Tables.md), line 19.
+
+```reaction
+when Hosting.updateDetails (area, confirmedVenue, cutoffTime: cutoff, details, endTime: end, gathering, host, now, startTime: start, title), asked by Tables.Hosting.UpdateDetails#2
+where
+  earlier, RequestBoundary.request (area, confirmedVenue, cutoffTime, details, endTime, gathering, path: "/api/tables/update-details", requestId, session, startTime, title)
+then
+  RequestBoundary.respond (requestId, saved: true)
+```
+
 ### Tables.Joining.AcceptTable
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when RequestBoundary.request (path: "/api/tables/accept", requestId, session, token)
@@ -3389,8 +3731,8 @@ then
 ### Tables.Joining.AcceptTable:guest-in-scope#2
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3414,8 +3756,8 @@ then
 ### Tables.Joining.AcceptTable:guest-in-scope#3
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Inviting.accept (event: gathering, guest), asked by Tables.Joining.AcceptTable:guest-in-scope#2
@@ -3426,8 +3768,8 @@ then
 ### Tables.Joining.AcceptTable:guest-in-scope#4
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Reserving.claim (resource: gathering, user: guest), asked by Tables.Joining.AcceptTable:guest-in-scope#3
@@ -3440,8 +3782,8 @@ then
 ### Tables.Joining.AcceptTable:guest-out-of-scope#2
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3465,8 +3807,8 @@ then
 ### Tables.Joining.AcceptTable:link-unknown#2
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3480,8 +3822,8 @@ then
 ### Tables.Joining.AcceptTable:open-to-anyone#2
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3503,8 +3845,8 @@ then
 ### Tables.Joining.AcceptTable:open-to-anyone#3
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Inviting.accept (event: gathering, guest), asked by Tables.Joining.AcceptTable:open-to-anyone#2
@@ -3515,8 +3857,8 @@ then
 ### Tables.Joining.AcceptTable:open-to-anyone#4
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Reserving.claim (resource: gathering, user: guest), asked by Tables.Joining.AcceptTable:open-to-anyone#3
@@ -3529,8 +3871,8 @@ then
 ### Tables.Joining.AcceptTable:own-table#2
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3545,8 +3887,8 @@ then
 ### Tables.Joining.AcceptTable:table-closed#2
 
 Authored path: `Tables.Joining.AcceptTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 26.
-- Covered by [Tables](../design/compositions/Tables.md), line 35.
+- Covered by [Tables](../design/compositions/Tables.md), line 32.
+- Covered by [Tables](../design/compositions/Tables.md), line 41.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3565,8 +3907,8 @@ then
 ### Tables.Joining.MyPlace
 
 Authored path: `Tables.Joining.MyPlace`.
-- Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 37.
+- Covered by [Tables](../design/compositions/Tables.md), line 38.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when RequestBoundary.request (gathering, path: "/api/tables/place", requestId, session)
@@ -3579,8 +3921,8 @@ then
 ### Tables.Joining.MyPlace:host#2
 
 Authored path: `Tables.Joining.MyPlace`.
-- Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 37.
+- Covered by [Tables](../design/compositions/Tables.md), line 38.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Tables.Joining.MyPlace
@@ -3594,8 +3936,8 @@ then
 ### Tables.Joining.MyPlace:not-host#2
 
 Authored path: `Tables.Joining.MyPlace`.
-- Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 37.
+- Covered by [Tables](../design/compositions/Tables.md), line 38.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Tables.Joining.MyPlace
@@ -3609,8 +3951,8 @@ then
 ### Tables.Joining.WithdrawTable
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when RequestBoundary.request (gathering, path: "/api/tables/withdraw", requestId, session)
@@ -3623,8 +3965,8 @@ then
 ### Tables.Joining.WithdrawTable:holding-nothing#2
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.WithdrawTable
@@ -3639,8 +3981,8 @@ then
 ### Tables.Joining.WithdrawTable:holding-nothing#3
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Inviting.withdraw (event: gathering, guest), asked by Tables.Joining.WithdrawTable:holding-nothing#2
@@ -3653,8 +3995,8 @@ then
 ### Tables.Joining.WithdrawTable:seated#2
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.WithdrawTable
@@ -3668,8 +4010,8 @@ then
 ### Tables.Joining.WithdrawTable:seated#3
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Reserving.cancel (reservation), asked by Tables.Joining.WithdrawTable:seated#2
@@ -3683,8 +4025,8 @@ then
 ### Tables.Joining.WithdrawTable:seated#4
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Inviting.withdraw (event: gathering, guest), asked by Tables.Joining.WithdrawTable:seated#3
@@ -3697,8 +4039,8 @@ then
 ### Tables.Joining.WithdrawTable:waitlist-locked#2
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.WithdrawTable
@@ -3714,8 +4056,8 @@ then
 ### Tables.Joining.WithdrawTable:waitlisted#2
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.WithdrawTable
@@ -3731,8 +4073,8 @@ then
 ### Tables.Joining.WithdrawTable:waitlisted#3
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Reserving.leaveWaitlist (resource: gathering, user: guest), asked by Tables.Joining.WithdrawTable:waitlisted#2
@@ -3743,8 +4085,8 @@ then
 ### Tables.Joining.WithdrawTable:waitlisted#4
 
 Authored path: `Tables.Joining.WithdrawTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 28.
-- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 34.
+- Covered by [Tables](../design/compositions/Tables.md), line 42.
 
 ```reaction
 when Inviting.withdraw (event: gathering, guest), asked by Tables.Joining.WithdrawTable:waitlisted#3
@@ -3757,8 +4099,8 @@ then
 ### Tables.Sharing.ActivateLink
 
 Authored path: `Tables.Sharing.ActivateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
 - Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 54.
 
 ```reaction
 when RequestBoundary.request (link, path: "/api/links/activate", requestId, session)
@@ -3771,8 +4113,8 @@ then
 ### Tables.Sharing.ActivateLink#2
 
 Authored path: `Tables.Sharing.ActivateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
 - Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 54.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.ActivateLink
@@ -3785,8 +4127,8 @@ then
 ### Tables.Sharing.ActivateLink#3
 
 Authored path: `Tables.Sharing.ActivateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
 - Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 54.
 
 ```reaction
 when Linking.activateLink (creator: host, link), asked by Tables.Sharing.ActivateLink#2
@@ -3799,8 +4141,8 @@ then
 ### Tables.Sharing.CreateLink
 
 Authored path: `Tables.Sharing.CreateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 45.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
 
 ```reaction
 when RequestBoundary.request (gathering, label, path: "/api/links/create", requestId, session)
@@ -3813,8 +4155,8 @@ then
 ### Tables.Sharing.CreateLink:is-host#2
 
 Authored path: `Tables.Sharing.CreateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 45.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.CreateLink
@@ -3828,8 +4170,8 @@ then
 ### Tables.Sharing.CreateLink:is-host#3
 
 Authored path: `Tables.Sharing.CreateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 45.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
 
 ```reaction
 when Linking.createLink (creator: host, label, now, target: gathering, link, token), asked by Tables.Sharing.CreateLink:is-host#2
@@ -3842,8 +4184,8 @@ then
 ### Tables.Sharing.CreateLink:not-host#2
 
 Authored path: `Tables.Sharing.CreateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 45.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.CreateLink
@@ -3857,8 +4199,8 @@ then
 ### Tables.Sharing.ListLinks
 
 Authored path: `Tables.Sharing.ListLinks`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 46.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 52.
 
 ```reaction
 when RequestBoundary.request (gathering, path: "/api/links/list", requestId, session)
@@ -3871,8 +4213,8 @@ then
 ### Tables.Sharing.ListLinks:is-host#2
 
 Authored path: `Tables.Sharing.ListLinks`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 46.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 52.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.ListLinks
@@ -3886,8 +4228,8 @@ then
 ### Tables.Sharing.ListLinks:not-host#2
 
 Authored path: `Tables.Sharing.ListLinks`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 46.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 52.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.ListLinks
@@ -3901,8 +4243,8 @@ then
 ### Tables.Sharing.RevokeLink
 
 Authored path: `Tables.Sharing.RevokeLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 47.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 53.
 
 ```reaction
 when RequestBoundary.request (link, path: "/api/links/revoke", requestId, session)
@@ -3915,8 +4257,8 @@ then
 ### Tables.Sharing.RevokeLink#2
 
 Authored path: `Tables.Sharing.RevokeLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 47.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 53.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.RevokeLink
@@ -3929,8 +4271,8 @@ then
 ### Tables.Sharing.RevokeLink#3
 
 Authored path: `Tables.Sharing.RevokeLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
-- Covered by [Tables](../design/compositions/Tables.md), line 47.
+- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 53.
 
 ```reaction
 when Linking.revokeLink (creator: host, link), asked by Tables.Sharing.RevokeLink#2
@@ -3943,25 +4285,25 @@ then
 ### Tables.Viewing.ViewTable:link-active
 
 Authored path: `Tables.Viewing.ViewTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 18.
-- Covered by [Tables](../design/compositions/Tables.md), line 21.
+- Covered by [Tables](../design/compositions/Tables.md), line 24.
+- Covered by [Tables](../design/compositions/Tables.md), line 27.
 
 ```reaction
 when RequestBoundary.request (path: "/api/tables/view", requestId, token)
 where
   now is now
   Linking._resolve (now, token) has (target: gathering)
-  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host, scope, startTime, status, title)
+  Hosting._getDetails (gathering) has (area, confirmedVenue, cutoffTime, details, endTime, host, rsvpRemindersEnabled, scope, startTime, status, swipes, title)
   Reserving._getAvailability (resource: gathering) has (capacity, locked, remaining, reservedCount, waitlistCount)
 then
-  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, gathering, host: former "a person's first name" with (user: host), locked, remaining, requestId, reservedCount, scope, startTime, status, title, waitlistCount)
+  RequestBoundary.respond (area, capacity, confirmedVenue, cutoffTime, details, endTime, gathering, host: former "a person's first name" with (user: host), locked, remaining, requestId, reservedCount, rsvpRemindersEnabled, scope, startTime, status, swipes, title, waitlistCount)
 ```
 
 ### Tables.Viewing.ViewTable:link-unknown
 
 Authored path: `Tables.Viewing.ViewTable`.
-- Covered by [Tables](../design/compositions/Tables.md), line 18.
-- Covered by [Tables](../design/compositions/Tables.md), line 21.
+- Covered by [Tables](../design/compositions/Tables.md), line 24.
+- Covered by [Tables](../design/compositions/Tables.md), line 27.
 
 ```reaction
 when RequestBoundary.request (path: "/api/tables/view", requestId, token)
@@ -3987,8 +4329,10 @@ not listed here have no explicit input contract.
 - `/api/profiles/clear` — requires `session`
 - `/api/profiles/me` — requires `session`
 - `/api/profiles/save` — requires `session`; fills `budgetPreferences` with [] when absent; fills `cuisinePreferences` with [] when absent; fills `dietaryRestrictions` with [] when absent; fills `notes` with null when absent; fills `preferredName` with null when absent; fills `walkPreferenceMinutes` with null when absent
+- `/api/settings/me` — requires `session`
+- `/api/settings/save` — requires `session`, `statusUpdatesEnabled`, `remindersEnabled`; fills `preferredName` with null when absent
 - `/api/tables/accept` — requires `session`, `token`
-- `/api/tables/create` — requires `session`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`, `capacity`; fills `confirmedVenue` with null when absent; fills `details` with null when absent; fills `linkLabel` with null when absent; fills `scope` with null when absent
+- `/api/tables/create` — requires `session`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`, `capacity`; fills `confirmedVenue` with null when absent; fills `details` with null when absent; fills `linkLabel` with null when absent; fills `rsvpRemindersEnabled` with null when absent; fills `scope` with null when absent; fills `swipes` with null when absent
 - `/api/tables/mine` — requires `session`
 - `/api/tables/place` — requires `session`, `gathering`
 - `/api/tables/poll` — requires `session`, `gathering`
@@ -4000,6 +4344,8 @@ not listed here have no explicit input contract.
 - `/api/tables/poll/unvote` — requires `session`, `gathering`
 - `/api/tables/poll/vote` — requires `session`, `gathering`, `option`
 - `/api/tables/profiles` — requires `session`, `gathering`
+- `/api/tables/set-rsvp-reminders` — requires `session`, `gathering`, `rsvpRemindersEnabled`
+- `/api/tables/update-details` — requires `session`, `gathering`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`; fills `confirmedVenue` with null when absent; fills `details` with null when absent
 - `/api/tables/view` — requires `token`
 - `/api/tables/withdraw` — requires `session`, `gathering`
 - `/auth/logout` — requires `session`

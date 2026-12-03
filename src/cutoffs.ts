@@ -48,7 +48,7 @@ async function notifyExpiredGuests(
   now: Date,
 ): Promise<void> {
   try {
-    const { Authenticating, Hosting, Linking, Notifying, Profiling, Reserving } = concepts;
+    const { Authenticating, Hosting, Linking, Notifying, Profiling, Reserving, Setting } = concepts;
     const [details] = await Hosting._getDetails({ gathering });
     if (!details) return;
     const [link] = await Linking._getActiveToken({ target: gathering, now });
@@ -58,6 +58,8 @@ async function notifyExpiredGuests(
 
     for (const user of recipients) {
       try {
+        const settings = await Setting._getSettings({ user });
+        if (settings.statusUpdatesEnabled === false) continue;
         const [account] = await Authenticating._getUser({ user });
         if (!account) continue;
         const [profile] = await Profiling._getProfile({ user });
@@ -137,7 +139,7 @@ async function sendReminderIfNeeded(
 }
 
 async function sendUpcomingReminders(concepts: Application["concepts"], now: Date): Promise<void> {
-  const { Hosting, Linking, Notifying, Reserving } = concepts;
+  const { Authenticating, Hosting, Linking, Notifying, Reserving, Setting } = concepts;
   const horizon = new Date(now.getTime() + REMINDER_HORIZON_MS);
   const nowMs = now.getTime();
   const horizonMs = horizon.getTime();
@@ -154,8 +156,9 @@ async function sendUpcomingReminders(concepts: Application["concepts"], now: Dat
       const [link] = await Linking._getActiveToken({ target: g.gathering, now });
       const invitePath = link ? `/invite/${link.token}` : undefined;
       const hostContact = await resolveUserContact(concepts, g.host);
+      const hostSettings = hostContact ? await Setting._getSettings({ user: g.host }) : null;
 
-      if (g.status === "OPEN" && withinCutoffWindow && hostContact) {
+      if (g.status === "OPEN" && withinCutoffWindow && hostContact && hostSettings?.remindersEnabled !== false) {
         await sendReminderIfNeeded(concepts, {
           gathering: g.gathering,
           recipientEmail: hostContact.email,
@@ -172,7 +175,7 @@ async function sendUpcomingReminders(concepts: Application["concepts"], now: Dat
         });
       }
 
-      if ((g.status === "OPEN" || g.status === "CONFIRMED") && withinCutoffWindow) {
+      if (g.rsvpRemindersEnabled !== false && (g.status === "OPEN" || g.status === "CONFIRMED") && withinCutoffWindow) {
         const [pool] = await Reserving._getAvailability({ resource: g.gathering });
         if (!pool?.locked) {
           const reserved = await Reserving._getReservedUsers({ resource: g.gathering });
@@ -198,6 +201,11 @@ async function sendUpcomingReminders(concepts: Application["concepts"], now: Dat
 
           for (const [lower, recipient] of invitedByEmail) {
             if (excludedEmails.has(lower)) continue;
+            const [matchedUser] = await Authenticating._getUserByEmail({ email: recipient.email });
+            if (matchedUser) {
+              const recipientSettings = await Setting._getSettings({ user: matchedUser.user });
+              if (recipientSettings.remindersEnabled === false) continue;
+            }
             await sendReminderIfNeeded(concepts, {
               gathering: g.gathering,
               recipientEmail: recipient.email,
@@ -217,7 +225,7 @@ async function sendUpcomingReminders(concepts: Application["concepts"], now: Dat
       }
 
       if ((g.status === "CONFIRMED" || g.status === "BOOKED") && withinStartWindow) {
-        if (hostContact) {
+        if (hostContact && hostSettings?.remindersEnabled !== false) {
           await sendReminderIfNeeded(concepts, {
             gathering: g.gathering,
             recipientEmail: hostContact.email,
@@ -236,6 +244,8 @@ async function sendUpcomingReminders(concepts: Application["concepts"], now: Dat
 
         const reserved = await Reserving._getReservedUsers({ resource: g.gathering });
         for (const { user } of reserved) {
+          const guestSettings = await Setting._getSettings({ user });
+          if (guestSettings.remindersEnabled === false) continue;
           const contact = await resolveUserContact(concepts, user);
           if (!contact) continue;
           await sendReminderIfNeeded(concepts, {

@@ -204,6 +204,27 @@ export class AuthenticatingConcept {
     ];
   }
 
+  async _getUserByEmail({
+    email,
+  }: {
+    email: string;
+  }): Promise<Array<{ user: string; externalId: string; domain: string; name?: string; affiliation?: string }>> {
+    if (typeof email !== "string") return [];
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return [];
+    const doc = await this.#users.findOne({ email: cleanEmail });
+    if (!doc) return [];
+    return [
+      {
+        user: doc._id,
+        externalId: doc.externalId,
+        domain: doc.domain,
+        ...(doc.name !== undefined ? { name: doc.name } : {}),
+        ...(doc.affiliation !== undefined ? { affiliation: doc.affiliation } : {}),
+      },
+    ];
+  }
+
   async _hasDomain({ user, domain }: { user: string; domain: string }): Promise<{ matches: boolean }> {
     const doc = await this.#users.findOne({ _id: user });
     return { matches: doc ? doc.domain.toLowerCase() === domain.trim().toLowerCase() : false };

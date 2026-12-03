@@ -4,6 +4,7 @@ export const MAX_SEED_OPTIONS = 5;
 
 export type DurationPreset = "60" | "90" | "120" | "custom";
 export type CutoffPreset = "2h" | "4h" | "1d" | "custom";
+export type VenueKind = "restaurant" | "dining-hall";
 
 export interface HostFlowDraft {
   step: number;
@@ -17,6 +18,9 @@ export interface HostFlowDraft {
   seatsInput: number;
   hasVenue: boolean;
   confirmedVenue: string;
+  // a dining hall venue is one of DINING_HALLS, and comes with who pays the swipe
+  venueKind: VenueKind;
+  swipes: "" | "HOST_SWIPES" | "BRING_OWN";
   seedOptions: string[];
   details: string;
   linkLabel: string;
@@ -66,6 +70,7 @@ export function clearSavedHostDraft(storage?: Pick<Storage, "removeItem"> | null
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authState, client, getStoredSession, setStoredSession } from "../auth-client.ts";
+import { DINING_HALLS, DINING_HOURS_URL, DINING_INFO_URL, SWIPE_LABELS, diningHallNamed } from "../dining-halls.ts";
 
 const AREA_CHIPS = ["On campus", "Central Square", "Kendall Square"] as const;
 const DURATION_CHIPS: readonly { key: DurationPreset; label: string; minutes: number | null }[] = [
@@ -157,6 +162,8 @@ function createEmptyDraft(): HostFlowDraft {
     seatsInput: 4,
     hasVenue: false,
     confirmedVenue: "",
+    venueKind: "restaurant",
+    swipes: "",
     seedOptions: [],
     details: "",
     linkLabel: "",
@@ -202,6 +209,8 @@ function loadDraft(): HostFlowDraft {
       seatsInput,
       hasVenue: typeof parsed.hasVenue === "boolean" ? parsed.hasVenue : false,
       confirmedVenue: typeof parsed.confirmedVenue === "string" ? parsed.confirmedVenue.slice(0, 100) : "",
+      venueKind: parsed.venueKind === "dining-hall" ? "dining-hall" : "restaurant",
+      swipes: parsed.swipes === "HOST_SWIPES" || parsed.swipes === "BRING_OWN" ? parsed.swipes : "",
       seedOptions,
       details: typeof parsed.details === "string" ? parsed.details.slice(0, 300) : "",
       linkLabel: typeof parsed.linkLabel === "string" ? parsed.linkLabel.slice(0, 80) : "",
@@ -396,6 +405,26 @@ async function selectHasVenue(next: boolean) {
   }
 }
 
+async function selectVenueKind(kind: VenueKind) {
+  errorMessage.value = "";
+  if (draft.venueKind === kind) return;
+  draft.venueKind = kind;
+  // a typed restaurant name is not a hall, and a picked hall should not linger as a restaurant name
+  draft.confirmedVenue = "";
+  draft.swipes = "";
+  if (kind === "restaurant") {
+    await nextTick();
+    venueInputEl.value?.focus();
+  }
+}
+
+/** A short line naming the venue, with who pays the swipe for a dining hall. */
+const venueSummary = computed(() => {
+  const venue = draft.confirmedVenue.trim();
+  if (draft.venueKind === "dining-hall" && draft.swipes) return `${venue} · ${SWIPE_LABELS[draft.swipes].short}`;
+  return venue;
+});
+
 async function startSeedInput() {
   if (draft.seedOptions.length >= MAX_SEED_OPTIONS) return;
   errorMessage.value = "";
@@ -484,7 +513,7 @@ const summaryChips = computed(() => {
   }
   if (draft.step > 3) {
     if (draft.hasVenue && draft.confirmedVenue.trim()) {
-      chips.push({ step: 3, label: draft.confirmedVenue.trim() });
+      chips.push({ step: 3, label: venueSummary.value });
     } else if (draft.seedOptions.length > 0) {
       chips.push({ step: 3, label: `Group poll (${draft.seedOptions.length})` });
     } else {
@@ -523,7 +552,10 @@ function validateStep(step: number): string | null {
     return null;
   }
   if (step === 3) {
-    if (draft.hasVenue) {
+    if (draft.hasVenue && draft.venueKind === "dining-hall") {
+      if (!diningHallNamed(draft.confirmedVenue)) return "Pick a dining hall.";
+      if (!draft.swipes) return "Choose whether you'll swipe guests in or they bring their own swipe.";
+    } else if (draft.hasVenue) {
       const venue = draft.confirmedVenue.trim();
       if (!venue || venue.length > 100) return "Enter a venue name up to 100 characters.";
     } else if (addingSeed.value && !commitSeedOption()) {
@@ -629,6 +661,7 @@ async function submitCreateTable() {
     const session = getStoredSession() ?? "";
     const capacity = computeGuestCapacity(Number(draft.seatsInput));
     const confirmedVenue = draft.hasVenue ? draft.confirmedVenue.trim() || undefined : undefined;
+    const swipes = draft.hasVenue && draft.venueKind === "dining-hall" && draft.swipes ? draft.swipes : undefined;
     const details = draft.details.trim() || undefined;
     const linkLabel = draft.linkLabel.trim() || undefined;
 
@@ -641,6 +674,7 @@ async function submitCreateTable() {
       cutoffTime: cutoff.toISOString(),
       capacity,
       confirmedVenue,
+      swipes,
       details,
       linkLabel,
     });
@@ -875,7 +909,7 @@ async function submitCreateTable() {
           >
             <strong>Not yet — decide together</strong>
             <span class="muted small">
-              Seated guests can add options and vote on where to go. Personalized venue suggestions from dining profiles are coming soon.
+              Seated guests can add options, vote, and get restaurant suggestions tailored to everyone's dining profiles.
             </span>
 
             <div v-if="!draft.hasVenue" class="stack choice-card-extra" @click.stop>
@@ -934,16 +968,86 @@ async function submitCreateTable() {
             <strong>Yes, I have a spot</strong>
             <span class="muted small">Set the restaurant or dining hall now (skips the group poll).</span>
 
-            <div v-if="draft.hasVenue" class="choice-card-extra" @click.stop>
+            <div v-if="draft.hasVenue" class="stack choice-card-extra" @click.stop>
+              <div class="venue-kind" role="radiogroup" aria-label="Kind of venue">
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="draft.venueKind === 'restaurant'"
+                  :class="['chip', { selected: draft.venueKind === 'restaurant' }]"
+                  @click="selectVenueKind('restaurant')"
+                >
+                  Restaurant
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="draft.venueKind === 'dining-hall'"
+                  :class="['chip', { selected: draft.venueKind === 'dining-hall' }]"
+                  @click="selectVenueKind('dining-hall')"
+                >
+                  Dining hall
+                </button>
+              </div>
+
               <input
+                v-if="draft.venueKind === 'restaurant'"
                 ref="venueInputEl"
                 v-model="draft.confirmedVenue"
                 type="text"
                 required
                 maxlength="100"
-                aria-label="Venue name"
-                placeholder="e.g. Dumpling House, Maseeh Dining"
+                aria-label="Restaurant name"
+                placeholder="e.g. Dumpling House, Saloniki"
               />
+
+              <template v-else>
+                <div class="hall-list" role="radiogroup" aria-label="Dining hall">
+                  <label
+                    v-for="hall in DINING_HALLS"
+                    :key="hall.name"
+                    :class="['hall-option', { selected: draft.confirmedVenue === hall.name }]"
+                  >
+                    <span class="row">
+                      <input v-model="draft.confirmedVenue" type="radio" name="dining-hall" :value="hall.name" />
+                      <span>
+                        <strong>{{ hall.name }}</strong>
+                        <span class="muted small"> · {{ hall.address }}</span>
+                      </span>
+                    </span>
+                    <span class="hall-links small">
+                      <a :href="DINING_HOURS_URL" target="_blank" rel="noopener">Hours</a>
+                      <a :href="hall.menuUrl" target="_blank" rel="noopener">Menu</a>
+                    </span>
+                  </label>
+                </div>
+                <span class="muted small">
+                  Hours and menus change over breaks, so check before you pick a time. More at
+                  <a :href="DINING_INFO_URL" target="_blank" rel="noopener">MIT Dining</a>.
+                </span>
+
+                <strong class="small">Who pays the swipe?</strong>
+                <div class="chip-group" role="radiogroup" aria-label="Who pays the swipe">
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="draft.swipes === 'HOST_SWIPES'"
+                    :class="['chip', { selected: draft.swipes === 'HOST_SWIPES' }]"
+                    @click="draft.swipes = 'HOST_SWIPES'"
+                  >
+                    I'll swipe guests in
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="draft.swipes === 'BRING_OWN'"
+                    :class="['chip', { selected: draft.swipes === 'BRING_OWN' }]"
+                    @click="draft.swipes = 'BRING_OWN'"
+                  >
+                    Guests bring their own swipe
+                  </button>
+                </div>
+              </template>
             </div>
           </div>
         </div>
@@ -961,7 +1065,7 @@ async function submitCreateTable() {
             <strong>{{ draft.title.trim() }}</strong>
             <div class="muted small">
               {{ draft.area.trim() }} ·
-              {{ draft.hasVenue ? draft.confirmedVenue.trim() : "Venue decided by group poll" }}
+              {{ draft.hasVenue ? venueSummary : "Venue decided by group poll" }}
             </div>
             <div v-if="!draft.hasVenue && draft.seedOptions.length > 0" class="muted small">
               Starting ideas: {{ draft.seedOptions.join(", ") }}

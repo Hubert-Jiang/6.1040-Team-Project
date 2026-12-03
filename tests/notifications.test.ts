@@ -2,7 +2,12 @@ import { createGateway } from "@mit-sdg/sync-engine/boundary";
 import { createHttpHandler } from "@mit-sdg/sync-engine-http/handler";
 import { beforeEach, expect, test } from "bun:test";
 import { assembleApplication } from "../src/assembly.ts";
-import type { EmailClient, EmailMessage } from "../src/email/brevo.ts";
+import {
+  createBrevoEmailClient,
+  isTestAccountEmail,
+  type EmailClient,
+  type EmailMessage,
+} from "../src/email/brevo.ts";
 import { appHttpPolicy } from "../src/http-policy.ts";
 import { testDatabase } from "./support/mongo.ts";
 
@@ -308,4 +313,93 @@ test("poll edits, votes, removals, and ChooseVenue trigger zero emails", async (
   expect((await post("/api/tables/poll/choose-venue", { session: host.session, gathering, option: option1 })).status).toBe(200);
 
   expect(sentEmails).toHaveLength(0);
+});
+
+test("isTestAccountEmail matches demo test accounts case-insensitively and ignores whitespace", () => {
+  expect(isTestAccountEmail("test-student@mit.edu")).toBe(true);
+  expect(isTestAccountEmail("test-guest@mit.edu")).toBe(true);
+  expect(isTestAccountEmail("  TEST-STUDENT@MIT.EDU  ")).toBe(true);
+  expect(isTestAccountEmail("Test-Guest@mit.edu")).toBe(true);
+  expect(isTestAccountEmail("ada@mit.edu")).toBe(false);
+  expect(isTestAccountEmail("test-student+alias@mit.edu")).toBe(false);
+});
+
+test("createBrevoEmailClient skips sending and does not call fetch for test accounts", async () => {
+  let fetchCalls = 0;
+  const mockFetch = (async () => {
+    fetchCalls += 1;
+    return new Response("{}", { status: 201 });
+  }) as unknown as typeof globalThis.fetch;
+
+  const client = createBrevoEmailClient({
+    apiKey: "test-api-key",
+    senderEmail: "seat@mit.edu",
+    fetch: mockFetch,
+  });
+
+  for (const email of ["test-student@mit.edu", "test-guest@mit.edu", "  TEST-STUDENT@MIT.EDU  "]) {
+    const outcome = await client.sendEmail({
+      to: { email, name: "Demo User" },
+      subject: "Test",
+      htmlContent: "<p>Hello</p>",
+      textContent: "Hello",
+    });
+    expect(outcome).toBe("SKIPPED");
+  }
+  expect(fetchCalls).toBe(0);
+
+  const regularOutcome = await client.sendEmail({
+    to: { email: "ada@mit.edu", name: "Ada" },
+    subject: "Test",
+    htmlContent: "<p>Hello</p>",
+    textContent: "Hello",
+  });
+  expect(regularOutcome).toBe("SENT");
+  expect(fetchCalls).toBe(1);
+});
+
+test("updating table details notifies seated guests with DETAILS_UPDATED and respects statusUpdatesEnabled", async () => {
+  const host = await createUserSession("host-details", "host-details@mit.edu", "Host");
+  const guestEnabled = await createUserSession("guest-details-on", "guest-on@mit.edu", "Guest On");
+  const guestDisabled = await createUserSession("guest-details-off", "guest-off@mit.edu", "Guest Off");
+  const { gathering, token } = await createTable(host.session);
+
+  expect((await post("/api/tables/accept", { session: guestEnabled.session, token })).status).toBe(200);
+  expect((await post("/api/tables/accept", { session: guestDisabled.session, token })).status).toBe(200);
+
+  // guestEnabled has no Setting row (defaults to true); guestDisabled opts out of status updates
+  expect(
+    (
+      await post("/api/settings/save", {
+        session: guestDisabled.session,
+        statusUpdatesEnabled: false,
+        remindersEnabled: true,
+      })
+    ).status,
+  ).toBe(200);
+
+  sentEmails = [];
+  const { cutoffTime, startTime, endTime } = futureTimes();
+  const res = await post("/api/tables/update-details", {
+    session: host.session,
+    gathering,
+    title: "Updated Dinner Title",
+    area: "Harvard Square",
+    cutoffTime,
+    startTime,
+    endTime,
+    confirmedVenue: "Alden & Harlow",
+    details: "Updated notes",
+  });
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({ saved: true });
+
+  expect(sentEmails).toHaveLength(1);
+  expect(sentEmails[0]!.to.email).toBe("guest-on@mit.edu");
+  expect(sentEmails[0]!.subject).toBe("Updated details: Updated Dinner Title");
+  expect(sentEmails[0]!.textContent).toContain("Alden & Harlow (Harvard Square)");
+  expect(sentEmails[0]!.textContent).toContain("Add to Google Calendar:");
+  expect(sentEmails[0]!.attachments).toHaveLength(1);
+  expect(sentEmails[0]!.attachments?.[0]?.name).toBe("seat-table.ics");
+  expect(sentEmails[0]!.attachments?.[0]?.content).toContain("SUMMARY:Updated Dinner Title");
 });

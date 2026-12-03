@@ -9,6 +9,7 @@ import HostFlowView from "./components/HostFlowView.vue";
 import LoginView from "./components/LoginView.vue";
 import InviteView from "./components/InviteView.vue";
 import ProfileView from "./components/ProfileView.vue";
+import SettingsView from "./components/SettingsView.vue";
 import TableView from "./components/TableView.vue";
 
 const router = createRouter({
@@ -21,6 +22,7 @@ const router = createRouter({
     { path: "/t/:token", redirect: (to) => ({ path: `/invite/${to.params.token}`, query: to.query }) },
     { path: "/host", component: HostFlowView, meta: { requiresAuth: true } },
     { path: "/profile", component: ProfileView, meta: { requiresAuth: true } },
+    { path: "/settings", component: SettingsView, meta: { requiresAuth: true } },
     { path: "/tables/:id", component: TableView, meta: { requiresAuth: true } },
     { path: "/", component: HomeView, meta: { requiresAuth: true } },
     { path: "/:pathMatch(.*)*", redirect: "/" },

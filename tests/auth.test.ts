@@ -75,7 +75,7 @@ test("test-login authenticates demo user, preserves relative returnTo, and suppo
   expect(after).toEqual({ authenticated: false, testLoginEnabled: true });
 
   const repeatLogout = await client.auth.logout({ session: login.session });
-  expect(repeatLogout).toEqual({ error: "UNAUTHORIZED" });
+  expect(repeatLogout).toMatchObject({ error: "UNAUTHORIZED" });
 });
 
 test("test-login and petrock start sanitize unsafe returnTo values to /", async () => {
@@ -121,7 +121,7 @@ test("petrock OIDC start + callback authenticates MIT user, preserves returnTo, 
 
   // Replay of the same state is refused
   const replay = await client.auth.petrock.callback({ code: "good-code", state });
-  expect(replay).toEqual({ error: "INVALID_REQUEST" });
+  expect(replay).toMatchObject({ error: "INVALID_REQUEST" });
 });
 
 test("petrock callback with bad code consumes state, refuses UNAUTHORIZED, and creates no session", async () => {
@@ -130,11 +130,11 @@ test("petrock callback with bad code consumes state, refuses UNAUTHORIZED, and c
   const state = new URL(start.authorizationUrl).searchParams.get("state") ?? "";
 
   const failed = await client.auth.petrock.callback({ code: "bad-code", state });
-  expect(failed).toEqual({ error: "UNAUTHORIZED" });
+  expect(failed).toMatchObject({ error: "UNAUTHORIZED" });
 
   // State was consumed so even a valid code cannot reuse it
   const reuse = await client.auth.petrock.callback({ code: "good-code", state });
-  expect(reuse).toEqual({ error: "INVALID_REQUEST" });
+  expect(reuse).toMatchObject({ error: "INVALID_REQUEST" });
 });
 
 test("host serves built Vue SPA HTML on GET /tables/xyz and /auth/petrock/callback", async () => {
@@ -146,14 +146,14 @@ test("host serves built Vue SPA HTML on GET /tables/xyz and /auth/petrock/callba
 
 test("test-login is refused unless ENABLE_TEST_LOGIN=true outside production", async () => {
   delete process.env.ENABLE_TEST_LOGIN;
-  expect(await client.auth["test-login"]({})).toEqual({ error: "FORBIDDEN" });
+  expect(await client.auth["test-login"]({})).toMatchObject({ error: "FORBIDDEN" });
 
   process.env.ENABLE_TEST_LOGIN = "false";
-  expect(await client.auth["test-login"]({})).toEqual({ error: "FORBIDDEN" });
+  expect(await client.auth["test-login"]({})).toMatchObject({ error: "FORBIDDEN" });
 
   process.env.ENABLE_TEST_LOGIN = "true";
   process.env.NODE_ENV = "production";
-  expect(await client.auth["test-login"]({})).toEqual({ error: "FORBIDDEN" });
+  expect(await client.auth["test-login"]({})).toMatchObject({ error: "FORBIDDEN" });
   expect(await client.auth.me({})).toEqual({ authenticated: false, testLoginEnabled: false });
 });
 

@@ -56,12 +56,19 @@ const props = defineProps<{
   cutoffTime: string;
   details?: string | null;
   hostName: string;
+  rsvpRemindersEnabled?: boolean;
+  canToggleRsvpReminders?: boolean;
+  rsvpBusy?: boolean;
+  rsvpError?: string;
 }>();
 
 const emit = defineEmits<{
   unauthorized: [];
   sent: [];
+  toggleRsvpReminders: [enabled: boolean];
 }>();
+
+const effectiveRsvpRemindersEnabled = computed(() => props.rsvpRemindersEnabled ?? true);
 
 const MAX_RECIPIENTS = 20;
 const MAX_NOTE_LENGTH = 300;
@@ -261,17 +268,64 @@ async function sendInvites() {
   <div class="invite-email-panel stack">
     <button
       type="button"
-      class="link-btn small link-add-trigger"
+      class="invite-email-toggle"
       :aria-expanded="open"
       @click="open = !open"
     >
-      {{ open ? "Hide personalized email invites" : "Email personalized invites" }}
+      <span class="invite-email-toggle-icon" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="1.5" y="3" width="13" height="10" rx="1.5" />
+          <path d="m2 4 6 4.5L14 4" />
+        </svg>
+      </span>
+      <span class="invite-email-toggle-main">
+        <span class="invite-email-toggle-title">
+          {{ open ? "Hide email invites" : "Email personalized invites" }}
+        </span>
+        <span class="muted small">
+          Send invites with a personal note &amp; calendar event
+        </span>
+      </span>
+      <span class="invite-email-toggle-action small muted" aria-hidden="true">
+        {{ open ? "Hide" : "Show" }}
+      </span>
     </button>
 
     <form v-if="open" class="stack invite-email-form" @submit.prevent="sendInvites">
       <div class="muted small">
         Creates a dedicated invite link for this batch: <strong>{{ previewLinkLabel }}</strong>
       </div>
+
+      <div v-if="canToggleRsvpReminders !== false" class="rsvp-reminder-row">
+        <div class="settings-row-text">
+          <strong>Send 24h RSVP reminders</strong>
+          <span class="muted small">
+            Automatically email invited guests who haven't RSVPed yet 24 hours before RSVPs close.
+          </span>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          :aria-checked="effectiveRsvpRemindersEnabled"
+          aria-label="Send 24h RSVP reminders"
+          :class="['toggle-switch', { on: effectiveRsvpRemindersEnabled }]"
+          :disabled="sending || rsvpBusy"
+          @click="emit('toggleRsvpReminders', !effectiveRsvpRemindersEnabled)"
+        >
+          <span class="toggle-knob" aria-hidden="true" />
+        </button>
+      </div>
+      <p v-if="rsvpError" class="error small" role="alert">{{ rsvpError }}</p>
 
       <div class="stack">
         <span class="small"><strong>Recipients</strong> <span class="muted">(@mit.edu only)</span></span>
@@ -288,7 +342,7 @@ async function sendInvites() {
             v-model="row.email"
             type="email"
             class="input"
-            placeholder="friend@mit.edu"
+            placeholder="kerb@mit.edu"
             aria-label="Recipient email"
             :disabled="sending"
           />
@@ -321,7 +375,7 @@ async function sendInvites() {
           class="input textarea"
           maxlength="300"
           rows="2"
-          placeholder="Optional note included in each personalized email"
+          placeholder="Optional note included in each email"
           :disabled="sending"
         />
       </label>
