@@ -43,6 +43,12 @@ const DEFAULT_SENDER_NAME = "Seat";
 const DEFAULT_PUBLIC_ORIGIN = "http://127.0.0.1:8080";
 const DEFAULT_TIMEOUT_MS = 10_000;
 const EASTERN_TIMEZONE = "America/New_York";
+const TEST_ACCOUNT_EMAILS = new Set(["test-student@mit.edu", "test-guest@mit.edu"]);
+
+/** Returns true when `email` belongs to one of the demo test accounts that should never receive real email. */
+export function isTestAccountEmail(email: string): boolean {
+  return TEST_ACCOUNT_EMAILS.has(email.trim().toLowerCase());
+}
 
 function tryParseOrigin(raw: string | undefined): string | undefined {
   const trimmed = raw?.trim();
@@ -93,6 +99,10 @@ export function createBrevoEmailClient({
 
   return {
     async sendEmail(message: EmailMessage): Promise<EmailSendOutcome> {
+      if (isTestAccountEmail(message.to.email)) {
+        return "SKIPPED";
+      }
+
       if (!resolvedApiKey || !resolvedSenderEmail) {
         if (!warnedUnconfigured) {
           console.warn("Brevo email is not configured (BREVO_API_KEY or SENDER_EMAIL missing); skipping email send.");

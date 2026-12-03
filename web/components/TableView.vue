@@ -5,6 +5,7 @@ import { openTableUrl } from "../../src/venues/opentable.ts";
 import { authState, client, getStoredSession, logoutCurrentSession, setStoredSession } from "../auth-client.ts";
 import { calendarHref, googleCalendarHref } from "../commitment.ts";
 import { createLiveRefresher } from "../live-refresh.ts";
+import { renderQrSvgData } from "../qr.ts";
 import HostSteps from "./HostSteps.vue";
 import InviteEmailPanel from "./InviteEmailPanel.vue";
 import TablePoll, {
@@ -67,9 +68,11 @@ const profileReturnTo = computed(() => `/profile?returnTo=${encodeURIComponent(r
 const links = ref<LinkRow[]>([]);
 const newLabel = ref("");
 const copied = ref("");
+const qrLink = ref<string | null>(null);
 const togglingLink = ref<string | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 const shareUrl = (token: string) => `${window.location.origin}/invite/${token}`;
+const activeQr = computed(() => (qrLink.value ? renderQrSvgData(shareUrl(qrLink.value)) : null));
 
 const canAcceptGuests = computed(() =>
   Boolean(table.value && ["OPEN", "CONFIRMED"].includes(table.value.status) && !table.value.locked),
@@ -251,12 +254,19 @@ async function toggleLink(link: LinkRow) {
       if (link.active && copied.value === link.token) {
         clearCopied();
       }
+      if (link.active && qrLink.value === link.token) {
+        qrLink.value = null;
+      }
     }
     await loadLinks();
   } finally {
     togglingLink.value = null;
     actionInFlight.value = false;
   }
+}
+
+function toggleQr(token: string) {
+  qrLink.value = qrLink.value === token ? null : token;
 }
 
 async function copy(token: string) {
@@ -545,6 +555,7 @@ async function initForTable() {
   pollBusy.value = false;
   showVenueEntry.value = false;
   bookedVenue.value = "";
+  qrLink.value = null;
   clearCopied();
   await consumeCreatedQueryFlag();
   await load();
@@ -813,6 +824,20 @@ async function signOut() {
                   <span>{{ copied === l.token ? "Copied" : "Copy" }}</span>
                 </button>
                 <button
+                  v-if="l.active"
+                  type="button"
+                  class="copy-btn qr-btn"
+                  :aria-expanded="qrLink === l.token"
+                  :aria-label="`Show QR code for ${l.label || 'Invite link'}`"
+                  @click="toggleQr(l.token)"
+                >
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <path
+                      d="M1 1h6v6H1V1zm1.5 1.5v3h3v-3h-3zM9 1h6v6H9V1zm1.5 1.5v3h3v-3h-3zM1 9h6v6H1V9zm1.5 1.5v3h3v-3h-3zM9 9h2v2H9V9zm4 0h2v2h-2V9zm-2 2h2v2h-2v-2zm-2 2h2v2H9v-2zm4 0h2v2h-2v-2z"
+                    />
+                  </svg>
+                </button>
+                <button
                   type="button"
                   role="switch"
                   :aria-checked="l.active"
@@ -824,6 +849,22 @@ async function signOut() {
                   <span class="toggle-knob" aria-hidden="true" />
                 </button>
               </span>
+            </div>
+            <div v-if="qrLink === l.token && l.active && activeQr" class="qr-widget">
+              <div class="qr-svg-wrap">
+                <svg
+                  :viewBox="`0 0 ${activeQr.size + 8} ${activeQr.size + 8}`"
+                  role="img"
+                  :aria-label="`QR code for ${l.label || 'Invite link'}`"
+                >
+                  <path :d="activeQr.path" fill="currentColor" />
+                </svg>
+              </div>
+              <div class="qr-widget-meta">
+                <strong>{{ l.label || "Invite link" }}</strong>
+                <span class="muted small">Scan to open invite</span>
+                <button type="button" class="link-btn small" @click="qrLink = null">Close</button>
+              </div>
             </div>
           </li>
         </ul>
@@ -853,7 +894,7 @@ async function signOut() {
             :disabled="actionInFlight"
             @click="startAddingLink"
           >
-            + Add link for another chat
+            + Create a new link
           </button>
 
           <form v-else class="row" @submit.prevent="addLink">

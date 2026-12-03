@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createHttpClient, type HttpClientError } from "@mit-sdg/sync-engine-http/client";
@@ -10,6 +10,7 @@ import { SessioningConcept } from "../src/concepts/Sessioning.ts";
 import { startHost } from "../src/host.ts";
 import { calendarHref, googleCalendarHref } from "../web/commitment.ts";
 import { createLiveRefresher, type EventListenerTarget, type VisibilityDocumentTarget } from "../web/live-refresh.ts";
+import { encodeQrMatrix, qrMatrixToPath, renderQrSvgData } from "../web/qr.ts";
 import { testDatabase } from "./support/mongo.ts";
 
 function createTestHarness() {
@@ -951,7 +952,7 @@ describe("live occupancy HTTP readback", () => {
     expect(jsBody).toContain("Vietnamese");
     expect(jsBody).toContain("Host a table");
     expect(jsBody).toContain("Continue table draft");
-    expect(jsBody).toContain("+ Add link for another chat");
+    expect(jsBody).toContain("+ Create a new link");
     expect(jsBody).toContain("Already booked a venue directly?");
 
     const cssResponse = await fetch(`http://127.0.0.1:${server!.port}${styleMatch![1]}`);
@@ -1016,7 +1017,7 @@ describe("live occupancy HTTP readback", () => {
     expect(tableSource).toContain('maxlength="80"');
     expect(tableSource).toContain("Link name must be 80 characters or fewer.");
     expect(tableSource).toContain("Invite links");
-    expect(tableSource).toContain("+ Add link for another chat");
+    expect(tableSource).toContain("+ Create a new link");
     expect(tableSource).toContain("copy-btn-primary");
     expect(tableSource).toContain("Already booked a venue directly?");
     expect(tableSource).toContain("table.reservedCount + 1");
@@ -1072,6 +1073,57 @@ describe("live occupancy HTTP readback", () => {
     expect(inviteSource).toContain("googleCalendarHref");
     expect(inviteSource).toContain("Add to Google Calendar");
     expect(inviteSource).toContain("Download .ics");
+
+    expect(jsBody).toContain("Scan to open invite");
+    expect(jsBody).toContain("Show QR code for ");
+    expect(cssBody).toContain("qr-widget");
+    expect(cssBody).toContain("qr-svg-wrap");
+    expect(tableSource).toContain("renderQrSvgData");
+    expect(tableSource).toContain("qr-btn");
+    expect(tableSource).toContain("qr-widget");
+    expect(tableSource).toContain("Scan to open invite");
+  });
+
+  test("encodes invite URLs into valid ISO/IEC 18004 QR matrices and SVG paths", () => {
+    const sampleUrl = "http://127.0.0.1:8080/invite/sample-token";
+    const matrix = encodeQrMatrix(sampleUrl);
+    const size = matrix.length;
+    expect(size).toBeGreaterThanOrEqual(21);
+    expect((size - 21) % 4).toBe(0);
+    expect(matrix.every((row) => row.length === size)).toBe(true);
+
+    // Verify 7x7 finder patterns at top-left, top-right, and bottom-left.
+    const checkFinderAt = (top: number, left: number) => {
+      for (let dr = 0; dr < 7; dr += 1) {
+        for (let dc = 0; dc < 7; dc += 1) {
+          const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+          const inInner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+          expect(matrix[top + dr]![left + dc]).toBe(onBorder || inInner);
+        }
+      }
+    };
+    checkFinderAt(0, 0);
+    checkFinderAt(0, size - 7);
+    checkFinderAt(size - 7, 0);
+
+    // Verify dark module at (size - 8, 8).
+    expect(matrix[size - 8]![8]).toBe(true);
+
+    const svgData = renderQrSvgData(sampleUrl);
+    expect(svgData.size).toBe(size);
+    expect(svgData.path.length).toBeGreaterThan(0);
+    expect(svgData.path).toBe(qrMatrixToPath(matrix, 4));
+    expect(svgData.path.startsWith("M")).toBe(true);
+
+    // Also verify a longer URL (>125 bytes, version >= 7) encodes cleanly.
+    const longUrl = `https://example.mit.edu/invite/${"a".repeat(120)}`;
+    const longSvg = renderQrSvgData(longUrl);
+    expect(longSvg.size).toBeGreaterThanOrEqual(45);
+    expect((longSvg.size - 21) % 4).toBe(0);
+    expect(longSvg.path.length).toBeGreaterThan(0);
+
+    // Oversized payloads throw rather than silently truncating.
+    expect(() => encodeQrMatrix("x".repeat(250))).toThrow();
   });
 
   test("live table roster updates across seat accept, waitlist promotion, withdrawal, profile edits, and closes on cancel", async () => {
@@ -1525,5 +1577,32 @@ describe("live occupancy HTTP readback", () => {
       }
       emailServer.stop(true);
     }
+  });
+});
+
+describe("InviteEmailPanel accessibility", () => {
+  test("renders prominent .invite-email-toggle with icon, title, subtitle, and built bundle styles", () => {
+    const vueSource = readFileSync(path.join(process.cwd(), "web/components/InviteEmailPanel.vue"), "utf8");
+    expect(vueSource).toContain('class="invite-email-toggle"');
+    expect(vueSource).toContain("Email personalized invites");
+    expect(vueSource).toContain("Hide email invites");
+    expect(vueSource).toContain('class="invite-email-toggle-icon"');
+    expect(vueSource).toContain('class="invite-email-toggle-main"');
+
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const assetFiles = readdirSync(assetsDir);
+    const jsAssets = assetFiles.filter((file) => file.endsWith(".js"));
+    const cssAssets = assetFiles.filter((file) => file.endsWith(".css"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    expect(cssAssets.length).toBeGreaterThan(0);
+
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+    const bundledCss = cssAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+
+    expect(bundledJs).toContain("Email personalized invites");
+    expect(bundledJs).toContain("invite-email-toggle");
+    expect(bundledCss).toContain(".invite-email-toggle");
+    expect(bundledCss).toContain(".invite-email-toggle-main");
+    expect(bundledCss).toContain(".invite-email-toggle-icon");
   });
 });

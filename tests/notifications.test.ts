@@ -2,7 +2,12 @@ import { createGateway } from "@mit-sdg/sync-engine/boundary";
 import { createHttpHandler } from "@mit-sdg/sync-engine-http/handler";
 import { beforeEach, expect, test } from "bun:test";
 import { assembleApplication } from "../src/assembly.ts";
-import type { EmailClient, EmailMessage } from "../src/email/brevo.ts";
+import {
+  createBrevoEmailClient,
+  isTestAccountEmail,
+  type EmailClient,
+  type EmailMessage,
+} from "../src/email/brevo.ts";
 import { appHttpPolicy } from "../src/http-policy.ts";
 import { testDatabase } from "./support/mongo.ts";
 
@@ -308,4 +313,47 @@ test("poll edits, votes, removals, and ChooseVenue trigger zero emails", async (
   expect((await post("/api/tables/poll/choose-venue", { session: host.session, gathering, option: option1 })).status).toBe(200);
 
   expect(sentEmails).toHaveLength(0);
+});
+
+test("isTestAccountEmail matches demo test accounts case-insensitively and ignores whitespace", () => {
+  expect(isTestAccountEmail("test-student@mit.edu")).toBe(true);
+  expect(isTestAccountEmail("test-guest@mit.edu")).toBe(true);
+  expect(isTestAccountEmail("  TEST-STUDENT@MIT.EDU  ")).toBe(true);
+  expect(isTestAccountEmail("Test-Guest@mit.edu")).toBe(true);
+  expect(isTestAccountEmail("ada@mit.edu")).toBe(false);
+  expect(isTestAccountEmail("test-student+alias@mit.edu")).toBe(false);
+});
+
+test("createBrevoEmailClient skips sending and does not call fetch for test accounts", async () => {
+  let fetchCalls = 0;
+  const mockFetch = (async () => {
+    fetchCalls += 1;
+    return new Response("{}", { status: 201 });
+  }) as unknown as typeof globalThis.fetch;
+
+  const client = createBrevoEmailClient({
+    apiKey: "test-api-key",
+    senderEmail: "seat@mit.edu",
+    fetch: mockFetch,
+  });
+
+  for (const email of ["test-student@mit.edu", "test-guest@mit.edu", "  TEST-STUDENT@MIT.EDU  "]) {
+    const outcome = await client.sendEmail({
+      to: { email, name: "Demo User" },
+      subject: "Test",
+      htmlContent: "<p>Hello</p>",
+      textContent: "Hello",
+    });
+    expect(outcome).toBe("SKIPPED");
+  }
+  expect(fetchCalls).toBe(0);
+
+  const regularOutcome = await client.sendEmail({
+    to: { email: "ada@mit.edu", name: "Ada" },
+    subject: "Test",
+    htmlContent: "<p>Hello</p>",
+    textContent: "Hello",
+  });
+  expect(regularOutcome).toBe("SENT");
+  expect(fetchCalls).toBe(1);
 });
