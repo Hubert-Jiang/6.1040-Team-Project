@@ -16,6 +16,7 @@
 ## F5
 - [Live App](https://seat.mit-sdg.dev/) (MIT Touchstone login required)
 - [Development Plan](F5/development-plan.md)
+- [Demo Video](https://www.youtube.com/watch?v=k2PY2YBW4iE)
 
 ## App
 
