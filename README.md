@@ -19,6 +19,10 @@
 - [Visual Design Study](F5/visual-design-study-f5.pdf)
 - [Demo Video](https://www.youtube.com/watch?v=GLB5kctb27s)
 
+## F6
+- [Task List (draft)](F6/task-list.md)
+- [Seed Data](F6/seed-data.md)
+
 ## App
 
 The app is built on the class sync engine with Bun and MongoDB. The concept specs the engine checks are in `design/concepts/`, their implementations are in `src/concepts/` and registered in `src/concepts.ts`, and the outside lookups (Google Places, Gemini, and OpenTable links) are in `src/venues/`. The tests run on an in-memory MongoDB, so they need no external database setup.
