@@ -70,6 +70,7 @@ export function clearSavedHostDraft(storage?: Pick<Storage, "removeItem"> | null
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { authState, client, getStoredSession, setStoredSession } from "../auth-client.ts";
+import DateTimeField from "./DateTimeField.vue";
 import { DINING_HALLS, DINING_HOURS_URL, DINING_INFO_URL, SWIPE_LABELS, diningHallNamed } from "../dining-halls.ts";
 
 const AREA_CHIPS = ["On campus", "Central Square", "Kendall Square"] as const;
@@ -93,7 +94,7 @@ const errorMessage = ref("");
 const addingSeed = ref(false);
 const newSeedOption = ref("");
 const seedInputEl = ref<HTMLInputElement | null>(null);
-const cutoffInputEl = ref<HTMLInputElement | null>(null);
+const cutoffInputEl = ref<{ focus: () => void } | null>(null);
 const venueInputEl = ref<HTMLInputElement | null>(null);
 
 function pad2(n: number): string {
@@ -307,8 +308,7 @@ function syncCutoffToStart(start: Date) {
   draft.cutoffTime = toLocalInput(midpoint);
 }
 
-function onStartChange(event: Event) {
-  const value = (event.target as HTMLInputElement).value;
+function onStartChange(value: string) {
   draft.startTime = value;
   errorMessage.value = "";
   const start = parseLocalInput(value);
@@ -326,8 +326,7 @@ function onStartChange(event: Event) {
   syncCutoffToStart(start);
 }
 
-function onEndChange(event: Event) {
-  const value = (event.target as HTMLInputElement).value;
+function onEndChange(value: string) {
   draft.endTime = value;
   errorMessage.value = "";
   const start = parseLocalInput(draft.startTime);
@@ -373,8 +372,8 @@ async function selectCutoffPreset(preset: CutoffPreset) {
   }
 }
 
-function onCutoffChange(event: Event) {
-  draft.cutoffTime = (event.target as HTMLInputElement).value;
+function onCutoffChange(value: string) {
+  draft.cutoffTime = value;
   draft.cutoffPreset = "custom";
   errorMessage.value = "";
 }
@@ -787,10 +786,10 @@ async function submitCreateTable() {
       <form v-else-if="draft.step === 1" class="stack" @submit.prevent="advanceStep">
         <strong class="step-title">When is it?</strong>
 
-        <label class="field">
+        <div class="field">
           <span>Event starts</span>
-          <input :value="draft.startTime" type="datetime-local" required @input="onStartChange" />
-        </label>
+          <DateTimeField :model-value="draft.startTime" label="Event start" autofocus @update:model-value="onStartChange" />
+        </div>
 
         <div class="field">
           <span>Duration</span>
@@ -807,10 +806,10 @@ async function submitCreateTable() {
           </div>
         </div>
 
-        <label class="field">
+        <div class="field">
           <span>Event ends</span>
-          <input :value="draft.endTime" type="datetime-local" required @input="onEndChange" />
-        </label>
+          <DateTimeField :model-value="draft.endTime" label="Event end" @update:model-value="onEndChange" />
+        </div>
 
         <div class="field">
           <div class="row">
@@ -829,14 +828,12 @@ async function submitCreateTable() {
               {{ preset.label }}
             </button>
           </div>
-          <input
+          <DateTimeField
             v-if="draft.cutoffPreset === 'custom'"
             ref="cutoffInputEl"
-            :value="draft.cutoffTime"
-            type="datetime-local"
-            required
-            aria-label="Custom RSVP cutoff time"
-            @input="onCutoffChange"
+            :model-value="draft.cutoffTime"
+            label="Custom RSVP cutoff"
+            @update:model-value="onCutoffChange"
           />
         </div>
 

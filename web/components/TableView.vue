@@ -16,6 +16,7 @@ import TablePoll, {
   type PollActionKind,
   type TablePollData,
 } from "./TablePoll.vue";
+import DateTimeField from "./DateTimeField.vue";
 import TableRoster, { type TableRosterData } from "./TableRoster.vue";
 
 interface Table {
@@ -874,18 +875,18 @@ async function signOut() {
             <span>Area</span>
             <input v-model="editForm.area" type="text" required maxlength="100" />
           </label>
-          <label class="field">
+          <div class="field">
             <span>Starts</span>
-            <input v-model="editForm.startTime" type="datetime-local" required />
-          </label>
-          <label class="field">
+            <DateTimeField v-model="editForm.startTime" label="Start" />
+          </div>
+          <div class="field">
             <span>Ends</span>
-            <input v-model="editForm.endTime" type="datetime-local" required />
-          </label>
-          <label class="field">
+            <DateTimeField v-model="editForm.endTime" label="End" />
+          </div>
+          <div class="field">
             <span>RSVP cutoff</span>
-            <input v-model="editForm.cutoffTime" type="datetime-local" required />
-          </label>
+            <DateTimeField v-model="editForm.cutoffTime" label="RSVP cutoff" />
+          </div>
           <label class="field">
             <span>Confirmed venue (optional)</span>
             <input
