@@ -32,7 +32,7 @@ This is the automatic transcript of the audio recording of the first session ([r
 
 [07:08] turn you off. Hmm? I turned you off. Wow, why did you do that? Wow, I got your email. What does that do? Does that, would that just make you say your email? No, but if I turn the toggle off. That means I can't accept it anymore. So now, um, I can, like, join it. Let's see. You know what? Well, there are 2 or 3 seats left. I'm gonna claim
 
-[07:38] my seat. I see. Wow. in real. I just picked some random stuff for my preferences, but, um, yeah. No, it was fine. No, can you see who's coming? Again. And can you see if any of them have any dietary needs you should plan around? I can. Whoa. No. How do I kick your ass? I think it should just does not let you? No. Hmm. Interesting.
+[07:38] my seat. I see. Wow. in real. I just picked some random stuff for my preferences, but, um, yeah. No, it was fine. No, can you see who's coming? Again. And can you see if any of them have any dietary needs you should plan around? I can. Whoa. No. How do I kick you out? I think it should just does not let you? No. Hmm. Interesting.
 
 [08:13] Okay, that's a good thing that, I guess. Well, I can leave it myself, but... I guess, oh, I'd have to cancel the whole time, yeah. Yeah, that's a good catch. Got you. But now, let's pick a restaurant. I'm to suggest... Suggest this far. Chipotle. Okay. Wait, can I actually hold on.
 
@@ -88,7 +88,7 @@ This is the automatic transcript of the audio recording of the first session ([r
 
 [21:32] emails or not. Um, that's like a... Or basically, like, you have to, like, the personize links. And then so you can like see who joined the links. Um... That's basically what we had for that, but I guess putting the email next to name could also be a good thing to do. Yeah. Um, I guess. Yeah, I'm just making sure they are.
 
-[22:02] I don't know if you want to put, like, or have options for, like, more profile test position, like, uh... For more what? Like, like, details on the profile, like, for you classier or, um, et cetera. It's like a Classier course. Yeah. Yeah, that's fair. I guess like the main thing is just that like, we're not trying to make like a social media or anything, just kind of trying to make like, I
+[22:02] I don't know if you want to put, like, or have options for, like, more profile test position, like, uh... For more what? Like, like, details on the profile, like, for you class year or, um, et cetera. It's like class year course. Yeah. Yeah, that's fair. I guess like the main thing is just that like, we're not trying to make like a social media or anything, just kind of trying to make like, I
 
 [22:33] want to get a meal. But this also could make sense. don't know. I think just some, like, basic information, okay. would be fitting. Honestly, we could probably fill them in from, like, the emails, because like there's the whole database. That's true Um, and since everybody has to log in with touchdown. Yeah. Okay. I think that would be fair, is, you know, have a little more information if if these are strangers. How would you describe the difference between a confirmed and a book table?
 
