@@ -330,8 +330,8 @@ async function signOut() {
           </label>
 
           <div class="field">
-            <span>Dietary restrictions</span>
-            <div class="chip-group">
+            <span>Dietary restrictions <span class="muted small">(select all that apply)</span></span>
+            <div class="chip-group multi">
               <button
                 v-for="option in DIETARY_OPTIONS"
                 :key="option.value"
@@ -346,8 +346,8 @@ async function signOut() {
           </div>
 
           <div class="field">
-            <span>Budget flexibility</span>
-            <div class="chip-group">
+            <span>Budget flexibility <span class="muted small">(select all that apply)</span></span>
+            <div class="chip-group multi">
               <button
                 v-for="option in BUDGET_OPTIONS"
                 :key="option.value"
@@ -367,8 +367,8 @@ async function signOut() {
           </label>
 
           <div class="field">
-            <span>Cuisine preferences (optional)</span>
-            <div class="chip-group">
+            <span>Cuisine preferences <span class="muted small">(optional, select all that apply)</span></span>
+            <div class="chip-group multi">
               <button
                 v-for="preset in CUISINE_PRESETS"
                 :key="preset"

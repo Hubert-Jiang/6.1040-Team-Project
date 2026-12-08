@@ -801,6 +801,12 @@ label.stack {
   border-color: #3d2e27;
 }
 
+/* a check on each picked chip shows that several can be on at once, unlike the one-of duration and cutoff chips */
+.chip-group.multi .chip.selected[aria-pressed]::before {
+  content: "✓";
+  margin-right: 0.3rem;
+}
+
 .chip-tag {
   gap: 0.35rem;
   padding-right: 0.45rem;
