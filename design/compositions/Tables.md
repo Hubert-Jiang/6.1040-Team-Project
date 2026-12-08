@@ -33,6 +33,8 @@ A signed-in guest holding a link can [accept the table](reaction:Tables.Joining.
 
 A guest who accepted can [withdraw](reaction:Tables.Joining.WithdrawTable) by sending their `session` and the `gathering`, after `Sessioning.current` resolves them with the [current time](computation:now). A seated guest's reservation is released first with `Reserving.cancel`, which refuses `CANNOT_CANCEL` once seats are locked and otherwise hands the seat to the first guest on the waitlist in the same step; `Inviting.withdraw` then removes the acceptance. A waitlisted guest leaves the waitlist with `Reserving.leaveWaitlist` before `Inviting.withdraw`, unless seats are locked, which answers `TABLE_CLOSED`. A guest holding neither is passed straight to `Inviting.withdraw`, which refuses `NOT_ACCEPTED` when there is nothing to withdraw. A withdrawn guest can accept again later.
 
+The host can [remove a seated guest](reaction:Tables.Joining.RemoveGuest) by sending their `session`, the `gathering`, and the `guest`, after `Sessioning.current` resolves them with the [current time](computation:now). A caller that `Hosting._getDetails` does not name as the gathering's host is answered `NOT_HOST`, and a `guest` with no reservation from `Reserving._getReservation` is answered `NOT_ACCEPTED`. Otherwise the endpoint looks the reservation up itself and follows the seated guest's own withdrawal: `Reserving.cancel` releases the seat, refusing `CANNOT_CANCEL` once seats are locked and handing the seat to the first waiting guest, and `Inviting.withdraw` removes the acceptance, so the guest's poll votes are cleared and a promoted guest is notified as in any withdrawal. A removed guest can accept again through a link that is still active, so the host revokes the link when the guest should stay out.
+
 Accepting before signing in needs no extra endpoint. The table page sends a signed-out guest to login with a `returnTo` such as `/t/<token>?accept=1`, which `/auth/test-login` and the Petrock flow already carry across the redirect, and the page calls the accept endpoint when the guest lands back on it.
 
 A signed-in viewer can [check their own place](reaction:Tables.Joining.MyPlace) at a table by sending their `session` and the `gathering`, after `Sessioning.current` resolves them with the [current time](computation:now). The answer says whether `Hosting._getDetails` names them as the host (`hosting`), and gives their `place` from [a guest's place at a table](former:Tables.Joining.GuestPlace), so the table page knows whether to show the host's link panel, an Accept button, or a Withdraw button.
@@ -40,6 +42,7 @@ A signed-in viewer can [check their own place](reaction:Tables.Joining.MyPlace) 
 ```endpoints
 Tables.Joining.AcceptTable at /api/tables/accept
 Tables.Joining.WithdrawTable at /api/tables/withdraw
+Tables.Joining.RemoveGuest at /api/tables/remove-guest
 Tables.Joining.MyPlace at /api/tables/place
 ```
 

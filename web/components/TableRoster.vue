@@ -48,7 +48,7 @@ const BUDGET_LABELS: Record<string, string> = Object.fromEntries(
 </script>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 const props = defineProps<{
   roster: TableRosterData | null;
@@ -56,7 +56,20 @@ const props = defineProps<{
   error?: string;
   editProfileTo?: string;
   embedded?: boolean;
+  // shows the host a Remove action next to each seated guest
+  canRemove?: boolean;
+  busy?: boolean;
 }>();
+
+const emit = defineEmits<{ remove: [user: string] }>();
+
+// the guest whose removal is waiting on a second click, so one stray click never frees a seat
+const confirmingRemove = ref<string | null>(null);
+
+function confirmRemove(user: string) {
+  confirmingRemove.value = null;
+  emit("remove", user);
+}
 
 const entries = computed(() => {
   if (!props.roster) return [];
@@ -149,6 +162,17 @@ function hasPreferences(participant: RosterParticipant): boolean {
             <p v-if="entry.notes" class="muted small roster-notes">{{ entry.notes }}</p>
           </template>
           <div v-else class="muted small">No preferences added yet</div>
+
+          <template v-if="canRemove && entry.role === 'Seated'">
+            <div v-if="confirmingRemove === entry.user" class="poll-option-actions">
+              <span class="small muted">Remove {{ entry.displayName }}? Their seat goes to the next person waiting.</span>
+              <button type="button" class="link-btn small" :disabled="busy" @click="confirmRemove(entry.user)">Remove guest</button>
+              <button type="button" class="link-btn small muted" :disabled="busy" @click="confirmingRemove = null">Keep</button>
+            </div>
+            <div v-else class="poll-option-actions">
+              <button type="button" class="link-btn small muted" :disabled="busy" @click="confirmingRemove = entry.user">Remove</button>
+            </div>
+          </template>
         </li>
       </ul>
       <p v-if="error" class="error small" role="alert">{{ error }}</p>

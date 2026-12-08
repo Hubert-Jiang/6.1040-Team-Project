@@ -291,16 +291,16 @@ Defined in [Setting](../design/concepts/Setting.md), line 1.
 - `buildInvitePath(token: String) : String` — [Notifications](../design/compositions/Notifications.md), line 42.
 - `buildPetrockAuthUrl(state: String) : String` — [Auth](../design/compositions/Auth.md), line 39.
 - `canRemovePollOption(hosting: Flag, proposedBy: String, viewer: String) : Flag` — [Polls](../design/compositions/Polls.md), line 70.
-- `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 67.
+- `firstName(preferredName?: String, accountName?: String) : String` — [Tables](../design/compositions/Tables.md), line 70.
 - `hasSession(session?: String) : Flag` — [Auth](../design/compositions/Auth.md), line 33.
-- `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 58.
-- `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 70.
+- `hasText(value?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 61.
+- `isAcceptingGuests(status: String, locked: Flag, cutoffTime: DateTime, now: DateTime) : Flag` — [Tables](../design/compositions/Tables.md), line 73.
 - `isActiveTableStatus(status: String) : Flag` — [Profiles](../design/compositions/Profiles.md), line 33.
 - `isInviteSendableStatus(status: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 39.
 - `isPollOpen(status: String, confirmedVenue?: String) : Flag` — [Polls](../design/compositions/Polls.md), line 61.
 - `isSupplied(value?: String) : Flag` — [Settings](../design/compositions/Settings.md), line 17.
-- `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 61.
-- `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
+- `isValidCapacity(capacity?: Number) : Flag` — [Tables](../design/compositions/Tables.md), line 64.
+- `isValidLabel(label?: String) : Flag` — [Tables](../design/compositions/Tables.md), line 67.
 - `matchesScope(a: String, b: String) : Flag` — [Notifications](../design/compositions/Notifications.md), line 45.
 - `matchesUser(a: String, b: String) : Flag` — [Polls](../design/compositions/Polls.md), line 58.
 - `normalizeReturnTo(raw?: String) : String` — [Auth](../design/compositions/Auth.md), line 36.
@@ -325,7 +325,7 @@ _the authored explanation; this section records the generated shape._
 
 Authored path: `Tables.Joining.GuestPlace`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 38.
+- Covered by [Tables](../design/compositions/Tables.md), line 40.
 
 ```former
 Former "a guest's place at a table" — inputs (gathering, guest); bindings (reservation, position); promises exactly one record — forms:
@@ -376,7 +376,7 @@ Former "a person's first name" — inputs (user); bindings (accountName, preferr
 ### a table's links
 
 Authored path: `Tables.Sharing.TableLinks`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
 
 ```former
 Former "a table's links" — inputs (gathering); bindings (link, token, label, active, expiresAt); promises exactly one record — forms:
@@ -3732,7 +3732,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when RequestBoundary.request (path: "/api/tables/accept", requestId, session, token)
@@ -3746,7 +3746,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3771,7 +3771,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Inviting.accept (event: gathering, guest), asked by Tables.Joining.AcceptTable:guest-in-scope#2
@@ -3783,7 +3783,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Reserving.claim (resource: gathering, user: guest), asked by Tables.Joining.AcceptTable:guest-in-scope#3
@@ -3797,7 +3797,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3822,7 +3822,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3837,7 +3837,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3860,7 +3860,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Inviting.accept (event: gathering, guest), asked by Tables.Joining.AcceptTable:open-to-anyone#2
@@ -3872,7 +3872,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Reserving.claim (resource: gathering, user: guest), asked by Tables.Joining.AcceptTable:open-to-anyone#3
@@ -3886,7 +3886,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3902,7 +3902,7 @@ then
 
 Authored path: `Tables.Joining.AcceptTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 32.
-- Covered by [Tables](../design/compositions/Tables.md), line 41.
+- Covered by [Tables](../design/compositions/Tables.md), line 43.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.AcceptTable
@@ -3921,8 +3921,8 @@ then
 ### Tables.Joining.MyPlace
 
 Authored path: `Tables.Joining.MyPlace`.
-- Covered by [Tables](../design/compositions/Tables.md), line 38.
-- Covered by [Tables](../design/compositions/Tables.md), line 43.
+- Covered by [Tables](../design/compositions/Tables.md), line 40.
+- Covered by [Tables](../design/compositions/Tables.md), line 46.
 
 ```reaction
 when RequestBoundary.request (gathering, path: "/api/tables/place", requestId, session)
@@ -3935,8 +3935,8 @@ then
 ### Tables.Joining.MyPlace:host#2
 
 Authored path: `Tables.Joining.MyPlace`.
-- Covered by [Tables](../design/compositions/Tables.md), line 38.
-- Covered by [Tables](../design/compositions/Tables.md), line 43.
+- Covered by [Tables](../design/compositions/Tables.md), line 40.
+- Covered by [Tables](../design/compositions/Tables.md), line 46.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Tables.Joining.MyPlace
@@ -3950,8 +3950,8 @@ then
 ### Tables.Joining.MyPlace:not-host#2
 
 Authored path: `Tables.Joining.MyPlace`.
-- Covered by [Tables](../design/compositions/Tables.md), line 38.
-- Covered by [Tables](../design/compositions/Tables.md), line 43.
+- Covered by [Tables](../design/compositions/Tables.md), line 40.
+- Covered by [Tables](../design/compositions/Tables.md), line 46.
 
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Tables.Joining.MyPlace
@@ -3962,11 +3962,100 @@ then
   RequestBoundary.respond (hosting: false, place: former "a guest's place at a table" with (gathering, guest: viewer), requestId)
 ```
 
+### Tables.Joining.RemoveGuest
+
+Authored path: `Tables.Joining.RemoveGuest`.
+- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 45.
+
+```reaction
+when RequestBoundary.request (gathering, guest, path: "/api/tables/remove-guest", requestId, session)
+where
+  now is now
+then
+  Sessioning.current (now, session)
+```
+
+### Tables.Joining.RemoveGuest:not-host#2
+
+Authored path: `Tables.Joining.RemoveGuest`.
+- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 45.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Tables.Joining.RemoveGuest
+where
+  earlier, RequestBoundary.request (gathering, guest, path: "/api/tables/remove-guest", requestId, session)
+  no Hosting._getDetails (gathering) has (host)
+then
+  RequestBoundary.respond (error: "NOT_HOST", requestId)
+```
+
+### Tables.Joining.RemoveGuest:not-seated#2
+
+Authored path: `Tables.Joining.RemoveGuest`.
+- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 45.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Tables.Joining.RemoveGuest
+where
+  earlier, RequestBoundary.request (gathering, guest, path: "/api/tables/remove-guest", requestId, session)
+  Hosting._getDetails (gathering) has (host)
+  no Reserving._getReservation (resource: gathering, user: guest)
+then
+  RequestBoundary.respond (error: "NOT_ACCEPTED", requestId)
+```
+
+### Tables.Joining.RemoveGuest:seated#2
+
+Authored path: `Tables.Joining.RemoveGuest`.
+- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 45.
+
+```reaction
+when Sessioning.current (now, session, subject: host), asked by Tables.Joining.RemoveGuest
+where
+  earlier, RequestBoundary.request (gathering, guest, path: "/api/tables/remove-guest", requestId, session)
+  Hosting._getDetails (gathering) has (host)
+  Reserving._getReservation (resource: gathering, user: guest) has (reservation)
+then
+  Reserving.cancel (reservation)
+```
+
+### Tables.Joining.RemoveGuest:seated#3
+
+Authored path: `Tables.Joining.RemoveGuest`.
+- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 45.
+
+```reaction
+when Reserving.cancel (reservation), asked by Tables.Joining.RemoveGuest:seated#2
+where
+  earlier, RequestBoundary.request (gathering, guest, path: "/api/tables/remove-guest", requestId, session)
+then
+  Inviting.withdraw (event: gathering, guest)
+```
+
+### Tables.Joining.RemoveGuest:seated#4
+
+Authored path: `Tables.Joining.RemoveGuest`.
+- Covered by [Tables](../design/compositions/Tables.md), line 36.
+- Covered by [Tables](../design/compositions/Tables.md), line 45.
+
+```reaction
+when Inviting.withdraw (event: gathering, guest), asked by Tables.Joining.RemoveGuest:seated#3
+where
+  earlier, RequestBoundary.request (gathering, guest, path: "/api/tables/remove-guest", requestId, session)
+then
+  RequestBoundary.respond (removed: true, requestId)
+```
+
 ### Tables.Joining.WithdrawTable
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when RequestBoundary.request (gathering, path: "/api/tables/withdraw", requestId, session)
@@ -3980,7 +4069,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.WithdrawTable
@@ -3996,7 +4085,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Inviting.withdraw (event: gathering, guest), asked by Tables.Joining.WithdrawTable:holding-nothing#2
@@ -4010,7 +4099,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.WithdrawTable
@@ -4025,7 +4114,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Reserving.cancel (reservation), asked by Tables.Joining.WithdrawTable:seated#2
@@ -4040,7 +4129,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Inviting.withdraw (event: gathering, guest), asked by Tables.Joining.WithdrawTable:seated#3
@@ -4054,7 +4143,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.WithdrawTable
@@ -4071,7 +4160,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Sessioning.current (now, session, subject: guest), asked by Tables.Joining.WithdrawTable
@@ -4088,7 +4177,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Reserving.leaveWaitlist (resource: gathering, user: guest), asked by Tables.Joining.WithdrawTable:waitlisted#2
@@ -4100,7 +4189,7 @@ then
 
 Authored path: `Tables.Joining.WithdrawTable`.
 - Covered by [Tables](../design/compositions/Tables.md), line 34.
-- Covered by [Tables](../design/compositions/Tables.md), line 42.
+- Covered by [Tables](../design/compositions/Tables.md), line 44.
 
 ```reaction
 when Inviting.withdraw (event: gathering, guest), asked by Tables.Joining.WithdrawTable:waitlisted#3
@@ -4113,8 +4202,8 @@ then
 ### Tables.Sharing.ActivateLink
 
 Authored path: `Tables.Sharing.ActivateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 54.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 57.
 
 ```reaction
 when RequestBoundary.request (link, path: "/api/links/activate", requestId, session)
@@ -4127,8 +4216,8 @@ then
 ### Tables.Sharing.ActivateLink#2
 
 Authored path: `Tables.Sharing.ActivateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 54.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 57.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.ActivateLink
@@ -4141,8 +4230,8 @@ then
 ### Tables.Sharing.ActivateLink#3
 
 Authored path: `Tables.Sharing.ActivateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 54.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 57.
 
 ```reaction
 when Linking.activateLink (creator: host, link), asked by Tables.Sharing.ActivateLink#2
@@ -4155,8 +4244,8 @@ then
 ### Tables.Sharing.CreateLink
 
 Authored path: `Tables.Sharing.CreateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
 - Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 54.
 
 ```reaction
 when RequestBoundary.request (gathering, label, path: "/api/links/create", requestId, session)
@@ -4169,8 +4258,8 @@ then
 ### Tables.Sharing.CreateLink:is-host#2
 
 Authored path: `Tables.Sharing.CreateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
 - Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 54.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.CreateLink
@@ -4184,8 +4273,8 @@ then
 ### Tables.Sharing.CreateLink:is-host#3
 
 Authored path: `Tables.Sharing.CreateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
 - Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 54.
 
 ```reaction
 when Linking.createLink (creator: host, label, now, target: gathering, link, token), asked by Tables.Sharing.CreateLink:is-host#2
@@ -4198,8 +4287,8 @@ then
 ### Tables.Sharing.CreateLink:not-host#2
 
 Authored path: `Tables.Sharing.CreateLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
 - Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 54.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.CreateLink
@@ -4213,8 +4302,8 @@ then
 ### Tables.Sharing.ListLinks
 
 Authored path: `Tables.Sharing.ListLinks`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 52.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 55.
 
 ```reaction
 when RequestBoundary.request (gathering, path: "/api/links/list", requestId, session)
@@ -4227,8 +4316,8 @@ then
 ### Tables.Sharing.ListLinks:is-host#2
 
 Authored path: `Tables.Sharing.ListLinks`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 52.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 55.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.ListLinks
@@ -4242,8 +4331,8 @@ then
 ### Tables.Sharing.ListLinks:not-host#2
 
 Authored path: `Tables.Sharing.ListLinks`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 52.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 55.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.ListLinks
@@ -4257,8 +4346,8 @@ then
 ### Tables.Sharing.RevokeLink
 
 Authored path: `Tables.Sharing.RevokeLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 53.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 56.
 
 ```reaction
 when RequestBoundary.request (link, path: "/api/links/revoke", requestId, session)
@@ -4271,8 +4360,8 @@ then
 ### Tables.Sharing.RevokeLink#2
 
 Authored path: `Tables.Sharing.RevokeLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 53.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 56.
 
 ```reaction
 when Sessioning.current (now, session, subject: host), asked by Tables.Sharing.RevokeLink
@@ -4285,8 +4374,8 @@ then
 ### Tables.Sharing.RevokeLink#3
 
 Authored path: `Tables.Sharing.RevokeLink`.
-- Covered by [Tables](../design/compositions/Tables.md), line 48.
-- Covered by [Tables](../design/compositions/Tables.md), line 53.
+- Covered by [Tables](../design/compositions/Tables.md), line 51.
+- Covered by [Tables](../design/compositions/Tables.md), line 56.
 
 ```reaction
 when Linking.revokeLink (creator: host, link), asked by Tables.Sharing.RevokeLink#2
@@ -4358,6 +4447,7 @@ not listed here have no explicit input contract.
 - `/api/tables/poll/unvote` — requires `session`, `gathering`
 - `/api/tables/poll/vote` — requires `session`, `gathering`, `option`
 - `/api/tables/profiles` — requires `session`, `gathering`
+- `/api/tables/remove-guest` — requires `session`, `gathering`, `guest`
 - `/api/tables/set-rsvp-reminders` — requires `session`, `gathering`, `rsvpRemindersEnabled`
 - `/api/tables/update-details` — requires `session`, `gathering`, `title`, `area`, `startTime`, `endTime`, `cutoffTime`; fills `confirmedVenue` with null when absent; fills `details` with null when absent
 - `/api/tables/view` — requires `token`

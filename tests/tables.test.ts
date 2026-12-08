@@ -304,6 +304,27 @@ test("when a seated guest withdraws, the first waitlisted guest gets the seat, a
   expect((await accept(ana.session, table.token)).position).toBe(1);
 });
 
+test("the host can remove a seated guest, which promotes the waitlist, and nobody else can", async () => {
+  const noah = await signIn("noah@mit.edu");
+  const table = await createTable(noah.session, { capacity: 1 });
+  const ana = await signIn("ana@mit.edu");
+  const ben = await signIn("ben@mit.edu");
+  await accept(ana.session, table.token);
+  await accept(ben.session, table.token);
+  const remove = (session: string, guest: string) => client.api.tables["remove-guest"]({ session, gathering: table.gathering, guest });
+
+  // a guest cannot remove another guest, and a waitlisted guest holds no seat to remove
+  expect(await remove(ana.session, ana.user)).toMatchObject({ error: "NOT_FOUND" });
+  expect(await remove(noah.session, ben.user)).toMatchObject({ error: "CONFLICT" });
+
+  expect(await remove(noah.session, ana.user)).toEqual({ removed: true });
+  const reserving = new ReservingConcept(database);
+  expect((await reserving._hasReservation({ resource: table.gathering, user: ana.user })).reserved).toBe(false);
+  expect((await reserving._hasReservation({ resource: table.gathering, user: ben.user })).reserved).toBe(true);
+  // the acceptance went with the seat, so ana could accept again
+  expect((await accept(ana.session, table.token)).position).toBe(1);
+});
+
 test("a waitlisted guest can withdraw, and withdrawing without having accepted is refused", async () => {
   const noah = await signIn("noah@mit.edu");
   const table = await createTable(noah.session, { capacity: 1 });

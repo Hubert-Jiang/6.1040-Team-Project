@@ -419,6 +419,17 @@ export type AppWire = {
     };
     error: { error: AppWideError | "INVALID_INPUT" | "NOT_PARTICIPANT" | "NO_SUCH_TABLE" | "TABLE_INACTIVE" | "UNKNOWN_SESSION" };
   };
+  "/api/tables/remove-guest": {
+    input: {
+      "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Inviting"]["withdraw"]>[0], ["event"]>]>>;
+      "guest": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getReservation"]>[0], ["user"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Inviting"]["withdraw"]>[0], ["guest"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+    };
+    output: {
+      "removed": true;
+    };
+    error: { error: AppWideError | "CANNOT_CANCEL" | "INVALID_INPUT" | "NOT_ACCEPTED" | "NOT_HOST" | "NO_SUCH_RESERVATION" | "UNKNOWN_SESSION" };
+  };
   "/api/tables/set-rsvp-reminders": {
     input: {
       "gathering": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["setRsvpReminders"]>[0], ["gathering"]>>;
@@ -1060,6 +1071,17 @@ export type AppWireHttp = {
       })[];
     };
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/api/tables/remove-guest": {
+    input: {
+      "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Inviting"]["withdraw"]>[0], ["event"]>]>>;
+      "guest": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getReservation"]>[0], ["user"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Inviting"]["withdraw"]>[0], ["guest"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
+    };
+    output: {
+      "removed": true;
+    };
+    error: { error: HttpAppWideError | "CONFLICT" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/api/tables/set-rsvp-reminders": {
     input: {

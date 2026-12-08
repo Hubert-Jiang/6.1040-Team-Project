@@ -453,6 +453,28 @@ const WithdrawTable = endpoint(
   { input: { required: ["session", "gathering"] } },
 );
 
+// the host frees a seated guest's seat the same way the guest would, so the waitlist and poll cleanup follow as usual
+const RemoveGuest = endpoint(
+  "/api/tables/remove-guest",
+  ({ session, gathering, guest, now, host, reservation }) =>
+    receive({ session, gathering, guest })
+      .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: host })))
+      .then(
+        where(no(Hosting._getDetails({ gathering }).is({ host })))
+          .then(respond({ error: "NOT_HOST" }))
+          .named("not-host"),
+        where(Hosting._getDetails({ gathering }).is({ host }), no(Reserving._getReservation({ resource: gathering, user: guest })))
+          .then(respond({ error: "NOT_ACCEPTED" }))
+          .named("not-seated"),
+        where(Hosting._getDetails({ gathering }).is({ host }), Reserving._getReservation({ resource: gathering, user: guest }).is({ reservation }))
+          .then(Reserving.cancel({ reservation }))
+          .then(Inviting.withdraw({ event: gathering, guest }))
+          .then(respond({ removed: true }))
+          .named("seated"),
+      ),
+  { input: { required: ["session", "gathering", "guest"] } },
+);
+
 const MyPlace = endpoint(
   "/api/tables/place",
   ({ session, gathering, now, viewer }) =>
@@ -472,6 +494,6 @@ const MyPlace = endpoint(
 export const tablesComposition = {
   Hosting: { CreateTable, MyTables, SetRsvpReminders, UpdateDetails, HostedTables },
   Viewing: { ViewTable, FirstName },
-  Joining: { AcceptTable, WithdrawTable, GuestPlace, MyPlace },
+  Joining: { AcceptTable, WithdrawTable, RemoveGuest, GuestPlace, MyPlace },
   Sharing: { CreateLink, ListLinks, RevokeLink, ActivateLink, TableLinks },
 };

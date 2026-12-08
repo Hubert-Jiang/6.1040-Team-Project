@@ -540,6 +540,26 @@ async function loadRoster(options: { background?: boolean } = {}) {
   roster.value = { host: result.host, seated: result.seated };
 }
 
+const removingGuest = ref(false);
+
+/** Frees a seated guest's seat as the host, then reloads the table so the roster, counts, and poll all agree. */
+async function removeGuest(guest: string) {
+  if (removingGuest.value) return;
+  removingGuest.value = true;
+  try {
+    const result = await client.api.tables["remove-guest"]({ session: getStoredSession() ?? "", gathering: tableId.value, guest });
+    if ("error" in result && result.error === "UNAUTHORIZED") {
+      await handleUnauthorized();
+      return;
+    }
+    // a conflict means the guest already left or seats just locked, which the reload shows either way
+    await refreshLive();
+    if ("error" in result && result.error !== "CONFLICT") rosterError.value = "Could not remove that guest right now.";
+  } finally {
+    removingGuest.value = false;
+  }
+}
+
 function clearPoll() {
   poll.value = null;
   pollLoading.value = false;
@@ -1213,6 +1233,9 @@ async function signOut() {
         :loading="rosterLoading"
         :error="rosterError"
         :edit-profile-to="profileReturnTo"
+        :can-remove="!table.locked"
+        :busy="removingGuest"
+        @remove="removeGuest"
       />
       </div>
     </div>
