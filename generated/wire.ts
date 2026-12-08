@@ -270,10 +270,10 @@ export type AppWire = {
       "options": {
         "canRemove": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["canRemovePollOption"]["fn"]>>, []>>;
         "label": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["label"]>>;
-        "option": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>[0], ["option"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["option"]>]>>;
+        "option": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>[0], ["option"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_hasVoted"]>[0], ["option"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["option"]>]>>;
         "voteCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>>>, ["voteCount"]>>;
+        "voted": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_hasVoted"]>>>, ["voted"]>>;
       }[];
-      "votedOption": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVote"]>>>, ["option"]>> | null;
     } | {
       "confirmedVenue": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["isPollOpen"]["fn"]>[0], ["confirmedVenue"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["confirmedVenue"]>]>> | null;
       "hosting": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["matchesUser"]["fn"]>>, []>>;
@@ -281,10 +281,10 @@ export type AppWire = {
       "options": {
         "canRemove": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["canRemovePollOption"]["fn"]>>, []>>;
         "label": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["label"]>>;
-        "option": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>[0], ["option"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["option"]>]>>;
+        "option": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>[0], ["option"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_hasVoted"]>[0], ["option"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["option"]>]>>;
         "voteCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>>>, ["voteCount"]>>;
+        "voted": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_hasVoted"]>>>, ["voted"]>>;
       }[];
-      "votedOption": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVote"]>>>, ["option"]>> | null;
     };
     error: { error: AppWideError | "INVALID_INPUT" | "NOT_PARTICIPANT" | "NO_SUCH_TABLE" | "TABLE_INACTIVE" | "UNKNOWN_SESSION" };
   };
@@ -352,7 +352,8 @@ export type AppWire = {
   };
   "/api/tables/poll/unvote": {
     input: {
-      "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["clearVote"]>[0], ["scope"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>]>>;
+      "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["retractVote"]>[0], ["scope"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>]>>;
+      "option": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["retractVote"]>[0], ["option"]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
     };
     output: {
@@ -930,10 +931,10 @@ export type AppWireHttp = {
       "options": {
         "canRemove": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["canRemovePollOption"]["fn"]>>, []>>;
         "label": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["label"]>>;
-        "option": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>[0], ["option"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["option"]>]>>;
+        "option": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>[0], ["option"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_hasVoted"]>[0], ["option"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["option"]>]>>;
         "voteCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>>>, ["voteCount"]>>;
+        "voted": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_hasVoted"]>>>, ["voted"]>>;
       }[];
-      "votedOption": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVote"]>>>, ["option"]>> | null;
     } | {
       "confirmedVenue": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["isPollOpen"]["fn"]>[0], ["confirmedVenue"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>>>, ["confirmedVenue"]>]>> | null;
       "hosting": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["matchesUser"]["fn"]>>, []>>;
@@ -941,10 +942,10 @@ export type AppWireHttp = {
       "options": {
         "canRemove": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["canRemovePollOption"]["fn"]>>, []>>;
         "label": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["label"]>>;
-        "option": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>[0], ["option"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["option"]>]>>;
+        "option": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>[0], ["option"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["_hasVoted"]>[0], ["option"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_listOptions"]>>>, ["option"]>]>>;
         "voteCount": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVoteCount"]>>>, ["voteCount"]>>;
+        "voted": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_hasVoted"]>>>, ["voted"]>>;
       }[];
-      "votedOption": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Polling"]["_getVote"]>>>, ["option"]>> | null;
     };
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
@@ -1012,7 +1013,8 @@ export type AppWireHttp = {
   };
   "/api/tables/poll/unvote": {
     input: {
-      "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["clearVote"]>[0], ["scope"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>]>>;
+      "gathering": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["retractVote"]>[0], ["scope"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Hosting"]["_getDetails"]>[0], ["gathering"]>]>>;
+      "option": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Polling"]["retractVote"]>[0], ["option"]>>;
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["current"]>[0], ["session"]>>;
     };
     output: {

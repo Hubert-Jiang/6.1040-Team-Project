@@ -24,7 +24,7 @@ interface VoteDoc {
 const MAX_LABEL_LENGTH = 100;
 const MAX_OPTIONS_PER_SCOPE = 20;
 
-/** Scoped participant-nominated options with single-choice switchable voting. */
+/** Scoped participant-nominated options with approval voting, where a voter may back any number of options. */
 export class PollingConcept {
   private readonly options: Collection<OptionDoc>;
   private readonly votes: Collection<VoteDoc>;
@@ -40,7 +40,11 @@ export class PollingConcept {
     this.indexes ??= Promise.all([
       this.options.createIndex({ scope: 1, normalizedLabel: 1 }, { unique: true }),
       this.options.createIndex({ scope: 1, createdAt: 1, _id: 1 }),
-      this.votes.createIndex({ scope: 1, voter: 1 }, { unique: true }),
+      // polls were single-choice once, and a database from then still has the index that allowed one vote per voter
+      this.votes
+        .dropIndex("scope_1_voter_1")
+        .catch(() => {})
+        .then(() => this.votes.createIndex({ scope: 1, voter: 1, option: 1 }, { unique: true })),
       this.votes.createIndex({ scope: 1, option: 1 }),
     ]).catch((error: unknown) => {
       this.indexes = undefined;
@@ -93,8 +97,8 @@ export class PollingConcept {
   }
 
   /**
-   * Sets `voter`'s single vote in `scope` to `option`, replacing any previous vote in `scope`.
-   * Raises NoSuchOption when `option` does not exist in `scope`.
+   * Adds `voter`'s vote for `option` in `scope`, alongside any votes they hold for other options there.
+   * Voting for the same option again changes nothing. Raises NoSuchOption when `option` does not exist in `scope`.
    */
   async castVote({ scope, option, voter }: { scope: string; option: string; voter: string }) {
     await this.#ready();
@@ -102,22 +106,26 @@ export class PollingConcept {
       throw new NoSuchOption("Poll option not found in this scope.");
     }
 
-    const filter = { scope, voter };
-    const update = { $set: { option }, $setOnInsert: { _id: crypto.randomUUID(), scope, voter } };
     try {
-      await this.votes.updateOne(filter, update, { upsert: true });
+      await this.votes.updateOne({ scope, voter, option }, { $setOnInsert: { _id: crypto.randomUUID() } }, { upsert: true });
     } catch (error) {
-      // A concurrent first vote for (scope, voter) can hit the unique index; retrying updates that new row.
+      // a concurrent identical vote can win the unique index, which leaves the vote in place all the same
       if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
-      await this.votes.updateOne(filter, update, { upsert: true });
     }
     return {};
   }
 
-  /** Removes `voter`'s vote in `scope` if present. */
+  /** Removes `voter`'s vote for `option` in `scope` if present, leaving their other votes alone. */
+  async retractVote({ scope, option, voter }: { scope: string; option: string; voter: string }) {
+    await this.#ready();
+    await this.votes.deleteOne({ scope, voter, option });
+    return {};
+  }
+
+  /** Removes every vote `voter` holds in `scope`. */
   async clearVote({ scope, voter }: { scope: string; voter: string }) {
     await this.#ready();
-    await this.votes.deleteOne({ scope, voter });
+    await this.votes.deleteMany({ scope, voter });
     return {};
   }
 
@@ -161,11 +169,10 @@ export class PollingConcept {
     return { voteCount };
   }
 
-  /** Returns the voted option for `(scope, voter)` in one row, or no rows if `voter` has not voted in `scope`. */
-  async _getVote({ scope, voter }: { scope: string; voter: string }) {
+  /** Returns whether `voter` holds a vote for `option`. */
+  async _hasVoted({ option, voter }: { option: string; voter: string }) {
     await this.#ready();
-    const found = await this.votes.findOne({ scope, voter });
-    return found ? [{ option: found.option }] : [];
+    return { voted: (await this.votes.countDocuments({ option, voter }, { limit: 1 })) > 0 };
   }
 
   /** Returns the ordered list of option labels currently in `scope`. */

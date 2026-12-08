@@ -37,18 +37,26 @@ test("principle: propose options, reject duplicates, switch/clear votes, and cas
   expect(await p.castVote({ scope: "lunch_1", option: taco, voter: "bea" })).toEqual({});
   expect(await p.castVote({ scope: "lunch_1", option: dumpling, voter: "bea" })).toEqual({});
 
+  // bea is fine with either place, so her second vote sits alongside her first
   expect(await p._getVoteCount({ option: dumpling })).toEqual({ voteCount: 2 });
+  expect(await p._getVoteCount({ option: taco })).toEqual({ voteCount: 1 });
+  expect(await p._hasVoted({ option: taco, voter: "bea" })).toEqual({ voted: true });
+
+  // retracting one vote keeps the other, and voting twice for one option counts once
+  expect(await p.retractVote({ scope: "lunch_1", option: taco, voter: "bea" })).toEqual({});
+  expect(await p.castVote({ scope: "lunch_1", option: dumpling, voter: "bea" })).toEqual({});
   expect(await p._getVoteCount({ option: taco })).toEqual({ voteCount: 0 });
+  expect(await p._getVoteCount({ option: dumpling })).toEqual({ voteCount: 2 });
 
   expect(await p.clearVote({ scope: "lunch_1", voter: "ari" })).toEqual({});
   expect(await p._getVoteCount({ option: dumpling })).toEqual({ voteCount: 1 });
-  expect(await p._getVote({ scope: "lunch_1", voter: "ari" })).toEqual([]);
-  expect(await p._getVote({ scope: "lunch_1", voter: "bea" })).toEqual([{ option: dumpling }]);
+  expect(await p._hasVoted({ option: dumpling, voter: "ari" })).toEqual({ voted: false });
+  expect(await p._hasVoted({ option: dumpling, voter: "bea" })).toEqual({ voted: true });
 
   expect(await p.removeOption({ scope: "lunch_1", option: dumpling })).toEqual({});
   expect(await p._getOption({ option: dumpling })).toEqual([]);
   expect(await p._getVoteCount({ option: dumpling })).toEqual({ voteCount: 0 });
-  expect(await p._getVote({ scope: "lunch_1", voter: "bea" })).toEqual([]);
+  expect(await p._hasVoted({ option: dumpling, voter: "bea" })).toEqual({ voted: false });
   expect(await p._listOptions({ scope: "lunch_1" })).toEqual([
     { option: taco, label: "Taco Spot", proposedBy: "bea", createdAt: at(1) },
   ]);
@@ -136,22 +144,24 @@ test("addOption enforces a 20-option cap per scope with DuplicateOption taking p
   expect(await p._listOptions({ scope: "full" })).toHaveLength(20);
 });
 
-test("clearVote is idempotent and votes are isolated across scopes", async () => {
+test("clearVote removes all of a voter's votes in one scope, is idempotent, and leaves other scopes alone", async () => {
   const { option: o1 } = await p.addOption({ scope: "s1", label: "Cafe A", proposedBy: "ari", now: at(0) });
   const { option: o2 } = await p.addOption({ scope: "s2", label: "Cafe B", proposedBy: "ari", now: at(0) });
+  const { option: o3 } = await p.addOption({ scope: "s1", label: "Cafe C", proposedBy: "ari", now: at(1) });
 
   // Clearing before any vote exists is a no-op.
   expect(await p.clearVote({ scope: "s1", voter: "ari" })).toEqual({});
 
   await p.castVote({ scope: "s1", option: o1, voter: "ari" });
+  await p.castVote({ scope: "s1", option: o3, voter: "ari" });
   await p.castVote({ scope: "s2", option: o2, voter: "ari" });
 
   await p.clearVote({ scope: "s1", voter: "ari" });
   await p.clearVote({ scope: "s1", voter: "ari" });
 
-  expect(await p._getVote({ scope: "s1", voter: "ari" })).toEqual([]);
   expect(await p._getVoteCount({ option: o1 })).toEqual({ voteCount: 0 });
-  expect(await p._getVote({ scope: "s2", voter: "ari" })).toEqual([{ option: o2 }]);
+  expect(await p._getVoteCount({ option: o3 })).toEqual({ voteCount: 0 });
+  expect(await p._hasVoted({ option: o2, voter: "ari" })).toEqual({ voted: true });
   expect(await p._getVoteCount({ option: o2 })).toEqual({ voteCount: 1 });
 });
 
@@ -161,8 +171,7 @@ test("castVote and removeOption refuse cross-scope and nonexistent options with 
 
   await expect(p.castVote({ scope: "b", option: optA, voter: "bea" })).rejects.toBeInstanceOf(NoSuchOption);
   await expect(p.castVote({ scope: "a", option: "missing", voter: "bea" })).rejects.toBeInstanceOf(NoSuchOption);
-  expect(await p._getVote({ scope: "b", voter: "bea" })).toEqual([]);
-  expect(await p._getVote({ scope: "a", voter: "bea" })).toEqual([]);
+  expect(await p._hasVoted({ option: optA, voter: "bea" })).toEqual({ voted: false });
 
   await expect(p.removeOption({ scope: "b", option: optA })).rejects.toBeInstanceOf(NoSuchOption);
   await expect(p.removeOption({ scope: "a", option: "missing" })).rejects.toBeInstanceOf(NoSuchOption);
@@ -180,7 +189,7 @@ test("query shapes and _listOptions ordering (createdAt ascending, then option i
   expect(await p._listOptions({ scope: "empty" })).toEqual([]);
   expect(await p._getOption({ option: "missing" })).toEqual([]);
   expect(await p._getVoteCount({ option: "missing" })).toEqual({ voteCount: 0 });
-  expect(await p._getVote({ scope: "empty", voter: "ari" })).toEqual([]);
+  expect(await p._hasVoted({ option: "missing", voter: "ari" })).toEqual({ voted: false });
 
   const { option: later } = await p.addOption({ scope: "ord", label: "Later", proposedBy: "ari", now: at(10) });
   const { option: tie1 } = await p.addOption({ scope: "ord", label: "Tie 1", proposedBy: "bea", now: at(5) });
@@ -205,7 +214,7 @@ test("query shapes and _listOptions ordering (createdAt ascending, then option i
   expect(Object.keys(single[0]!).sort()).toEqual(["label", "proposedBy", "scope"]);
   expect(Object.keys(await p._getVoteCount({ option: earliest }))).toEqual(["voteCount"]);
   await p.castVote({ scope: "ord", option: earliest, voter: "ari" });
-  expect(Object.keys((await p._getVote({ scope: "ord", voter: "ari" }))[0]!)).toEqual(["option"]);
+  expect(Object.keys(await p._hasVoted({ option: earliest, voter: "ari" }))).toEqual(["voted"]);
 });
 
 test("concurrent duplicate addOption resolves once and rejects others with DuplicateOption", async () => {
@@ -225,7 +234,7 @@ test("concurrent duplicate addOption resolves once and rejects others with Dupli
   expect(await p._listOptions({ scope: "race" })).toHaveLength(1);
 });
 
-test("concurrent castVote calls for one (scope, voter) leave exactly one vote", async () => {
+test("concurrent castVote calls for one voter leave one vote per option", async () => {
   const { option: o1 } = await p.addOption({ scope: "race", label: "One", proposedBy: "ari", now: at(0) });
   const { option: o2 } = await p.addOption({ scope: "race", label: "Two", proposedBy: "bea", now: at(1) });
 
@@ -235,13 +244,22 @@ test("concurrent castVote calls for one (scope, voter) leave exactly one vote", 
     p.castVote({ scope: "race", option: o1, voter: "ari" }),
   ]);
 
-  const vote = await p._getVote({ scope: "race", voter: "ari" });
-  expect(vote).toHaveLength(1);
-  expect([o1, o2]).toContain(vote[0]!.option);
+  expect(await p._getVoteCount({ option: o1 })).toEqual({ voteCount: 1 });
+  expect(await p._getVoteCount({ option: o2 })).toEqual({ voteCount: 1 });
+});
 
-  const { voteCount: c1 } = await p._getVoteCount({ option: o1 });
-  const { voteCount: c2 } = await p._getVoteCount({ option: o2 });
-  expect(c1 + c2).toBe(1);
+test("a database left over from single-choice polls lets a voter back a second option", async () => {
+  const db = await testDatabase();
+  // the index an earlier version made, which allowed one vote per voter in a scope
+  await db.collection("polling.votes").createIndex({ scope: 1, voter: 1 }, { unique: true });
+  const old = new PollingConcept(db);
+  const { option: o1 } = await old.addOption({ scope: "s", label: "One", proposedBy: "ari", now: at(0) });
+  const { option: o2 } = await old.addOption({ scope: "s", label: "Two", proposedBy: "ari", now: at(1) });
+
+  await old.castVote({ scope: "s", option: o1, voter: "ari" });
+  await old.castVote({ scope: "s", option: o2, voter: "ari" });
+  expect(await old._getVoteCount({ option: o1 })).toEqual({ voteCount: 1 });
+  expect(await old._getVoteCount({ option: o2 })).toEqual({ voteCount: 1 });
 });
 
 test("collection name parameter isolates independent PollingConcept instances", async () => {
@@ -256,6 +274,6 @@ test("collection name parameter isolates independent PollingConcept instances", 
   expect(await pollA._listOptions({ scope: "s" })).toHaveLength(1);
   expect(await pollB._listOptions({ scope: "s" })).toHaveLength(1);
   expect(await pollB._getOption({ option: optA })).toEqual([]);
-  expect(await pollB._getVote({ scope: "s", voter: "ari" })).toEqual([]);
+  expect(await pollB._hasVoted({ option: optA, voter: "ari" })).toEqual({ voted: false });
   expect(await pollA._getOption({ option: optB })).toEqual([]);
 });

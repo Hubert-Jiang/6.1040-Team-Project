@@ -167,6 +167,7 @@ Defined in [Polling](../design/concepts/Polling.md), line 1.
   - Refuses `OPTION_LIMIT_REACHED`: A poll can have at most 20 options.
 - `castVote(scope: Scope, option: Option, voter: Participant) : returns ()`
   - Refuses `NO_SUCH_OPTION`: Poll option not found in this scope.
+- `retractVote(scope: Scope, option: Option, voter: Participant) : returns ()`
 - `clearVote(scope: Scope, voter: Participant) : returns ()`
 - `removeOption(scope: Scope, option: Option) : returns ()`
   - Refuses `NO_SUCH_OPTION`: Poll option not found in this scope.
@@ -176,7 +177,7 @@ Defined in [Polling](../design/concepts/Polling.md), line 1.
 - `_listOptions(scope: Scope) : many (option: Option, label: String, proposedBy: Participant, createdAt: DateTime)`
 - `_getOption(option: Option) : optional (scope: Scope, label: String, proposedBy: Participant)`
 - `_getVoteCount(option: Option) : one (voteCount: Number)`
-- `_getVote(scope: Scope, voter: Participant) : optional (option: Option)`
+- `_hasVoted(option: Option, voter: Participant) : one (voted: Flag)`
 - `_getOptionLabels(scope: Scope) : one (labels: OptionLabels)`
 
 #### Instances
@@ -449,15 +450,17 @@ Authored path: `Polls.Viewing.PollOptions`.
 - Covered by [Polls](../design/compositions/Polls.md), line 7.
 
 ```former
-Former "the poll options" — inputs (gathering, hosting, viewer); bindings (option, label, proposedBy, voteCount, canRemove); promises exactly one record — forms:
+Former "the poll options" — inputs (gathering, hosting, viewer); bindings (option, label, proposedBy, voteCount, voted, canRemove); promises exactly one record — forms:
   each Polling._listOptions (scope: gathering) has (label, option, proposedBy)
     where Polling._getVoteCount (option) has (voteCount)
+    where Polling._hasVoted (option, voter: viewer) has (voted)
     where canRemove is canRemovePollOption (hosting, proposedBy, viewer)
     form a record of
       canRemove
       label
       option
       voteCount
+      voted
 ```
 
 ### the seated tablemates
@@ -2518,9 +2521,8 @@ where
   hosting is among [true]
   whether Hosting._getDetails (gathering) has (confirmedVenue)
   open is isPollOpen (confirmedVenue, status)
-  whether Polling._getVote (scope: gathering, voter: viewer) has (option: votedOption)
 then
-  RequestBoundary.respond (confirmedVenue, hosting, open, options: former "the poll options" with (gathering, hosting, viewer), requestId, votedOption)
+  RequestBoundary.respond (confirmedVenue, hosting, open, options: former "the poll options" with (gathering, hosting, viewer), requestId)
 ```
 
 ### Polls.Viewing.ViewPoll:no-such-table#2
@@ -2578,9 +2580,8 @@ where
   reserved is among [true]
   whether Hosting._getDetails (gathering) has (confirmedVenue)
   open is isPollOpen (confirmedVenue, status)
-  whether Polling._getVote (scope: gathering, voter: viewer) has (option: votedOption)
 then
-  RequestBoundary.respond (confirmedVenue, hosting, open, options: former "the poll options" with (gathering, hosting, viewer), requestId, votedOption)
+  RequestBoundary.respond (confirmedVenue, hosting, open, options: former "the poll options" with (gathering, hosting, viewer), requestId)
 ```
 
 ### Polls.Viewing.ViewPoll:table-inactive#2
@@ -2607,7 +2608,7 @@ Authored path: `Polls.Voting.ClearVote`.
 - Covered by [Polls](../design/compositions/Polls.md), line 22.
 
 ```reaction
-when RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+when RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
 where
   now is now
 then
@@ -2623,7 +2624,7 @@ Authored path: `Polls.Voting.ClearVote`.
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Voting.ClearVote
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
   Hosting._getDetails (gathering) has (host, status)
   active is isActiveTableStatus (status)
   active is among [true]
@@ -2633,7 +2634,7 @@ where
   pollOpen is isPollOpen (confirmedVenue, status)
   pollOpen is among [true]
 then
-  Polling.clearVote (scope: gathering, voter: viewer)
+  Polling.retractVote (option, scope: gathering, voter: viewer)
 ```
 
 ### Polls.Voting.ClearVote:host-open#3
@@ -2643,9 +2644,9 @@ Authored path: `Polls.Voting.ClearVote`.
 - Covered by [Polls](../design/compositions/Polls.md), line 22.
 
 ```reaction
-when Polling.clearVote (scope: gathering, voter: viewer), asked by Polls.Voting.ClearVote:host-open#2
+when Polling.retractVote (option, scope: gathering, voter: viewer), asked by Polls.Voting.ClearVote:host-open#2
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
 then
   RequestBoundary.respond (cleared: true, requestId)
 ```
@@ -2659,7 +2660,7 @@ Authored path: `Polls.Voting.ClearVote`.
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Voting.ClearVote
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
   no Hosting._getDetails (gathering)
 then
   RequestBoundary.respond (error: "NO_SUCH_TABLE", requestId)
@@ -2674,7 +2675,7 @@ Authored path: `Polls.Voting.ClearVote`.
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Voting.ClearVote
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
   Hosting._getDetails (gathering) has (host, status)
   active is isActiveTableStatus (status)
   active is among [true]
@@ -2695,7 +2696,7 @@ Authored path: `Polls.Voting.ClearVote`.
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Voting.ClearVote
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
   Hosting._getDetails (gathering) has (host, status)
   active is isActiveTableStatus (status)
   active is among [true]
@@ -2717,7 +2718,7 @@ Authored path: `Polls.Voting.ClearVote`.
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Voting.ClearVote
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
   Hosting._getDetails (gathering) has (host, status)
   active is isActiveTableStatus (status)
   active is among [true]
@@ -2741,7 +2742,7 @@ Authored path: `Polls.Voting.ClearVote`.
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Voting.ClearVote
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
   Hosting._getDetails (gathering) has (host, status)
   active is isActiveTableStatus (status)
   active is among [true]
@@ -2753,7 +2754,7 @@ where
   pollOpen is isPollOpen (confirmedVenue, status)
   pollOpen is among [true]
 then
-  Polling.clearVote (scope: gathering, voter: viewer)
+  Polling.retractVote (option, scope: gathering, voter: viewer)
 ```
 
 ### Polls.Voting.ClearVote:seated-open#3
@@ -2763,9 +2764,9 @@ Authored path: `Polls.Voting.ClearVote`.
 - Covered by [Polls](../design/compositions/Polls.md), line 22.
 
 ```reaction
-when Polling.clearVote (scope: gathering, voter: viewer), asked by Polls.Voting.ClearVote:seated-open#2
+when Polling.retractVote (option, scope: gathering, voter: viewer), asked by Polls.Voting.ClearVote:seated-open#2
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
 then
   RequestBoundary.respond (cleared: true, requestId)
 ```
@@ -2779,7 +2780,7 @@ Authored path: `Polls.Voting.ClearVote`.
 ```reaction
 when Sessioning.current (now, session, subject: viewer), asked by Polls.Voting.ClearVote
 where
-  earlier, RequestBoundary.request (gathering, path: "/api/tables/poll/unvote", requestId, session)
+  earlier, RequestBoundary.request (gathering, option, path: "/api/tables/poll/unvote", requestId, session)
   Hosting._getDetails (gathering) has (status)
   active is isActiveTableStatus (status)
   active is among [false]
@@ -4445,7 +4446,7 @@ not listed here have no explicit input contract.
 - `/api/tables/poll/remove` — requires `session`, `gathering`, `option`
 - `/api/tables/poll/search` — requires `session`, `gathering`; fills `query` with null when absent
 - `/api/tables/poll/suggest` — requires `session`, `gathering`; fills `diners` with null when absent
-- `/api/tables/poll/unvote` — requires `session`, `gathering`
+- `/api/tables/poll/unvote` — requires `session`, `gathering`, `option`
 - `/api/tables/poll/vote` — requires `session`, `gathering`, `option`
 - `/api/tables/profiles` — requires `session`, `gathering`
 - `/api/tables/remove-guest` — requires `session`, `gathering`, `guest`

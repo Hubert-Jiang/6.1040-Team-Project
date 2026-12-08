@@ -6,6 +6,8 @@ export interface PollOptionItem {
   option: string;
   label: string;
   voteCount: number;
+  // whether the viewer voted for this option; they can vote for several
+  voted: boolean;
   canRemove: boolean;
 }
 
@@ -13,7 +15,6 @@ export interface TablePollData {
   open: boolean;
   confirmedVenue?: string | null;
   hosting: boolean;
-  votedOption: string | null;
   options: readonly PollOptionItem[];
 }
 
@@ -111,7 +112,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   add: [label: string];
   vote: [option: string];
-  unvote: [];
+  unvote: [option: string];
   remove: [option: string];
   chooseVenue: [option: string];
 }>();
@@ -185,8 +186,8 @@ function formatVotes(count: number): string {
 
 function toggleVote(option: string) {
   if (props.busy || !props.poll) return;
-  if (props.poll.votedOption === option) {
-    emit("unvote");
+  if (props.poll.options.find((opt) => opt.option === option)?.voted) {
+    emit("unvote", option);
   } else {
     emit("vote", option);
   }
@@ -256,7 +257,7 @@ watch(
       <div class="muted small">
         {{
           poll.options.length > 0
-            ? "Vote on where to go — seated guests can suggest spots too."
+            ? "Vote for every place that works for you. Seated guests can suggest spots too."
             : "No spots yet — add an option below or let seated guests pitch ideas."
         }}
       </div>
@@ -270,12 +271,12 @@ watch(
             <span class="badge">{{ formatVotes(opt.voteCount) }}</span>
             <button
               type="button"
-              :class="['poll-vote-btn', { selected: poll.votedOption === opt.option }]"
-              :aria-pressed="poll.votedOption === opt.option"
+              :class="['poll-vote-btn', { selected: opt.voted }]"
+              :aria-pressed="opt.voted"
               :disabled="busy"
               @click="toggleVote(opt.option)"
             >
-              {{ poll.votedOption === opt.option ? "Voted" : "Vote" }}
+              {{ opt.voted ? "✓ Voted" : "Vote" }}
             </button>
           </span>
         </div>

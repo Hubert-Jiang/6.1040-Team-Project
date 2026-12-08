@@ -1259,7 +1259,6 @@ describe("live occupancy HTTP readback", () => {
     expect(initialPoll.open).toBe(true);
     expect(initialPoll.confirmedVenue ?? null).toBeNull();
     expect(initialPoll.hosting).toBe(true);
-    expect(initialPoll.votedOption).toBeNull();
     expect(initialPoll.options).toEqual([]);
     expect(await client.api.tables.poll({ session: outsider.session, gathering: table.gathering })).toMatchObject({
       error: "FORBIDDEN",
@@ -1318,16 +1317,15 @@ describe("live occupancy HTTP readback", () => {
     expect(pollForGuestA.open).toBe(true);
     expect(pollForGuestA.confirmedVenue ?? null).toBeNull();
     expect(pollForGuestA.hosting).toBe(false);
-    expect(pollForGuestA.votedOption).toBe(addedFlour.option);
     expect(pollForGuestA.options).toEqual([
-      { option: addedFlour.option, label: "Flour Bakery", voteCount: 1, canRemove: true },
-      { option: addedTatte.option, label: "Tatte", voteCount: 0, canRemove: false },
+      { option: addedFlour.option, label: "Flour Bakery", voteCount: 1, voted: true, canRemove: true },
+      { option: addedTatte.option, label: "Tatte", voteCount: 0, voted: false, canRemove: false },
     ]);
     expect(
       await client.api.tables.poll.remove({ session: guestA.session, gathering: table.gathering, option: addedTatte.option }),
     ).toMatchObject({ error: "FORBIDDEN" });
 
-    // Host votes Tatte, switches to Flour Bakery, then clears vote.
+    // Host votes for both Tatte and Flour Bakery, then takes both votes back.
     expect(await client.api.tables.poll.vote({ session: host.session, gathering: table.gathering, option: addedTatte.option })).toEqual({
       voted: true,
     });
@@ -1336,13 +1334,14 @@ describe("live occupancy HTTP readback", () => {
     });
     const hostBothVoted = await client.api.tables.poll({ session: host.session, gathering: table.gathering });
     if ("error" in hostBothVoted) throw new Error(hostBothVoted.error);
-    expect(hostBothVoted.votedOption).toBe(addedFlour.option);
-    expect(hostBothVoted.options.map((o) => [o.label, o.voteCount, o.canRemove])).toEqual([
-      ["Flour Bakery", 2, true],
-      ["Tatte", 0, true],
+    expect(hostBothVoted.options.map((o) => [o.label, o.voteCount, o.voted, o.canRemove])).toEqual([
+      ["Flour Bakery", 2, true, true],
+      ["Tatte", 1, true, true],
     ]);
 
-    expect(await client.api.tables.poll.unvote({ session: host.session, gathering: table.gathering })).toEqual({ cleared: true });
+    for (const option of [addedFlour.option, addedTatte.option]) {
+      expect(await client.api.tables.poll.unvote({ session: host.session, gathering: table.gathering, option })).toEqual({ cleared: true });
+    }
 
     // Guest A withdraws: Guest A's vote is cleared by reaction, Guest A loses poll access, Guest B is promoted and gains poll access.
     expect(await client.api.tables.withdraw({ session: guestA.session, gathering: table.gathering })).toEqual({ withdrawn: true });
@@ -1353,7 +1352,7 @@ describe("live occupancy HTTP readback", () => {
     const pollForGuestB = await client.api.tables.poll({ session: guestB.session, gathering: table.gathering });
     if ("error" in pollForGuestB) throw new Error(pollForGuestB.error);
     expect(pollForGuestB.open).toBe(true);
-    expect(pollForGuestB.votedOption).toBeNull();
+    expect(pollForGuestB.options.some((o) => o.voted)).toBe(false);
     expect(pollForGuestB.options.map((o) => [o.label, o.voteCount, o.canRemove])).toEqual([
       ["Flour Bakery", 1 - 1, false],
       ["Tatte", 0, false],
@@ -1397,7 +1396,7 @@ describe("live occupancy HTTP readback", () => {
     expect(
       await client.api.tables.poll.vote({ session: guestB.session, gathering: table.gathering, option: addedTatte.option }),
     ).toMatchObject({ error: "CONFLICT" });
-    expect(await client.api.tables.poll.unvote({ session: host.session, gathering: table.gathering })).toMatchObject({
+    expect(await client.api.tables.poll.unvote({ session: host.session, gathering: table.gathering, option: addedTatte.option })).toMatchObject({
       error: "CONFLICT",
     });
     expect(
@@ -1427,7 +1426,6 @@ describe("live occupancy HTTP readback", () => {
       open: false,
       confirmedVenue: "Oleana",
       hosting: true,
-      votedOption: null,
       options: [],
     });
 

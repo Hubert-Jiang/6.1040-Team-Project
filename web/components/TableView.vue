@@ -599,7 +599,6 @@ async function loadPoll(options: { background?: boolean } = {}) {
     open: result.open,
     confirmedVenue: result.confirmedVenue ?? null,
     hosting: result.hosting,
-    votedOption: result.votedOption ?? null,
     options: result.options,
   };
 }
@@ -666,9 +665,9 @@ async function votePollOption(option: string) {
   );
 }
 
-async function unvotePollOption() {
+async function unvotePollOption(option: string) {
   await runPollAction("unvote", () =>
-    client.api.tables.poll.unvote({ session: getStoredSession() ?? "", gathering: tableId.value }),
+    client.api.tables.poll.unvote({ session: getStoredSession() ?? "", gathering: tableId.value, option }),
   );
 }
 

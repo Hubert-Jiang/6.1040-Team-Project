@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Coordinate scoped group decision-making over participant-nominated text options with single-choice switchable votes, without scoring items independently with upvotes/downvotes or recommending options from user preferences.
+Coordinate scoped group decision-making over participant-nominated text options with approval votes, where each participant may back every option they would accept, without scoring items independently with upvotes/downvotes or recommending options from user preferences.
 
 ## Principle
 
-Within scope `lunch_1`, Ari proposes `Dumpling House` and Bea proposes `Taco Spot`, while a duplicate proposal `dumpling house` is refused. Ari votes for `Dumpling House` and Bea votes for `Taco Spot`; Bea later switches her vote to `Dumpling House`, leaving `Dumpling House` with 2 votes and `Taco Spot` with 0. Ari clears his vote so `Dumpling House` has 1 vote, and removing `Dumpling House` deletes that option and Bea's vote for it.
+Within scope `lunch_1`, Ari proposes `Dumpling House` and Bea proposes `Taco Spot`, while a duplicate proposal `dumpling house` is refused. Ari votes for `Dumpling House` and Bea votes for `Taco Spot`; Bea is fine with either place, so she also votes for `Dumpling House`, leaving `Dumpling House` with 2 votes and `Taco Spot` with 1. Bea retracts her vote for `Taco Spot`, which keeps her vote for `Dumpling House`. Ari clears his votes so `Dumpling House` has 1 vote, and removing `Dumpling House` deletes that option and Bea's vote for it.
 
 ## Types
 
@@ -15,7 +15,7 @@ external Scope
   An external group or context within which options are proposed and voted on.
 
 external Participant
-  An authenticated user who may propose options and cast a single vote within a scope.
+  An authenticated user who may propose options and vote for any number of them within a scope.
 
 opaque OptionLabels
   An ordered list of option label strings in a scope.
@@ -38,7 +38,7 @@ a set of Votes with
   a scope Scope
   an option Option
   a voter Participant
-  unique scope and voter
+  unique scope and voter and option
   Rule: every Vote's option is in Options with the same scope
 ```
 
@@ -66,13 +66,19 @@ castVote (scope: Scope, option: Option, voter: Participant) : returns ()
     refuses NO_SUCH_OPTION "Poll option not found in this scope."
   where option is in Options and option's scope is scope
   then
-    create or update the Vote in Votes for (scope, voter) so its option is option
+    add a Vote in Votes for (scope, voter, option) unless one already exists
+    returns
+
+retractVote (scope: Scope, option: Option, voter: Participant) : returns ()
+  where true
+  then
+    remove any Vote in Votes for (scope, voter, option)
     returns
 
 clearVote (scope: Scope, voter: Participant) : returns ()
   where true
   then
-    remove any Vote in Votes for (scope, voter)
+    remove every Vote in Votes for (scope, voter)
     returns
 
 removeOption (scope: Scope, option: Option) : returns ()
@@ -102,9 +108,8 @@ _getVoteCount (option: Option) : one (voteCount: Number)
   answers the integer count of Votes in Votes referencing option
   answers 0 when option has no votes or is not in Options
 
-_getVote (scope: Scope, voter: Participant) : optional (option: Option)
-  answers the voted option from Votes for (scope, voter)
-  answers no row when voter has no vote in scope
+_hasVoted (option: Option, voter: Participant) : one (voted: Flag)
+  answers voted true when a Vote in Votes references option for voter, otherwise false
 
 _getOptionLabels (scope: Scope) : one (labels: OptionLabels)
   answers the ordered list of option labels in Options for scope

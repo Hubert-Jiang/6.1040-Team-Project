@@ -64,7 +64,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       ["/api/tables/poll", { session: "bad", gathering: "g1" }],
       ["/api/tables/poll/add", { session: "bad", gathering: "g1", label: "Sichuan" }],
       ["/api/tables/poll/vote", { session: "bad", gathering: "g1", option: "o1" }],
-      ["/api/tables/poll/unvote", { session: "bad", gathering: "g1" }],
+      ["/api/tables/poll/unvote", { session: "bad", gathering: "g1", option: "o1" }],
       ["/api/tables/poll/remove", { session: "bad", gathering: "g1", option: "o1" }],
       ["/api/tables/poll/choose-venue", { session: "bad", gathering: "g1", option: "o1" }],
     ];
@@ -79,7 +79,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       ["/api/tables/poll", { session: host.session, gathering: "no-such-table" }],
       ["/api/tables/poll/add", { session: host.session, gathering: "no-such-table", label: "Sichuan" }],
       ["/api/tables/poll/vote", { session: host.session, gathering: "no-such-table", option: "o1" }],
-      ["/api/tables/poll/unvote", { session: host.session, gathering: "no-such-table" }],
+      ["/api/tables/poll/unvote", { session: host.session, gathering: "no-such-table", option: "o1" }],
       ["/api/tables/poll/remove", { session: host.session, gathering: "no-such-table", option: "o1" }],
       ["/api/tables/poll/choose-venue", { session: host.session, gathering: "no-such-table", option: "o1" }],
     ];
@@ -123,7 +123,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
         status: 403,
         body: { error: "FORBIDDEN" },
       });
-      expect(await postJson(handler, "/api/tables/poll/unvote", { session: deniedSession, gathering })).toMatchObject({
+      expect(await postJson(handler, "/api/tables/poll/unvote", { session: deniedSession, gathering, option: "o1" })).toMatchObject({
         status: 403,
         body: { error: "FORBIDDEN" },
       });
@@ -144,13 +144,12 @@ describe("Polls endpoints and internal vote cleanup", () => {
       body: { error: "NOT_FOUND" },
     });
 
-    // Empty poll view for host and seated guest1: confirmedVenue is absent/null and votedOption is null
+    // Empty poll view for host and seated guest1: confirmedVenue is absent/null and there are no options
     const hostInitial = await postJson(handler, "/api/tables/poll", { session: host.session, gathering });
     expect(hostInitial.status).toBe(200);
     expect(hostInitial.body).toEqual({
       open: true,
       hosting: true,
-      votedOption: null,
       options: [],
     });
     expect(hostInitial.body.confirmedVenue ?? null).toBeNull();
@@ -160,7 +159,6 @@ describe("Polls endpoints and internal vote cleanup", () => {
     expect(guestInitial.body).toEqual({
       open: true,
       hosting: false,
-      votedOption: null,
       options: [],
     });
     expect(guestInitial.body.confirmedVenue ?? null).toBeNull();
@@ -182,7 +180,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
         status: 409,
         body: { error: "CONFLICT" },
       });
-      expect(await postJson(handler, "/api/tables/poll/unvote", { session: viewerSession, gathering })).toMatchObject({
+      expect(await postJson(handler, "/api/tables/poll/unvote", { session: viewerSession, gathering, option: "o1" })).toMatchObject({
         status: 409,
         body: { error: "CONFLICT" },
       });
@@ -317,7 +315,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       });
     }
 
-    // Host and guests vote and switch votes
+    // Host and guests vote, and one guest backs both options
     expect(await postJson(handler, "/api/tables/poll/vote", { session: host.session, gathering, option: opt1 })).toMatchObject({
       status: 200,
       body: { voted: true },
@@ -330,7 +328,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       status: 200,
       body: { voted: true },
     });
-    // guest2 switches vote from opt2 to opt1
+    // guest2 is fine with either place, so this vote sits alongside the one for opt2
     expect(await postJson(handler, "/api/tables/poll/vote", { session: guest2.session, gathering, option: opt1 })).toMatchObject({
       status: 200,
       body: { voted: true },
@@ -341,10 +339,9 @@ describe("Polls endpoints and internal vote cleanup", () => {
     expect(hostPoll.body).toEqual({
       open: true,
       hosting: true,
-      votedOption: opt1,
       options: [
-        { option: opt1, label: "Dumpling House", voteCount: 2, canRemove: true },
-        { option: opt2, label: "Taco Spot", voteCount: 1, canRemove: true },
+        { option: opt1, label: "Dumpling House", voteCount: 2, voted: true, canRemove: true },
+        { option: opt2, label: "Taco Spot", voteCount: 2, voted: false, canRemove: true },
       ],
     });
     expect(hostPoll.body.confirmedVenue ?? null).toBeNull();
@@ -355,10 +352,9 @@ describe("Polls endpoints and internal vote cleanup", () => {
     expect(guest2Poll.body).toEqual({
       open: true,
       hosting: false,
-      votedOption: opt1,
       options: [
-        { option: opt1, label: "Dumpling House", voteCount: 2, canRemove: false },
-        { option: opt2, label: "Taco Spot", voteCount: 1, canRemove: false },
+        { option: opt1, label: "Dumpling House", voteCount: 2, voted: true, canRemove: false },
+        { option: opt2, label: "Taco Spot", voteCount: 2, voted: true, canRemove: false },
       ],
     });
     expect(guest2Poll.body.confirmedVenue ?? null).toBeNull();
@@ -367,22 +363,24 @@ describe("Polls endpoints and internal vote cleanup", () => {
     const guest1Poll = await postJson(handler, "/api/tables/poll", { session: guest1.session, gathering });
     expect(guest1Poll.status).toBe(200);
     expect(guest1Poll.body.options).toEqual([
-      { option: opt1, label: "Dumpling House", voteCount: 2, canRemove: false },
-      { option: opt2, label: "Taco Spot", voteCount: 1, canRemove: true },
+      { option: opt1, label: "Dumpling House", voteCount: 2, voted: false, canRemove: false },
+      { option: opt2, label: "Taco Spot", voteCount: 2, voted: true, canRemove: true },
     ]);
 
-    // guest2 unvotes (and idempotent second unvote succeeds)
-    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest2.session, gathering })).toMatchObject({
+    // guest2 takes back the vote for opt2 only (and an idempotent second unvote succeeds)
+    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest2.session, gathering, option: opt2 })).toMatchObject({
       status: 200,
       body: { cleared: true },
     });
-    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest2.session, gathering })).toMatchObject({
+    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest2.session, gathering, option: opt2 })).toMatchObject({
       status: 200,
       body: { cleared: true },
     });
     const afterUnvote = await postJson(handler, "/api/tables/poll", { session: guest2.session, gathering });
-    expect(afterUnvote.body.votedOption).toBeNull();
-    expect(afterUnvote.body.options[0].voteCount).toBe(1);
+    expect(afterUnvote.body.options.map((o: { voteCount: number; voted: boolean }) => [o.voteCount, o.voted])).toEqual([
+      [2, true],
+      [1, false],
+    ]);
 
     // guest2 cannot remove guest1's option (403 FORBIDDEN) or host's option (403 FORBIDDEN)
     expect(await postJson(handler, "/api/tables/poll/remove", { session: guest2.session, gathering, option: opt2 })).toMatchObject({
@@ -400,7 +398,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       body: { removed: true },
     });
     const guest1AfterRemove = await postJson(handler, "/api/tables/poll", { session: guest1.session, gathering });
-    expect(guest1AfterRemove.body.votedOption).toBeNull();
+    expect(guest1AfterRemove.body.options[0].voted).toBe(false);
     expect(guest1AfterRemove.body.options).toHaveLength(1);
 
     // Host CAN remove a guest-proposed option
@@ -487,8 +485,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       open: false,
       confirmedVenue: "Alden & Harlow",
       hosting: false,
-      votedOption: null,
-      options: [{ option: opt, label: "Alden & Harlow", voteCount: 0, canRemove: true }],
+      options: [{ option: opt, label: "Alden & Harlow", voteCount: 0, voted: false, canRemove: true }],
     });
 
     // Subsequent edits, votes, unvotes, removals, and ChooseVenue return POLL_CLOSED (409 CONFLICT)
@@ -500,7 +497,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
       status: 409,
       body: { error: "CONFLICT" },
     });
-    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest1.session, gathering })).toMatchObject({
+    expect(await postJson(handler, "/api/tables/poll/unvote", { session: guest1.session, gathering, option: "o1" })).toMatchObject({
       status: 409,
       body: { error: "CONFLICT" },
     });
@@ -547,7 +544,6 @@ describe("Polls endpoints and internal vote cleanup", () => {
       open: false,
       confirmedVenue: "Saltie Girl",
       hosting: true,
-      votedOption: null,
       options: [],
     });
 
@@ -613,8 +609,7 @@ describe("Polls endpoints and internal vote cleanup", () => {
     expect(afterWithdraw.body).toEqual({
       open: true,
       hosting: false,
-      votedOption: null,
-      options: [{ option: opt1, label: "Siam Ginger", voteCount: 1, canRemove: false }],
+      options: [{ option: opt1, label: "Siam Ginger", voteCount: 1, voted: false, canRemove: false }],
     });
     expect(afterWithdraw.body.confirmedVenue ?? null).toBeNull();
   });

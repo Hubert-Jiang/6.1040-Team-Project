@@ -10,16 +10,17 @@ type PollGuardVars = Pick<
   "gathering" | "viewer" | "host" | "status" | "active" | "hosting" | "reserved" | "confirmedVenue" | "pollOpen"
 >;
 
-/** Every option in a gathering's poll, oldest first, with vote counts and viewer removal permission. */
+/** Every option in a gathering's poll, oldest first, with vote counts, whether the viewer voted for it, and viewer removal permission. */
 const PollOptions = former(
   "the poll options",
-  ({ gathering, hosting, viewer }, { option, label, proposedBy, voteCount, canRemove }) =>
+  ({ gathering, hosting, viewer }, { option, label, proposedBy, voteCount, voted, canRemove }) =>
     each(Polling._listOptions({ scope: gathering }).is({ option, label, proposedBy }))
       .where(
         Polling._getVoteCount({ option }).is({ voteCount }),
+        Polling._hasVoted({ option, voter: viewer }).is({ voted }),
         compute(computations.canRemovePollOption, { hosting, proposedBy, viewer }, canRemove),
       )
-      .form({ option, label, voteCount, canRemove }),
+      .form({ option, label, voteCount, voted, canRemove }),
 );
 
 /** Mutually exclusive participant-access and open-poll guard branches for poll-editing endpoints. */
@@ -87,14 +88,13 @@ function editablePollBranches(
 
 const ViewPoll = endpoint(
   "/api/tables/poll",
-  ({ session, gathering, now, viewer, host, status, active, hosting, reserved, confirmedVenue, open, votedOption }) => {
+  ({ session, gathering, now, viewer, host, status, active, hosting, reserved, confirmedVenue, open }) => {
     const respondView = (checks: ReturnType<typeof where>) =>
       checks.then(
         respond({
           open,
           confirmedVenue,
           hosting,
-          votedOption,
           options: PollOptions({ gathering, hosting, viewer }),
         }),
       );
@@ -132,7 +132,6 @@ const ViewPoll = endpoint(
             is.among(hosting, [true]),
             whether(Hosting._getDetails({ gathering }).is({ confirmedVenue })),
             compute(computations.isPollOpen, { status, confirmedVenue }, open),
-            whether(Polling._getVote({ scope: gathering, voter: viewer }).is({ option: votedOption })),
           ),
         ).named("host-viewer"),
         respondView(
@@ -146,7 +145,6 @@ const ViewPoll = endpoint(
             is.among(reserved, [true]),
             whether(Hosting._getDetails({ gathering }).is({ confirmedVenue })),
             compute(computations.isPollOpen, { status, confirmedVenue }, open),
-            whether(Polling._getVote({ scope: gathering, voter: viewer }).is({ option: votedOption })),
           ),
         ).named("seated-viewer"),
       );
@@ -232,16 +230,16 @@ const VoteOption = endpoint(
 
 const ClearVote = endpoint(
   "/api/tables/poll/unvote",
-  ({ session, gathering, now, viewer, host, status, active, hosting, reserved, confirmedVenue, pollOpen }) =>
-    receive({ session, gathering })
+  ({ session, gathering, option, now, viewer, host, status, active, hosting, reserved, confirmedVenue, pollOpen }) =>
+    receive({ session, gathering, option })
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: viewer })))
       .then(
         ...editablePollBranches(
           { gathering, viewer, host, status, active, hosting, reserved, confirmedVenue, pollOpen },
-          (checks) => checks.then(Polling.clearVote({ scope: gathering, voter: viewer })).then(respond({ cleared: true })),
+          (checks) => checks.then(Polling.retractVote({ scope: gathering, option, voter: viewer })).then(respond({ cleared: true })),
         ),
       ),
-  { input: { required: ["session", "gathering"] } },
+  { input: { required: ["session", "gathering", "option"] } },
 );
 
 const RemoveOption = endpoint(

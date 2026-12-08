@@ -240,7 +240,6 @@ async function loadPoll(generation = loadGeneration, options: { background?: boo
     open: result.open,
     confirmedVenue: result.confirmedVenue ?? null,
     hosting: result.hosting,
-    votedOption: result.votedOption ?? null,
     options: result.options,
   };
 }
@@ -308,8 +307,8 @@ async function votePollOption(option: string) {
   await runPollAction("vote", (gathering) => client.api.tables.poll.vote({ session: session(), gathering, option }));
 }
 
-async function unvotePollOption() {
-  await runPollAction("unvote", (gathering) => client.api.tables.poll.unvote({ session: session(), gathering }));
+async function unvotePollOption(option: string) {
+  await runPollAction("unvote", (gathering) => client.api.tables.poll.unvote({ session: session(), gathering, option }));
 }
 
 async function removePollOption(option: string) {
