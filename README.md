@@ -1,6 +1,6 @@
 # Seat at the Table
 
-Seat at the Table helps people in a trusted community, like a dorm, class, or lab, share a meal with people outside their close friends. A host opens a table and shares one link, guests commit to seats, and the group polls on a time and restaurant using everyone's dining profiles. We built it as our 6.1040 team project.
+Seat at the Table helps people in a trusted community, like a dorm, class, or lab, share a meal with people outside their close friends. A host opens a table and shares one link, guests commit to seats, and the group votes on where to eat, with suggestions drawn from everyone's dining profiles. We built it as our 6.1040 team project.
 
 - [Live app](https://seat.mit-sdg.dev/) (MIT Touchstone login required)
 - [Demo video](https://www.youtube.com/watch?v=GLB5kctb27s)
