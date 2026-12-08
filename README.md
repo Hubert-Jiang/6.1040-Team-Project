@@ -1,36 +1,38 @@
-# 6.1040 Team Project
+# Seat at the Table
 
-## F2
-- [Problem Framing](F2/problem-framing.md)
+Seat at the Table helps people in a trusted community, like a dorm, class, or lab, share a meal with people outside their close friends. A host opens a table and shares one link, guests commit to seats, and the group polls on a time and restaurant using everyone's dining profiles. We built it as our 6.1040 team project.
 
-## F3
-- [User Journey](F3/user-journey.md)
-- [Concept Design](F3/concept-design.md)
-- [Design Summary](F3/design-summary.md)
-- [Visual Design Study](F3/visual-design-study/visual-design-study.md) ([slides](F3/visual-design-study/visual-design-study.pptx), [PDF](F3/visual-design-study/visual-design-study.pdf))
-- [Development Plan](F3/development-plan.md)
+- [Live app](https://seat.mit-sdg.dev/) (MIT Touchstone login required)
+- [Demo video](https://www.youtube.com/watch?v=GLB5kctb27s)
 
-## F4
-- [Demo Video](https://www.youtube.com/watch?v=HpyiHsR-SRs)
+## Milestones
 
-## F5
-- [Live App](https://seat.mit-sdg.dev/) (MIT Touchstone login required)
-- [Development Plan](F5/development-plan.md)
-- [Visual Design Study](F5/visual-design-study-f5.pdf)
-- [Demo Video](https://www.youtube.com/watch?v=GLB5kctb27s)
+| Milestone | Deliverables |
+| --- | --- |
+| F2: Problem framing | [Problem framing](F2/problem-framing.md) |
+| F3: Concept design | [User journey](F3/user-journey.md), [concept design](F3/concept-design.md), [design summary](F3/design-summary.md), [visual design study](F3/visual-design-study/visual-design-study.md) ([slides](F3/visual-design-study/visual-design-study.pptx), [PDF](F3/visual-design-study/visual-design-study.pdf)), [development plan](F3/development-plan.md) |
+| F4: Alpha | [Demo video](https://www.youtube.com/watch?v=HpyiHsR-SRs) |
+| F5: Beta | [Development plan](F5/development-plan.md), [visual design study](F5/visual-design-study-f5.pdf), [demo video](https://www.youtube.com/watch?v=GLB5kctb27s) |
+| F6: User testing | [Task list](F6/task-list.md), [seed data](F6/seed-data.md), [study report 1](F6/study-report-1.md) ([transcript](F6/study-1-transcript.md)), [study report 2](F6/study-report-2.md) ([transcript](F6/study-2-transcript.md)), [lessons](F6/lessons.md) |
 
-## F6
-- [Task List (draft)](F6/task-list.md)
-- [Seed Data](F6/seed-data.md)
-- [Study Report 1](F6/study-report-1.md)
-- [Study 1 Transcript](F6/study-1-transcript.md)
-- [Study Report 2](F6/study-report-2.md)
-- [Study 2 Transcript](F6/study-2-transcript.md)
-- [Lessons](F6/lessons.md)
+## Code
 
-## App
+The app is built on the class sync engine with Bun, MongoDB, and a Vue frontend.
 
-The app is built on the class sync engine with Bun and MongoDB. The concept specs the engine checks are in `design/concepts/`, their implementations are in `src/concepts/` and registered in `src/concepts.ts`, and the outside lookups (Google Places, Gemini, and OpenTable links) are in `src/venues/`. The tests run on an in-memory MongoDB, so they need no external database setup.
+| Path | What is there |
+| --- | --- |
+| [design/](design/) | Concept and composition specs that the sync engine checks |
+| [src/concepts/](src/concepts/) | Concept implementations, registered in [src/concepts.ts](src/concepts.ts) |
+| [src/compositions/](src/compositions/) | Compositions that coordinate the concepts |
+| [src/venues/](src/venues/) | Outside lookups (Google Places, Gemini, and OpenTable links) |
+| [web/](web/) | Vue frontend |
+| [tests/](tests/) | Tests, which run on an in-memory MongoDB |
+| [scripts/seed.ts](scripts/seed.ts) | Seeds the app with the F6 user testing data |
+| [generated/](generated/) | Sync engine output (`bun run generate`), not edited by hand |
+
+## Running it
+
+Copy `.env.example` to `.env`, which is set up for local development with test login turned on. Every external key is optional, and the tests need no database setup.
 
 ```bash
 bun install
@@ -48,12 +50,10 @@ bun run check && bun run check:design
 bun run build:web && bun run start
 ```
 
-### Environment Variables & External Services (`.env` / `.env.example`)
-
-Copy `.env.example` to `.env` when running locally. All external service keys are optional for local development and testing (the app degrades gracefully when omitted):
-
-- **`GOOGLE_PLACES_API_KEY`** (**Google Places API (New)**): Powers nearby restaurant search and venue candidate lookups on location polls. Without it, venue searches return no results.
-- **`GEMINI_API_KEY`** (and optional **`GEMINI_MODEL`**) (**Google Gemini API**): Powers *"Suggest for this group"* on location polls by turning everyone's dining profiles (dietary restrictions, budgets, cuisines, and notes) into searches and ranked picks with explanations. Without it, suggestions fall back to rule-based searches.
-- **`PETROCK_CLIENT_ID`**, **`PETROCK_CLIENT_SECRET`** (with **`PETROCK_AUTHORITY`** and **`PETROCK_REDIRECT_URI`**) (**MIT Touchstone / Petrock OIDC**, `petrock.mit.edu`): Authenticates MIT users in production. For local development without Petrock credentials, set `NODE_ENV=development` and `ENABLE_TEST_LOGIN=true`.
-- **`BREVO_API_KEY`** (with **`SENDER_EMAIL`**, **`SENDER_NAME`**, and optional **`PUBLIC_APP_URL`**) (**Brevo Transactional Email API**): Sends personalized `@mit.edu` invite emails (with `.ics` calendar attachments and Google Calendar links), table status updates, and 24-hour deadline/event reminders. Without it, outbound emails are skipped.
-- **`MONGODB_URI` / `MONGODB_DB`** (**MongoDB**): Database connection for `bun run start` (defaults to local MongoDB; `bun test` uses an in-memory MongoDB instance).
+| Variable | Service | Without it |
+| --- | --- | --- |
+| `GOOGLE_PLACES_API_KEY` | Google Places API (New), for restaurant search on location polls | Venue searches return no results |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Google Gemini, for "Suggest for this group" on location polls | Suggestions fall back to rule-based searches |
+| `PETROCK_CLIENT_ID`, `PETROCK_CLIENT_SECRET`, `PETROCK_AUTHORITY`, `PETROCK_REDIRECT_URI` | MIT Touchstone login through Petrock OIDC | Set `NODE_ENV=development` and `ENABLE_TEST_LOGIN=true` to use test login |
+| `BREVO_API_KEY`, `SENDER_EMAIL`, `SENDER_NAME`, `PUBLIC_APP_URL` | Brevo, for invite, status, and reminder emails | Emails are skipped |
+| `MONGODB_URI`, `MONGODB_DB` | MongoDB for `bun run start` | Defaults to a local MongoDB |
