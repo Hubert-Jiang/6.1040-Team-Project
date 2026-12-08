@@ -2,8 +2,6 @@
 
 [← Back to README](../README.md)
 
-This is a draft based on [study 1](study-report-1.md). We will revise it once the second session is done.
-
 | # | Flaw or opportunity | Why it happens | Possible improvement | Level | Severity |
 |---|---|---|---|---|---|
 | 1 | A host cannot remove a guest. The participant looked for a way to do it and concluded that the only option was to cancel the whole table. | Seats belong to the guest in our design, so only the guest can give one up. We assumed a shared link among people who trust each other, but a link can be forwarded, and the host is the one who has to sit at the table. | Add a remove action next to each name in the roster, which frees the seat for the waitlist and notifies the guest. | Conceptual | Major |
@@ -11,5 +9,10 @@ This is a draft based on [study 1](study-report-1.md). We will revise it once th
 | 3 | The poll allows one vote per person. The participant wanted to back several places, because people are usually fine with a couple of options. | We modeled the poll as picking a favorite, while the real question for a group is which places everyone can accept. | Switch to approval voting, where each person can mark every option that works for them, and show the option the most people accept. | Conceptual | Moderate |
 | 4 | The dining profile has no place for a specific allergy. The participant asked for an allergy box after finding that the fixed dietary chips did not cover it. | Dietary restrictions are a fixed list of eight tags, and the notes field is described as "anything else for tablemates," which does not suggest allergies. | Add a free-text allergies field that shows as a tag in the roster and is passed to the group suggestions. | Linguistic | Moderate |
 | 5 | The budget chips are unclear. The participant did not realize several could be selected, and did not know what the dollar signs meant. | The chips look like a single choice, and "Budget ($)" or "Moderate ($$)" has no price attached. | Add "select all that apply" under the heading, and label each tier with a price range per person. | Linguistic | Minor |
+| 6 | The event edit button was hard to find and didn't look like any of the other buttons | It's hidden in the corner and doesn't look like a button | Move it the bottom and point more attention to it | Physical | Minor |
+| 7 | The user accidentally canceled the event | There was no confirmation | Add a clear confirmation that also defends against accidental double clicking | Phhysical | Major |
+| 8 | Host customization of first invite link is unclear in what it does | When the host is using the app for this first time, they don't exactly understand or even know that they can name their invite links | Remove or reword | Linguistic/Conceptual | Minor |
+| 9 | Discoverability of information of buttons | Certain text that should be bigger or highlighted isn't, and interactive buttons aren't clear that they are buttons | The flow of information should better fit how the user naturally looks at the app | Physical | Moderate |
+| 10 | The flow of choosing event start/end can be improved | When editing event details, hosts usually don't intend to change the event length, just when it starts; changing the event start should (usually) update the event end as well | Add an event length widget to this instead of event end (include the custom button) | Physical | Minor |
 
 The time picker on the create form also drew a complaint ("not my favorite UI") next to a date picker that the participant found normal, which is a physical-level problem we will look at if the second session repeats it.
