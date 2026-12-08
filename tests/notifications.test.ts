@@ -308,7 +308,7 @@ test("poll edits, votes, removals, and ChooseVenue trigger zero emails", async (
   const option2 = add2.body.option as string;
 
   expect((await post("/api/tables/poll/vote", { session: guest.session, gathering, option: option1 })).status).toBe(200);
-  expect((await post("/api/tables/poll/unvote", { session: guest.session, gathering })).status).toBe(200);
+  expect((await post("/api/tables/poll/unvote", { session: guest.session, gathering, option: option1 })).status).toBe(200);
   expect((await post("/api/tables/poll/remove", { session: guest.session, gathering, option: option2 })).status).toBe(200);
   expect((await post("/api/tables/poll/choose-venue", { session: host.session, gathering, option: option1 })).status).toBe(200);
 
