@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { formatTypedTime, parseTypedTime } from "../time-input.ts";
 
 // a date picker next to a time box that is typed into, with a click-to-pick list of times as the alternative.
@@ -17,6 +17,7 @@ const timeError = ref(false);
 const open = ref(false);
 const timeEl = ref<HTMLInputElement | null>(null);
 const listEl = ref<HTMLElement | null>(null);
+const boxEl = ref<HTMLElement | null>(null);
 
 // a change from outside, like a duration chip moving the end time, rewrites the box
 watch(timePart, (time) => {
@@ -61,6 +62,8 @@ function pick(time: string) {
 async function toggleList() {
   open.value = !open.value;
   if (!open.value) return;
+  // the toggle never takes focus, so a date picker left open elsewhere is closed by hand
+  if (document.activeElement !== timeEl.value) (document.activeElement as HTMLElement | null)?.blur();
   await nextTick();
   // start the list at the current time instead of midnight
   const near = timePart.value ? `${timePart.value.slice(0, 2)}:${timePart.value.slice(3) >= "30" ? "30" : "00"}` : "18:00";
@@ -72,16 +75,23 @@ function focus() {
   timeEl.value?.select();
 }
 
+// a press anywhere outside the time box closes its list, so only one popup is ever open
+function closeOnOutsidePress(event: Event) {
+  if (!boxEl.value?.contains(event.target as Node)) open.value = false;
+}
+
 defineExpose({ focus });
 onMounted(() => {
+  document.addEventListener("pointerdown", closeOnOutsidePress);
   if (props.autofocus) focus();
 });
+onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOnOutsidePress));
 </script>
 
 <template>
   <div class="datetime-field">
     <input type="date" :value="datePart" required :aria-label="label ? `${label} date` : 'Date'" @change="onDate" />
-    <div class="time-box">
+    <div ref="boxEl" class="time-box">
       <input
         ref="timeEl"
         v-model="timeText"
