@@ -23,6 +23,7 @@
 - [Task List (draft)](F6/task-list.md)
 - [Seed Data](F6/seed-data.md)
 - [Study Report 1](F6/study-report-1.md)
+- [Study 1 Transcript](F6/study-1-transcript.md)
 - [Lessons (draft)](F6/lessons.md)
 
 ## App
