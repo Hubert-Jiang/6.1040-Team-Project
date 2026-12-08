@@ -4,14 +4,14 @@
 
 This is a draft of the task list for our two user testing sessions. It follows the P5 protocol, so each task has a title, a goal written for the participant, and our rationale for including it. The tasks walk through every feature of the app once, with hosting first and joining second, because hosting is the harder flow and we want the participant to meet it without having seen a table page before. We do not expect the tasks to fill the whole session, so the remaining time goes to the debrief.
 
-The app is prepopulated as described in [seed-data.md](seed-data.md). Each session is run by one of us as facilitator, who also plays the other guest from their own account on a phone when a task needs one. With only the facilitator and the participant signed in, we cannot fill a table, so the waitlist is the one feature these sessions do not cover.
+The app is prepopulated as described in [seed-data.md](seed-data.md). Both sessions are run by one team member, who is the only facilitator. The facilitator hosts the three seeded tables from their own account, reads each goal aloud to the participant, and also plays the other guest from a phone when a task needs one. With only the facilitator and the participant signed in, we cannot fill a table, so the waitlist is the one feature these sessions do not cover.
 
 ## Before the session
 
 - The three seeded tables are in the states listed in the seed data, and their invite links are ready to paste.
 - The participant uses their own MIT Touchstone account on a laptop, with their phone nearby for the QR code.
-- We ask for consent to record audio, explain that we are testing the app and not them, and ask them to think aloud.
-- We step in only if the participant has made no progress for about two minutes, or if a bug blocks the task. In either case we note it before helping.
+- The facilitator asks for consent to record audio, explain that we are testing the app and not them, and ask them to think aloud.
+- The facilitator steps in only if the participant has made no progress for about two minutes, or if a bug blocks the task. In either case they note it before helping.
 
 ## Hosting tasks
 
@@ -39,4 +39,4 @@ The app is prepopulated as described in [seed-data.md](seed-data.md). Each sessi
 
 ## Debrief
 
-We ask what the participant expected to happen at the moments where they hesitated, what they would be nervous about if they were hosting for strangers, how they would describe the difference between a confirmed and a booked table, and whether they would use this over a group chat.
+The facilitator asks what the participant expected to happen at the moments where they hesitated, what they would be nervous about if they were hosting for strangers, how they would describe the difference between a confirmed and a booked table, and whether they would use this over a group chat.

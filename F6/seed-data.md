@@ -14,7 +14,7 @@ The facilitator saves this profile on their account, so that the roster and "Sug
 
 ## Tables
 
-The participant reaches these three tables through invite links that we paste to them during the joining tasks. Each one shows a different stage of commitment.
+The participant reaches these three tables through invite links that the facilitator pastes to them during the joining tasks. Each one shows a different stage of commitment.
 
 ### Table 1: open, with a venue poll
 
