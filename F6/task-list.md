@@ -1,8 +1,8 @@
-# User testing task list (F6, draft)
+# User testing task list (F6)
 
 [← Back to README](../README.md)
 
-This is a draft of the task list for our two user testing sessions. It follows the P5 protocol, so each task has a title, a goal written for the participant, and our rationale for including it. The tasks walk through every feature of the app once, with hosting first and joining second, because hosting is the harder flow and we want the participant to meet it without having seen a table page before. We do not expect the tasks to fill the whole session, so the remaining time goes to the debrief.
+This is the task list for our two user testing sessions. It follows the P5 protocol, so each task has a title, a goal written for the participant, and our rationale for including it. The tasks walk through every feature of the app once, with hosting first and joining second, because hosting is the harder flow and we want the participant to meet it without having seen a table page before. We do not expect the tasks to fill the whole session, so the remaining time goes to the debrief.
 
 The app is prepopulated as described in [seed-data.md](seed-data.md). Both sessions are run by one team member, who is the only facilitator. The facilitator hosts the three seeded tables from their own account, reads each goal aloud to the participant, and also plays the other guest from a phone when a task needs one. With only the facilitator and the participant signed in, we cannot fill a table, so the waitlist is the one feature these sessions do not cover.
 

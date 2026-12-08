@@ -14,6 +14,7 @@ Seat at the Table helps people in a trusted community, like a dorm, class, or la
 | F4: Alpha | [Demo video](https://www.youtube.com/watch?v=HpyiHsR-SRs) |
 | F5: Beta | [Development plan](F5/development-plan.md), [visual design study](F5/visual-design-study-f5.pdf), [demo video](https://www.youtube.com/watch?v=GLB5kctb27s) |
 | F6: User testing | [Task list](F6/task-list.md), [seed data](F6/seed-data.md), [study report 1](F6/study-report-1.md) ([transcript](F6/study-1-transcript.md)), [study report 2](F6/study-report-2.md) ([transcript](F6/study-2-transcript.md)), [lessons](F6/lessons.md) |
+| F7: Final report | [Project report](F7/report.md) |
 
 ## Code
 
