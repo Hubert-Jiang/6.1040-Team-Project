@@ -10,7 +10,7 @@ The app is prepopulated as described in [seed-data.md](seed-data.md). Both sessi
 
 - The three seeded tables are in the states listed in the seed data, and their invite links are ready to paste.
 - The participant uses their own MIT Touchstone account on a laptop, with their phone nearby for the QR code.
-- The facilitator asks for consent to record audio, explain that we are testing the app and not them, and ask them to think aloud.
+- The facilitator asks for consent to record audio, explains that we are testing the app and not them, and asks them to think aloud.
 - The facilitator steps in only if the participant has made no progress for about two minutes, or if a bug blocks the task. In either case they note it before helping.
 
 ## Hosting tasks
