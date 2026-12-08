@@ -54,6 +54,14 @@ const SeatedProfiles = former("the seated tablemates", ({ gathering }, { user })
     .splicing(ParticipantProfile({ user })),
 );
 
+/** Seated tablemates' profiles with each guest's verified email, which only the host is shown. */
+const SeatedContacts = former("the seated tablemates with emails", ({ gathering }, { user, email }) =>
+  each(Reserving._getReservedUsers({ resource: gathering }).is({ user }))
+    .where(Authenticating._getUser({ user }).is({ email }))
+    .form({ email })
+    .splicing(ParticipantProfile({ user })),
+);
+
 const GetProfile = endpoint(
   "/api/profiles/me",
   ({
@@ -218,7 +226,7 @@ const ViewTableProfiles = endpoint(
           compute(computations.isActiveTableStatus, { status }, active),
           is.among(active, [true]),
         )
-          .then(respond({ host: ParticipantProfile({ user: viewer }), seated: SeatedProfiles({ gathering }) }))
+          .then(respond({ host: ParticipantProfile({ user: viewer }), seated: SeatedContacts({ gathering }) }))
           .named("host-viewer"),
         where(
           Hosting._getDetails({ gathering }).is({ status, host }),
@@ -236,5 +244,5 @@ const ViewTableProfiles = endpoint(
 
 export const profilesComposition = {
   Self: { GetProfile, SaveProfile, ClearProfile },
-  Table: { ViewTableProfiles, ParticipantProfile, SeatedProfiles },
+  Table: { ViewTableProfiles, ParticipantProfile, SeatedProfiles, SeatedContacts },
 };

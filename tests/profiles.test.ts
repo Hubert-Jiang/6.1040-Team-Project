@@ -307,7 +307,7 @@ describe("Profiles endpoints and table roster access", () => {
     expect(accept2.status).toBe(200);
     expect(accept2.body.place.position).toBe(1);
 
-    // Host can view roster and sees preferredName + guest1's Touchstone fallback without raw emails
+    // Host can view roster and sees preferredName + guest1's Touchstone fallback, with the guest's verified email
     const hostView = await postJson(handler, "/api/tables/profiles", {
       session: host.session,
       gathering,
@@ -327,6 +327,7 @@ describe("Profiles endpoints and table roster access", () => {
     expect(hostView.body.seated).toHaveLength(1);
     expect(hostView.body.seated[0]).toEqual({
       user: guest1.user,
+      email: "guest1@mit.edu",
       displayName: "Guest One",
       preferredName: null,
       dietaryRestrictions: null,
@@ -335,7 +336,6 @@ describe("Profiles endpoints and table roster access", () => {
       cuisinePreferences: null,
       notes: null,
     });
-    expect("email" in hostView.body.seated[0]).toBe(false);
 
     // Seated guest1 can view roster
     const guest1View = await postJson(handler, "/api/tables/profiles", {
@@ -345,6 +345,9 @@ describe("Profiles endpoints and table roster access", () => {
     expect(guest1View.status).toBe(200);
     expect(guest1View.body.host.displayName).toBe("Chef Host");
     expect(guest1View.body.seated).toHaveLength(1);
+    // only the host is shown guests' emails
+    expect("email" in guest1View.body.seated[0]).toBe(false);
+    expect("email" in guest1View.body.host).toBe(false);
 
     // Waitlisted guest2 and arbitrary outsider are refused FORBIDDEN
     const waitlistedView = await postJson(handler, "/api/tables/profiles", {

@@ -389,6 +389,7 @@ export type AppWire = {
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
         "displayName": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["resolveDisplayName"]["fn"]>>, []>>;
+        "email": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_getUser"]>>>, ["email"]>>;
         "notes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["notes"]>> | null;
         "preferredName": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["resolveDisplayName"]["fn"]>[0], ["preferredName"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["preferredName"]>]>> | null;
         "user": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_getUser"]>[0], ["user"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>[0], ["user"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getReservedUsers"]>>>, ["user"]>]>>;
@@ -1030,6 +1031,7 @@ export type AppWireHttp = {
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
         "displayName": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.computations)["resolveDisplayName"]["fn"]>>, []>>;
+        "email": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_getUser"]>>>, ["email"]>>;
         "notes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["notes"]>> | null;
         "preferredName": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["resolveDisplayName"]["fn"]>[0], ["preferredName"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["preferredName"]>]>> | null;
         "user": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_getUser"]>[0], ["user"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>[0], ["user"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Reserving"]["_getReservedUsers"]>>>, ["user"]>]>>;

@@ -23,6 +23,8 @@ export type BudgetPreference = (typeof BUDGET_OPTIONS)[number]["value"];
 export interface RosterParticipant {
   user: string;
   displayName: string;
+  // the guest's verified email, which only the host receives
+  email?: string | null;
   preferredName?: string | null;
   dietaryRestrictions?: readonly string[] | null;
   budgetPreferences?: readonly string[] | null;
@@ -122,7 +124,10 @@ function hasPreferences(participant: RosterParticipant): boolean {
       <ul class="roster-list">
         <li v-for="entry in entries" :key="`${entry.role}-${entry.user}`" class="roster-item">
           <div class="row">
-            <strong>{{ entry.displayName }}</strong>
+            <span>
+              <strong>{{ entry.displayName }}</strong>
+              <span v-if="entry.email" class="muted small"> · {{ entry.email }}</span>
+            </span>
             <span :class="['badge', `badge-${entry.role.toLowerCase()}`]">{{ entry.role }}</span>
           </div>
 

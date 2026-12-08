@@ -471,6 +471,20 @@ Former "the seated tablemates" — inputs (gathering); bindings (user); promises
       … former "a participant's profile" with (user)
 ```
 
+### the seated tablemates with emails
+
+Authored path: `Profiles.Table.SeatedContacts`.
+- Covered by [Profiles](../design/compositions/Profiles.md), line 21.
+
+```former
+Former "the seated tablemates with emails" — inputs (gathering); bindings (user, email); promises exactly one record — forms:
+  each Reserving._getReservedUsers (resource: gathering) has (user)
+    where Authenticating._getUser (user) has (email)
+    form a record of
+      email
+      … former "a participant's profile" with (user)
+```
+
 ### the venues near a gathering
 
 Authored path: `Polls.Searching.NearbyVenues`.
@@ -3134,7 +3148,7 @@ where
   active is isActiveTableStatus (status)
   active is among [true]
 then
-  RequestBoundary.respond (host: former "a participant's profile" with (user: viewer), requestId, seated: former "the seated tablemates" with (gathering))
+  RequestBoundary.respond (host: former "a participant's profile" with (user: viewer), requestId, seated: former "the seated tablemates with emails" with (gathering))
 ```
 
 ### Profiles.Table.ViewTableProfiles:no-such-table#2
