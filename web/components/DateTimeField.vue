@@ -91,6 +91,7 @@ onMounted(() => {
         placeholder="e.g. 6:30 pm"
         :aria-label="label ? `${label} time` : 'Time'"
         :aria-invalid="timeError"
+        @focus="timeEl?.select()"
         @input="open = false"
         @change="onTimeDone"
         @keydown.escape="open = false"
