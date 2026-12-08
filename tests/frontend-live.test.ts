@@ -775,6 +775,7 @@ describe("live occupancy HTTP readback", () => {
       walkPreferenceMinutes: null,
       cuisinePreferences: [],
       notes: null,
+      allergies: null,
     });
 
     expect(
@@ -786,6 +787,7 @@ describe("live occupancy HTTP readback", () => {
         walkPreferenceMinutes: 15,
         cuisinePreferences: ["Thai", "Ramen"],
         notes: "Mild spice please",
+        allergies: "Peanuts",
       }),
     ).toEqual({ saved: true });
 
@@ -800,6 +802,7 @@ describe("live occupancy HTTP readback", () => {
       walkPreferenceMinutes: 15,
       cuisinePreferences: ["Thai", "Ramen"],
       notes: "Mild spice please",
+      allergies: "Peanuts",
     });
 
     // Optional fields can be cleared individually by omitting them / passing empty lists.
@@ -1161,6 +1164,7 @@ describe("live occupancy HTTP readback", () => {
         walkPreferenceMinutes: null,
         cuisinePreferences: [],
         notes: null,
+        allergies: null,
       },
       seated: [],
     });
@@ -1184,6 +1188,7 @@ describe("live occupancy HTTP readback", () => {
         walkPreferenceMinutes: null,
         cuisinePreferences: [],
         notes: null,
+        allergies: null,
       },
       seated: [
         {
@@ -1195,6 +1200,7 @@ describe("live occupancy HTTP readback", () => {
           walkPreferenceMinutes: 10,
           cuisinePreferences: ["Mediterranean"],
           notes: "No cilantro",
+          allergies: null,
         },
       ],
     });

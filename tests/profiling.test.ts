@@ -23,6 +23,7 @@ describe("ProfilingConcept", () => {
       walkPreferenceMinutes: 15,
       cuisinePreferences: ["  Thai ", "Ramen", "Thai", "   "],
       notes: "  Prefer quiet tables near a window.  ",
+      allergies: "  peanuts ",
     });
     expect(created).toEqual({});
 
@@ -35,9 +36,11 @@ describe("ProfilingConcept", () => {
         walkPreferenceMinutes: 15,
         cuisinePreferences: ["Thai", "Ramen"],
         notes: "Prefer quiet tables near a window.",
+        allergies: "peanuts",
       },
     ]);
     expect(Object.keys(firstRead[0]).sort()).toEqual([
+      "allergies",
       "budgetPreferences",
       "cuisinePreferences",
       "dietaryRestrictions",
@@ -204,6 +207,7 @@ describe("ProfilingConcept", () => {
         walkPreferenceMinutes: 12,
         cuisinePreferences: ["Ethiopian"],
         notes: "Keep me",
+        allergies: undefined,
       },
     ]);
   });
@@ -218,6 +222,7 @@ describe("ProfilingConcept", () => {
       walkPreferenceMinutes: 10,
       cuisinePreferences: ["Korean"],
       notes: "Baseline note",
+      allergies: "Baseline allergy",
     };
     await profiling.setProfile({ user: "u2", ...baseline });
 
@@ -226,6 +231,7 @@ describe("ProfilingConcept", () => {
       { ...baseline, budgetPreferences: ["LUXURY" as (typeof BUDGET_TIERS)[number]] },
       { ...baseline, preferredName: "a".repeat(81) },
       { ...baseline, notes: "b".repeat(501) },
+      { ...baseline, allergies: "c".repeat(201) },
       { ...baseline, cuisinePreferences: ["c".repeat(51)] },
       { ...baseline, cuisinePreferences: Array.from({ length: 21 }, (_, i) => `Cuisine ${i + 1}`) },
     ];

@@ -23,6 +23,7 @@ const BUDGET_TIER_SET = new Set<string>(BUDGET_TIERS);
 
 const MAX_PREFERRED_NAME_LENGTH = 80;
 const MAX_NOTES_LENGTH = 500;
+const MAX_ALLERGIES_LENGTH = 200;
 const MAX_CUISINE_LENGTH = 50;
 const MAX_CUISINES = 20;
 const MAX_WALK_PREFERENCE_MINUTES = 1440;
@@ -35,6 +36,7 @@ interface ProfileDoc {
   walkPreferenceMinutes?: number;
   cuisinePreferences: string[];
   notes?: string;
+  allergies?: string;
 }
 
 function normalizeOptionalText(value: unknown, maxLength: number): string | undefined {
@@ -111,6 +113,7 @@ export class ProfilingConcept {
     walkPreferenceMinutes?: number;
     cuisinePreferences: string[];
     notes?: string;
+    allergies?: string;
   }) {
     const { user, walkPreferenceMinutes } = input;
 
@@ -129,6 +132,7 @@ export class ProfilingConcept {
     const budgetPreferences = normalizeEnumSet<BudgetTier>(input.budgetPreferences, BUDGET_TIER_SET);
     const preferredName = normalizeOptionalText(input.preferredName, MAX_PREFERRED_NAME_LENGTH);
     const notes = normalizeOptionalText(input.notes, MAX_NOTES_LENGTH);
+    const allergies = normalizeOptionalText(input.allergies, MAX_ALLERGIES_LENGTH);
     const cuisinePreferences = normalizeCuisines(input.cuisinePreferences);
 
     const doc: ProfileDoc = {
@@ -142,6 +146,7 @@ export class ProfilingConcept {
       doc.walkPreferenceMinutes = walkPreferenceMinutes;
     }
     if (notes !== undefined) doc.notes = notes;
+    if (allergies !== undefined) doc.allergies = allergies;
 
     try {
       await this.profiles.replaceOne({ _id: user }, doc, { upsert: true });
@@ -173,6 +178,7 @@ export class ProfilingConcept {
         walkPreferenceMinutes: found.walkPreferenceMinutes,
         cuisinePreferences: found.cuisinePreferences,
         notes: found.notes,
+        allergies: found.allergies,
       },
     ];
   }

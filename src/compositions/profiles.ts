@@ -19,6 +19,7 @@ const ParticipantProfile = former(
       walkPreferenceMinutes,
       cuisinePreferences,
       notes,
+      allergies,
     },
   ) =>
     where(
@@ -32,6 +33,7 @@ const ParticipantProfile = former(
           walkPreferenceMinutes,
           cuisinePreferences,
           notes,
+          allergies,
         }),
       ),
       compute(computations.resolveDisplayName, { preferredName, accountName, email }, displayName),
@@ -44,6 +46,7 @@ const ParticipantProfile = former(
       walkPreferenceMinutes,
       cuisinePreferences,
       notes,
+      allergies,
     }),
 );
 
@@ -77,6 +80,7 @@ const GetProfile = endpoint(
     walkPreferenceMinutes,
     cuisinePreferences,
     notes,
+    allergies,
   }) =>
     receive({ session })
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: user })))
@@ -94,6 +98,7 @@ const GetProfile = endpoint(
             walkPreferenceMinutes,
             cuisinePreferences,
             notes,
+            allergies,
           }),
           compute(computations.resolveDisplayName, { preferredName, accountName, email }, displayName),
         )
@@ -108,6 +113,7 @@ const GetProfile = endpoint(
               walkPreferenceMinutes,
               cuisinePreferences,
               notes,
+              allergies,
             }),
           )
           .named("with-profile"),
@@ -128,6 +134,7 @@ const GetProfile = endpoint(
               walkPreferenceMinutes: null,
               cuisinePreferences: [],
               notes: null,
+              allergies: null,
             }),
           )
           .named("without-profile"),
@@ -145,6 +152,7 @@ const SaveProfile = endpoint(
     walkPreferenceMinutes,
     cuisinePreferences,
     notes,
+    allergies,
     now,
     user,
   }) =>
@@ -156,6 +164,7 @@ const SaveProfile = endpoint(
       walkPreferenceMinutes,
       cuisinePreferences,
       notes,
+      allergies,
     })
       .then(where(compute(computations.now, {}, now)).then(Sessioning.current({ session, now }).responds({ subject: user })))
       .then(
@@ -167,6 +176,7 @@ const SaveProfile = endpoint(
           walkPreferenceMinutes,
           cuisinePreferences,
           notes,
+          allergies,
         }),
       )
       .then(respond({ saved: true })),
@@ -180,6 +190,7 @@ const SaveProfile = endpoint(
         walkPreferenceMinutes: null,
         cuisinePreferences: [],
         notes: null,
+        allergies: null,
       },
     },
   },

@@ -636,6 +636,11 @@ label.stack {
   color: var(--ink);
 }
 
+.allergy-tag {
+  background: var(--cranberry);
+  color: #fff;
+}
+
 /* share links */
 
 .share-row {

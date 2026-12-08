@@ -31,6 +31,8 @@ export interface RosterParticipant {
   walkPreferenceMinutes?: number | null;
   cuisinePreferences?: readonly string[] | null;
   notes?: string | null;
+  // free-text allergies, shown as their own tag so they stand apart from preferences
+  allergies?: string | null;
 }
 
 export interface TableRosterData {
@@ -89,7 +91,8 @@ function formatBudget(code: string): string {
 
 function hasTags(participant: RosterParticipant): boolean {
   return Boolean(
-    (participant.dietaryRestrictions && participant.dietaryRestrictions.length > 0) ||
+    participant.allergies ||
+      (participant.dietaryRestrictions && participant.dietaryRestrictions.length > 0) ||
       (participant.budgetPreferences && participant.budgetPreferences.length > 0) ||
       participant.walkPreferenceMinutes != null ||
       (participant.cuisinePreferences && participant.cuisinePreferences.length > 0),
@@ -116,6 +119,7 @@ function hasPreferences(participant: RosterParticipant): boolean {
         Host: <strong>{{ roster.host.displayName }}</strong> · Just you so far — guests' dining profiles appear here once seated.
       </p>
       <div v-if="hasTags(roster.host)" class="pref-tags">
+        <span v-if="roster.host.allergies" class="pref-tag allergy-tag">Allergy: {{ roster.host.allergies }}</span>
         <span v-for="diet in roster.host.dietaryRestrictions ?? []" :key="`d-${diet}`" class="pref-tag">
           {{ formatDietary(diet) }}
         </span>
@@ -146,6 +150,7 @@ function hasPreferences(participant: RosterParticipant): boolean {
 
           <template v-if="hasPreferences(entry)">
             <div v-if="hasTags(entry)" class="pref-tags">
+              <span v-if="entry.allergies" class="pref-tag allergy-tag">Allergy: {{ entry.allergies }}</span>
               <span v-for="diet in entry.dietaryRestrictions ?? []" :key="`d-${diet}`" class="pref-tag">
                 {{ formatDietary(diet) }}
               </span>

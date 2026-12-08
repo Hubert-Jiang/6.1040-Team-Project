@@ -103,7 +103,7 @@ const props = defineProps<{
   // the table this poll belongs to, which turns on the nearby restaurant search
   gathering?: string;
   // the dining preferences of everyone on the roster, which the group suggestions are written from
-  diners?: readonly { dietaryRestrictions?: readonly string[] | null; budgetPreferences?: readonly string[] | null; cuisinePreferences?: readonly string[] | null; notes?: string | null }[];
+  diners?: readonly { dietaryRestrictions?: readonly string[] | null; budgetPreferences?: readonly string[] | null; cuisinePreferences?: readonly string[] | null; notes?: string | null; allergies?: string | null }[];
   // optional route to edit the viewer's dining profile and return here
   editProfileTo?: string;
 }>();
@@ -152,12 +152,16 @@ async function suggestForGroup() {
   if (searching.value || !props.gathering) return;
   searching.value = true;
   try {
-    const diners = (props.diners ?? []).map(({ dietaryRestrictions, budgetPreferences, cuisinePreferences, notes }) => ({
-      dietaryRestrictions: [...(dietaryRestrictions ?? [])],
-      budgetPreferences: [...(budgetPreferences ?? [])],
-      cuisinePreferences: [...(cuisinePreferences ?? [])],
-      ...(notes?.trim() ? { notes: notes.trim() } : {}),
-    }));
+    const diners = (props.diners ?? []).map(({ dietaryRestrictions, budgetPreferences, cuisinePreferences, notes, allergies }) => {
+      // allergies ride along in the notes, which the suggestions already read, and go first so trimming never drops them
+      const said = [allergies?.trim() ? `Allergic to ${allergies.trim()}.` : "", notes?.trim() ?? ""].filter(Boolean).join(" ");
+      return {
+        dietaryRestrictions: [...(dietaryRestrictions ?? [])],
+        budgetPreferences: [...(budgetPreferences ?? [])],
+        cuisinePreferences: [...(cuisinePreferences ?? [])],
+        ...(said ? { notes: said } : {}),
+      };
+    });
     const result = await client.api.tables.poll.suggest({ session: getStoredSession() ?? "", gathering: props.gathering, diners });
     found.value = "error" in result ? [] : [...result.suggested.venues];
     usedQueries.value = "error" in result ? [] : [...result.suggested.queries];

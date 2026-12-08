@@ -92,6 +92,7 @@ export type AppWire = {
     };
     output: {
       "accountName": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["resolveDisplayName"]["fn"]>[0], ["accountName"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_getUser"]>>>, ["name"]>]>> | null;
+      "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>>;
       "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>>;
       "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>>;
       "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>>;
@@ -102,6 +103,7 @@ export type AppWire = {
       "walkPreferenceMinutes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["walkPreferenceMinutes"]>>;
     } | {
       "accountName": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["resolveDisplayName"]["fn"]>[0], ["accountName"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_getUser"]>>>, ["name"]>]>> | null;
+      "allergies": null;
       "budgetPreferences": never[];
       "cuisinePreferences": never[];
       "dietaryRestrictions": never[];
@@ -115,6 +117,7 @@ export type AppWire = {
   };
   "/api/profiles/save": {
     input: {
+      "allergies"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["setProfile"]>[0], ["allergies"]>>;
       "budgetPreferences"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["setProfile"]>[0], ["budgetPreferences"]>>;
       "cuisinePreferences"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["setProfile"]>[0], ["cuisinePreferences"]>>;
       "dietaryRestrictions"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["setProfile"]>[0], ["dietaryRestrictions"]>>;
@@ -375,6 +378,7 @@ export type AppWire = {
     };
     output: {
       "host": {
+        "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>> | null;
         "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>> | null;
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
@@ -385,6 +389,7 @@ export type AppWire = {
         "walkPreferenceMinutes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["walkPreferenceMinutes"]>> | null;
       };
       "seated": ({
+        "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>> | null;
         "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>> | null;
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
@@ -397,6 +402,7 @@ export type AppWire = {
       })[];
     } | {
       "host": {
+        "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>> | null;
         "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>> | null;
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
@@ -407,6 +413,7 @@ export type AppWire = {
         "walkPreferenceMinutes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["walkPreferenceMinutes"]>> | null;
       };
       "seated": ({
+        "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>> | null;
         "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>> | null;
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
@@ -745,6 +752,7 @@ export type AppWireHttp = {
     };
     output: {
       "accountName": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["resolveDisplayName"]["fn"]>[0], ["accountName"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_getUser"]>>>, ["name"]>]>> | null;
+      "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>>;
       "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>>;
       "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>>;
       "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>>;
@@ -755,6 +763,7 @@ export type AppWireHttp = {
       "walkPreferenceMinutes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["walkPreferenceMinutes"]>>;
     } | {
       "accountName": Jsonify<AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.computations)["resolveDisplayName"]["fn"]>[0], ["accountName"]>, AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Authenticating"]["_getUser"]>>>, ["name"]>]>> | null;
+      "allergies": null;
       "budgetPreferences": never[];
       "cuisinePreferences": never[];
       "dietaryRestrictions": never[];
@@ -768,6 +777,7 @@ export type AppWireHttp = {
   };
   "/api/profiles/save": {
     input: {
+      "allergies"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["setProfile"]>[0], ["allergies"]>>;
       "budgetPreferences"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["setProfile"]>[0], ["budgetPreferences"]>>;
       "cuisinePreferences"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["setProfile"]>[0], ["cuisinePreferences"]>>;
       "dietaryRestrictions"?: Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Profiling"]["setProfile"]>[0], ["dietaryRestrictions"]>>;
@@ -1028,6 +1038,7 @@ export type AppWireHttp = {
     };
     output: {
       "host": {
+        "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>> | null;
         "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>> | null;
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
@@ -1038,6 +1049,7 @@ export type AppWireHttp = {
         "walkPreferenceMinutes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["walkPreferenceMinutes"]>> | null;
       };
       "seated": ({
+        "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>> | null;
         "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>> | null;
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
@@ -1050,6 +1062,7 @@ export type AppWireHttp = {
       })[];
     } | {
       "host": {
+        "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>> | null;
         "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>> | null;
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;
@@ -1060,6 +1073,7 @@ export type AppWireHttp = {
         "walkPreferenceMinutes": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["walkPreferenceMinutes"]>> | null;
       };
       "seated": ({
+        "allergies": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["allergies"]>> | null;
         "budgetPreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["budgetPreferences"]>> | null;
         "cuisinePreferences": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["cuisinePreferences"]>> | null;
         "dietaryRestrictions": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Profiling"]["_getProfile"]>>>, ["dietaryRestrictions"]>> | null;

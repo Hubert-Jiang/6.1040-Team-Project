@@ -84,6 +84,7 @@ describe("Profiles endpoints and table roster access", () => {
       walkPreferenceMinutes: null,
       cuisinePreferences: [],
       notes: null,
+      allergies: null,
     });
 
     const initialNameless = await postJson(handler, "/api/profiles/me", { session: nameless.session });
@@ -100,6 +101,7 @@ describe("Profiles endpoints and table roster access", () => {
       walkPreferenceMinutes: 15,
       cuisinePreferences: [" Thai ", "", "Ramen", "Thai"],
       notes: "  Happy to split plates!  ",
+      allergies: "  Peanuts and sesame  ",
     });
     expect(saved.status).toBe(200);
     expect(saved.body).toEqual({ saved: true });
@@ -116,6 +118,7 @@ describe("Profiles endpoints and table roster access", () => {
       walkPreferenceMinutes: 15,
       cuisinePreferences: ["Thai", "Ramen"],
       notes: "Happy to split plates!",
+      allergies: "Peanuts and sesame",
     });
 
     // Validation refusals leave stored profile unchanged
@@ -164,6 +167,7 @@ describe("Profiles endpoints and table roster access", () => {
     const longNotes = await postJson(handler, "/api/profiles/save", {
       session: bea.session,
       notes: "n".repeat(501),
+      allergies: null,
     });
     expect(longNotes.status).toBe(400);
     expect(longNotes.body).toMatchObject({ error: "INVALID_REQUEST" });
@@ -190,6 +194,7 @@ describe("Profiles endpoints and table roster access", () => {
       walkPreferenceMinutes: null,
       cuisinePreferences: [],
       notes: null,
+      allergies: null,
     });
 
     const clearedAgain = await postJson(handler, "/api/profiles/clear", { session: bea.session });
@@ -260,6 +265,7 @@ describe("Profiles endpoints and table roster access", () => {
       walkPreferenceMinutes: 10,
       cuisinePreferences: ["Mediterranean"],
       notes: "Meet at Lobby 7",
+      allergies: null,
     });
     await postJson(handler, "/api/profiles/save", {
       session: guest2.session,
@@ -267,6 +273,7 @@ describe("Profiles endpoints and table roster access", () => {
       budgetPreferences: ["BUDGET", "MODERATE"],
       cuisinePreferences: ["Ethiopian"],
       notes: "Running 5 mins late",
+      allergies: null,
     });
 
     // Create a capacity-1 table so guest1 is seated and guest2 is waitlisted
@@ -322,6 +329,7 @@ describe("Profiles endpoints and table roster access", () => {
       walkPreferenceMinutes: 10,
       cuisinePreferences: ["Mediterranean"],
       notes: "Meet at Lobby 7",
+      allergies: null,
     });
     expect("email" in hostView.body.host).toBe(false);
     expect(hostView.body.seated).toHaveLength(1);
@@ -335,6 +343,7 @@ describe("Profiles endpoints and table roster access", () => {
       walkPreferenceMinutes: null,
       cuisinePreferences: null,
       notes: null,
+      allergies: null,
     });
 
     // Seated guest1 can view roster
@@ -393,6 +402,7 @@ describe("Profiles endpoints and table roster access", () => {
         walkPreferenceMinutes: null,
         cuisinePreferences: ["Ethiopian"],
         notes: "Running 5 mins late",
+        allergies: null,
       },
     ]);
 

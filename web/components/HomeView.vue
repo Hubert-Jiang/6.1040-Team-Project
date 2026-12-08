@@ -12,6 +12,7 @@ interface MyProfile {
   walkPreferenceMinutes: number | null;
   cuisinePreferences: readonly string[];
   notes: string | null;
+  allergies: string | null;
   displayName: string;
 }
 
@@ -45,7 +46,8 @@ const hasSavedPreferences = computed(() => {
       p.budgetPreferences.length > 0 ||
       p.walkPreferenceMinutes != null ||
       p.cuisinePreferences.length > 0 ||
-      (p.notes && p.notes.trim().length > 0),
+      (p.notes && p.notes.trim().length > 0) ||
+      Boolean(p.allergies),
   );
 });
 
@@ -116,6 +118,7 @@ async function loadProfile() {
     walkPreferenceMinutes: result.walkPreferenceMinutes ?? null,
     cuisinePreferences: result.cuisinePreferences ?? [],
     notes: result.notes ?? null,
+    allergies: result.allergies ?? null,
     displayName: result.displayName,
   };
   profileLoaded.value = true;
@@ -232,6 +235,7 @@ async function signOut() {
             {{ cuisine }}
           </span>
         </div>
+        <div v-if="profile.allergies" class="pref-tags"><span class="pref-tag allergy-tag">Allergy: {{ profile.allergies }}</span></div>
         <p v-if="profile.notes" class="muted small roster-notes">{{ profile.notes }}</p>
         <p class="muted small">Used for group restaurant suggestions and shown to tablemates on active tables.</p>
       </template>

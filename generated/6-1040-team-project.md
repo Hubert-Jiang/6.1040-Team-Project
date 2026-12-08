@@ -191,14 +191,14 @@ Defined in [Profiling](../design/concepts/Profiling.md), line 1.
 
 #### Actions
 
-- `setProfile(user: User, preferredName?: String, dietaryRestrictions: DietaryTagSet, budgetPreferences: BudgetTierSet, walkPreferenceMinutes?: Number, cuisinePreferences: CuisineSet, notes?: String) : returns ()`
+- `setProfile(user: User, preferredName?: String, dietaryRestrictions: DietaryTagSet, budgetPreferences: BudgetTierSet, walkPreferenceMinutes?: Number, cuisinePreferences: CuisineSet, notes?: String, allergies?: String) : returns ()`
   - Refuses `INVALID_DISTANCE`: Preferred travel time must be a positive number up to 1440 minutes.
   - Refuses `INVALID_PROFILE`: Profile contains an invalid dietary tag, budget tier, or text exceeding length limits.
 - `clearProfile(user: User) : returns ()`
 
 #### Queries
 
-- `_getProfile(user: User) : optional (preferredName?: String, dietaryRestrictions: DietaryTagSet, budgetPreferences: BudgetTierSet, walkPreferenceMinutes?: Number, cuisinePreferences: CuisineSet, notes?: String)`
+- `_getProfile(user: User) : optional (preferredName?: String, dietaryRestrictions: DietaryTagSet, budgetPreferences: BudgetTierSet, walkPreferenceMinutes?: Number, cuisinePreferences: CuisineSet, notes?: String, allergies?: String)`
 
 #### Instances
 
@@ -342,12 +342,13 @@ Authored path: `Profiles.Table.ParticipantProfile`.
 - Covered by [Profiles](../design/compositions/Profiles.md), line 21.
 
 ```former
-Former "a participant's profile" — inputs (user); bindings (email, accountName, displayName, preferredName, dietaryRestrictions, budgetPreferences, walkPreferenceMinutes, cuisinePreferences, notes); promises exactly one record — forms:
+Former "a participant's profile" — inputs (user); bindings (email, accountName, displayName, preferredName, dietaryRestrictions, budgetPreferences, walkPreferenceMinutes, cuisinePreferences, notes, allergies); promises exactly one record — forms:
   a record of
     where Authenticating._getUser (user) has (email)
     where whether Authenticating._getUser (user) has (name: accountName)
-    where whether Profiling._getProfile (user) has (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, walkPreferenceMinutes)
+    where whether Profiling._getProfile (user) has (allergies, budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, walkPreferenceMinutes)
     where displayName is resolveDisplayName (accountName, email, preferredName)
+    allergies
     budgetPreferences
     cuisinePreferences
     dietaryRestrictions
@@ -3053,11 +3054,11 @@ when Sessioning.current (now, session, subject: user), asked by Profiles.Self.Ge
 where
   Authenticating._getUser (user) has (email)
   whether Authenticating._getUser (user) has (name: accountName)
-  Profiling._getProfile (user) has (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, walkPreferenceMinutes)
+  Profiling._getProfile (user) has (allergies, budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, walkPreferenceMinutes)
   displayName is resolveDisplayName (accountName, email, preferredName)
   earlier, RequestBoundary.request (path: "/api/profiles/me", requestId, session)
 then
-  RequestBoundary.respond (accountName, budgetPreferences, cuisinePreferences, dietaryRestrictions, displayName, email, notes, preferredName, requestId, walkPreferenceMinutes)
+  RequestBoundary.respond (accountName, allergies, budgetPreferences, cuisinePreferences, dietaryRestrictions, displayName, email, notes, preferredName, requestId, walkPreferenceMinutes)
 ```
 
 ### Profiles.Self.GetProfile:without-profile#2
@@ -3075,7 +3076,7 @@ where
   displayName is resolveDisplayName (accountName, email, preferredName: null)
   earlier, RequestBoundary.request (path: "/api/profiles/me", requestId, session)
 then
-  RequestBoundary.respond (accountName, budgetPreferences: [], cuisinePreferences: [], dietaryRestrictions: [], displayName, email, notes: null, preferredName: null, requestId, walkPreferenceMinutes: null)
+  RequestBoundary.respond (accountName, allergies: null, budgetPreferences: [], cuisinePreferences: [], dietaryRestrictions: [], displayName, email, notes: null, preferredName: null, requestId, walkPreferenceMinutes: null)
 ```
 
 ### Profiles.Self.SaveProfile
@@ -3085,7 +3086,7 @@ Authored path: `Profiles.Self.SaveProfile`.
 - Covered by [Profiles](../design/compositions/Profiles.md), line 13.
 
 ```reaction
-when RequestBoundary.request (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, path: "/api/profiles/save", preferredName, requestId, session, walkPreferenceMinutes)
+when RequestBoundary.request (allergies, budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, path: "/api/profiles/save", preferredName, requestId, session, walkPreferenceMinutes)
 where
   now is now
 then
@@ -3101,9 +3102,9 @@ Authored path: `Profiles.Self.SaveProfile`.
 ```reaction
 when Sessioning.current (now, session, subject: user), asked by Profiles.Self.SaveProfile
 where
-  earlier, RequestBoundary.request (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, path: "/api/profiles/save", preferredName, requestId, session, walkPreferenceMinutes)
+  earlier, RequestBoundary.request (allergies, budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, path: "/api/profiles/save", preferredName, requestId, session, walkPreferenceMinutes)
 then
-  Profiling.setProfile (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, user, walkPreferenceMinutes)
+  Profiling.setProfile (allergies, budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, user, walkPreferenceMinutes)
 ```
 
 ### Profiles.Self.SaveProfile#3
@@ -3113,9 +3114,9 @@ Authored path: `Profiles.Self.SaveProfile`.
 - Covered by [Profiles](../design/compositions/Profiles.md), line 13.
 
 ```reaction
-when Profiling.setProfile (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, user, walkPreferenceMinutes), asked by Profiles.Self.SaveProfile#2
+when Profiling.setProfile (allergies, budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, preferredName, user, walkPreferenceMinutes), asked by Profiles.Self.SaveProfile#2
 where
-  earlier, RequestBoundary.request (budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, path: "/api/profiles/save", preferredName, requestId, session, walkPreferenceMinutes)
+  earlier, RequestBoundary.request (allergies, budgetPreferences, cuisinePreferences, dietaryRestrictions, notes, path: "/api/profiles/save", preferredName, requestId, session, walkPreferenceMinutes)
 then
   RequestBoundary.respond (requestId, saved: true)
 ```
@@ -4431,7 +4432,7 @@ not listed here have no explicit input contract.
 - `/api/links/send-invites` — requires `session`, `gathering`, `token`, `recipients`; fills `note` with "" when absent
 - `/api/profiles/clear` — requires `session`
 - `/api/profiles/me` — requires `session`
-- `/api/profiles/save` — requires `session`; fills `budgetPreferences` with [] when absent; fills `cuisinePreferences` with [] when absent; fills `dietaryRestrictions` with [] when absent; fills `notes` with null when absent; fills `preferredName` with null when absent; fills `walkPreferenceMinutes` with null when absent
+- `/api/profiles/save` — requires `session`; fills `allergies` with null when absent; fills `budgetPreferences` with [] when absent; fills `cuisinePreferences` with [] when absent; fills `dietaryRestrictions` with [] when absent; fills `notes` with null when absent; fills `preferredName` with null when absent; fills `walkPreferenceMinutes` with null when absent
 - `/api/settings/me` — requires `session`
 - `/api/settings/save` — requires `session`, `statusUpdatesEnabled`, `remindersEnabled`; fills `preferredName` with null when absent
 - `/api/tables/accept` — requires `session`, `token`

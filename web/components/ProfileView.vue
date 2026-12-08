@@ -46,6 +46,7 @@ const form = reactive<{
   walkMinutes: string;
   cuisines: string[];
   notes: string;
+  allergies: string;
 }>({
   preferredName: "",
   dietaryRestrictions: [],
@@ -53,6 +54,7 @@ const form = reactive<{
   walkMinutes: "",
   cuisines: [],
   notes: "",
+  allergies: "",
 });
 
 const rawReturnTo = computed(() => (typeof route.query.returnTo === "string" ? route.query.returnTo.trim() : ""));
@@ -83,6 +85,7 @@ function applyLoadedProfile(profile: {
   walkPreferenceMinutes?: number | null;
   cuisinePreferences: readonly string[];
   notes?: string | null;
+  allergies?: string | null;
 }) {
   accountEmail.value = profile.email;
   accountName.value = profile.accountName;
@@ -96,6 +99,7 @@ function applyLoadedProfile(profile: {
   form.walkMinutes = profile.walkPreferenceMinutes != null ? String(profile.walkPreferenceMinutes) : "";
   form.cuisines = [...profile.cuisinePreferences];
   form.notes = profile.notes ?? "";
+  form.allergies = profile.allergies ?? "";
 }
 
 async function loadProfile() {
@@ -231,6 +235,7 @@ async function saveProfile() {
       walkPreferenceMinutes,
       cuisinePreferences: [...form.cuisines],
       notes: form.notes.trim() || undefined,
+      allergies: form.allergies.trim() || undefined,
     });
     if ("error" in result) {
       if (result.error === "UNAUTHORIZED") {
@@ -239,7 +244,7 @@ async function saveProfile() {
       }
       errorMessage.value =
         result.error === "INVALID_REQUEST"
-          ? "Check your entries: travel time must be a positive number up to 1440 minutes, preferred name up to 80 characters, and notes up to 500 characters."
+          ? "Check your entries: travel time must be a positive number up to 1440 minutes, preferred name up to 80 characters, allergies up to 200 characters, and notes up to 500 characters."
           : "Could not reach the server. Please try again.";
       return;
     }
@@ -276,6 +281,7 @@ async function clearProfile() {
     addingCuisine.value = false;
     newCuisine.value = "";
     form.notes = "";
+    form.allergies = "";
     await loadProfile();
     if (!loadError.value) {
       statusMessage.value = "Profile cleared.";
@@ -344,6 +350,11 @@ async function signOut() {
               </button>
             </div>
           </div>
+
+          <label class="field">
+            <span>Allergies (optional)</span>
+            <input v-model="form.allergies" type="text" maxlength="200" placeholder="e.g. peanuts, sesame" />
+          </label>
 
           <div class="field">
             <span>Budget flexibility <span class="muted small">(select all that apply)</span></span>
