@@ -24,7 +24,9 @@
 - [Seed Data](F6/seed-data.md)
 - [Study Report 1](F6/study-report-1.md)
 - [Study 1 Transcript](F6/study-1-transcript.md)
-- [Lessons (draft)](F6/lessons.md)
+- [Study Report 2](F6/study-report-2.md)
+- [Study 2 Transcript](F6/study-2-transcript.md)
+- [Lessons](F6/lessons.md)
 
 ## App
 
