@@ -1,7 +1,8 @@
 /**
  * Reads a typed time like "6", "6:30", "630pm", "6 pm", "18:30", or "noon" and returns it as 24-hour "HH:MM",
- * or null when it is not a time. An hour from 1 to 12 with no am or pm takes `pmDefault`, so typing "7" over
- * an evening time stays in the evening, while a leading zero or an hour above 12 is read as 24-hour time.
+ * or null when it is not a time. With no am or pm, 12 is noon and 1 to 7 are in the afternoon, since nobody
+ * plans a meal for 3 am, while 8 to 11 take `pmDefault`, the side of noon the current time is on. A leading
+ * zero or an hour above 12 is read as 24-hour time.
  */
 export function parseTypedTime(raw: string, pmDefault = true): string | null {
   const text = raw.trim().toLowerCase();
@@ -18,7 +19,7 @@ export function parseTypedTime(raw: string, pmDefault = true): string | null {
     if (hour < 1 || hour > 12) return null;
     hour = (hour % 12) + (half === "p" ? 12 : 0);
   } else if (hour >= 1 && hour <= 12 && !match[1]!.startsWith("0")) {
-    hour = (hour % 12) + (pmDefault ? 12 : 0);
+    hour = (hour % 12) + (pmDefault || hour === 12 || hour <= 7 ? 12 : 0);
   }
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }

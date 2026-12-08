@@ -40,7 +40,7 @@ function onDate(event: Event) {
 
 /** Reads the typed text once the person is done with it, keeping the last good time and flagging the box when it is unreadable. */
 function onTimeDone() {
-  // with no am or pm typed, stay on the side of noon the current time is on
+  // with no am or pm typed, 8 to 11 stay on the side of noon the current time is on
   const parsed = parseTypedTime(timeText.value, !timePart.value || timePart.value >= "12:00");
   if (!parsed) {
     setError(true);
