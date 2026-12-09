@@ -5,7 +5,7 @@ const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 // how long to wait for the model, in milliseconds. a slow answer falls back to the plain rule
-const TIMEOUT = 8_000;
+const TIMEOUT = 12_000;
 
 async function callGemini(
   fetchImpl: typeof globalThis.fetch,
