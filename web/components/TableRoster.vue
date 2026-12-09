@@ -108,7 +108,7 @@ function hasPreferences(participant: RosterParticipant): boolean {
   <section :class="embedded ? 'stack' : 'card stack'">
     <div class="row">
       <strong>Who's at this table</strong>
-      <RouterLink v-if="editProfileTo" :to="editProfileTo" class="link-btn small">Edit profile</RouterLink>
+      <RouterLink v-if="editProfileTo" :to="editProfileTo" class="btn btn-small">Edit profile</RouterLink>
     </div>
 
     <p v-if="loading && !roster" class="muted">Loading tablemates…</p>

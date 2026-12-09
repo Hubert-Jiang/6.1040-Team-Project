@@ -504,16 +504,38 @@ onUnmounted(() => {
             <!-- guests get the tracker below, which already says open, confirmed or booked -->
             <span v-if="hosting || !isActiveTable(table.status)" :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
           </div>
-          <div class="muted">{{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template></div>
-          <div v-if="roleKnown && !hosting && table.host">Hosted by <strong>{{ table.host.name }}</strong></div>
+          <div v-if="roleKnown && !hosting && table.host" class="host-byline">Hosted by <strong>{{ table.host.name }}</strong></div>
         </div>
-        <div class="muted meta">
-          <div>{{ when(table.startTime) }}</div>
-          <div>{{ takingGuests ? "RSVP by" : "RSVPs closed" }} {{ when(table.cutoffTime) }}</div>
-          <div v-if="cutoffLeft" class="closes">{{ cutoffLeft }}</div>
-          <div v-if="table.scope">Only for @{{ table.scope }} emails</div>
+        <div class="event-logistics">
+          <dl class="logistics-grid">
+            <div class="logistics-item">
+              <dt class="logistics-label">Where</dt>
+              <dd class="logistics-value">
+                <template v-if="table.confirmedVenue">
+                  <strong>{{ table.confirmedVenue }}</strong>
+                  <span class="logistics-sub">{{ table.area }}</span>
+                </template>
+                <template v-else>
+                  <strong>{{ table.area }}</strong>
+                  <span class="logistics-sub">Venue TBD</span>
+                </template>
+              </dd>
+            </div>
+            <div class="logistics-item">
+              <dt class="logistics-label">When</dt>
+              <dd class="logistics-value">{{ when(table.startTime) }}</dd>
+            </div>
+            <div class="logistics-item">
+              <dt class="logistics-label">{{ takingGuests ? "RSVP by" : "RSVPs closed" }}</dt>
+              <dd class="logistics-value">
+                <span>{{ when(table.cutoffTime) }}</span>
+                <span v-if="cutoffLeft" class="closes">{{ cutoffLeft }}</span>
+                <span v-if="table.scope" class="logistics-sub">Only for @{{ table.scope }} emails</span>
+              </dd>
+            </div>
+          </dl>
         </div>
-        <p v-if="table.details">{{ table.details }}</p>
+        <p v-if="table.details" class="table-details">{{ table.details }}</p>
         <DiningHallInfo :venue="table.confirmedVenue" :swipes="table.swipes" />
 
         <HostSteps v-if="roleKnown && !hosting && table.host" :status="table.status">
@@ -547,8 +569,8 @@ onUnmounted(() => {
             <strong>✓ You're locked in.</strong>
             <span class="small">RSVPs have closed and your seat is final.</span>
             <span v-if="calendarLink || googleCalendarLink" class="calendar-links">
-              <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Download .ics</a>
-              <a v-if="googleCalendarLink" class="small commit-link" :href="googleCalendarLink" target="_blank" rel="noopener">Add to Google Calendar</a>
+              <a v-if="calendarLink" class="calendar-chip" :href="calendarLink" download="dinner.ics">Download .ics</a>
+              <a v-if="googleCalendarLink" class="calendar-chip" :href="googleCalendarLink" target="_blank" rel="noopener">Add to Google Calendar</a>
             </span>
           </p>
           <template v-else>
@@ -559,8 +581,8 @@ onUnmounted(() => {
                 it's locked in.
               </span>
               <span v-if="calendarLink || googleCalendarLink" class="calendar-links">
-                <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Download .ics</a>
-                <a v-if="googleCalendarLink" class="small commit-link" :href="googleCalendarLink" target="_blank" rel="noopener">Add to Google Calendar</a>
+                <a v-if="calendarLink" class="calendar-chip" :href="calendarLink" download="dinner.ics">Download .ics</a>
+                <a v-if="googleCalendarLink" class="calendar-chip" :href="googleCalendarLink" target="_blank" rel="noopener">Add to Google Calendar</a>
               </span>
             </p>
             <button type="button" class="link-btn small quiet" :disabled="busy" @click="withdraw">Give up my seat</button>

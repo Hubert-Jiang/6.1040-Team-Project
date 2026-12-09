@@ -73,6 +73,7 @@ const settingsReturnTo = computed(() => `/settings?returnTo=${encodeURIComponent
 const rsvpBusy = ref(false);
 const rsvpError = ref("");
 const editingDetails = ref(false);
+const confirmingCancel = ref(false);
 const editBusy = ref(false);
 const editError = ref("");
 const detailsUpdatedMessage = ref("");
@@ -329,6 +330,7 @@ function toLocalDatetimeInput(iso: string): string {
 
 function openEditDetails() {
   if (!table.value || !isActiveTable(table.value.status)) return;
+  confirmingCancel.value = false;
   editError.value = "";
   detailsUpdatedMessage.value = "";
   editForm.value = {
@@ -728,6 +730,7 @@ async function initForTable() {
   showVenueEntry.value = false;
   bookedVenue.value = "";
   editingDetails.value = false;
+  confirmingCancel.value = false;
   editBusy.value = false;
   editError.value = "";
   detailsUpdatedMessage.value = "";
@@ -774,6 +777,9 @@ async function act(action: "confirm" | "book" | "cancel") {
       errorMessage.value = "That did not go through. The table may have passed its cutoff or changed since this page loaded.";
     } else {
       errorMessage.value = "";
+      if (action === "cancel") {
+        confirmingCancel.value = false;
+      }
       if (action === "book") {
         bookedVenue.value = "";
         showVenueEntry.value = false;
@@ -848,18 +854,6 @@ async function signOut() {
             <strong class="title">{{ table.title }}</strong>
             <!-- the tracker below already says open, confirmed or booked -->
             <span v-if="!isActiveTable(table.status)" :class="['status', `status-${table.status.toLowerCase()}`]">{{ table.status }}</span>
-            <button
-              v-if="isActiveTable(table.status)"
-              type="button"
-              class="link-btn small"
-              :disabled="editBusy || actionInFlight"
-              @click="editingDetails ? cancelEditDetails() : openEditDetails()"
-            >
-              {{ editingDetails ? "Cancel" : "Edit details" }}
-            </button>
-          </div>
-          <div class="muted">
-            {{ table.area }}<template v-if="table.confirmedVenue"> · {{ table.confirmedVenue }}</template>
           </div>
         </div>
 
@@ -913,15 +907,35 @@ async function signOut() {
           </div>
         </form>
 
-        <div class="muted meta">
-          <div>{{ formatSchedule(table.startTime, table.endTime) }}</div>
-          <div>RSVP by {{ formatCutoff(table.cutoffTime) }}</div>
+        <div class="event-logistics">
+          <dl class="logistics-grid">
+            <div class="logistics-item">
+              <dt class="logistics-label">Where</dt>
+              <dd class="logistics-value">
+                <template v-if="table.confirmedVenue">
+                  <strong>{{ table.confirmedVenue }}</strong>
+                  <span class="logistics-sub">{{ table.area }}</span>
+                </template>
+                <template v-else>
+                  <strong>{{ table.area }}</strong>
+                  <span class="logistics-sub">Venue TBD</span>
+                </template>
+              </dd>
+            </div>
+            <div class="logistics-item">
+              <dt class="logistics-label">When</dt>
+              <dd class="logistics-value">{{ formatSchedule(table.startTime, table.endTime) }}</dd>
+            </div>
+            <div class="logistics-item">
+              <dt class="logistics-label">RSVP by</dt>
+              <dd class="logistics-value">{{ formatCutoff(table.cutoffTime) }}</dd>
+            </div>
+          </dl>
           <div v-if="showHostCalendarLinks && (calendarLink || googleCalendarLink)" class="calendar-links">
-            <a v-if="calendarLink" class="small commit-link" :href="calendarLink" download="dinner.ics">Download .ics</a>
-            <span v-if="calendarLink && googleCalendarLink" class="small" aria-hidden="true">·</span>
+            <a v-if="calendarLink" class="calendar-chip" :href="calendarLink" download="dinner.ics">Download .ics</a>
             <a
               v-if="googleCalendarLink"
-              class="small commit-link"
+              class="calendar-chip"
               :href="googleCalendarLink"
               target="_blank"
               rel="noopener"
@@ -931,11 +945,11 @@ async function signOut() {
           </div>
         </div>
 
-        <p v-if="table.details">{{ table.details }}</p>
+        <p v-if="table.details" class="table-details">{{ table.details }}</p>
         <DiningHallInfo :venue="table.confirmedVenue" :swipes="table.swipes" />
 
         <HostSteps :status="table.status">
-          <template v-if="table.status === 'OPEN'">Confirm before RSVPs close, or the table expires.</template>
+          <template v-if="table.status === 'OPEN'">Host must confirm before RSVPs close, or the table expires.</template>
           <template v-else-if="table.status === 'CONFIRMED'">Book for {{ table.reservedCount + 1 }}, then mark it booked.</template>
           <template v-else>Booked — guests can see the final venue.</template>
         </HostSteps>
@@ -1013,15 +1027,49 @@ async function signOut() {
           </form>
         </template>
 
-        <button
-          v-if="isActiveTable(table.status)"
-          type="button"
-          class="link-btn danger small quiet"
-          :disabled="actionInFlight"
-          @click="act('cancel')"
-        >
-          Cancel table
-        </button>
+        <div v-if="isActiveTable(table.status) && !editingDetails" class="table-secondary-actions">
+          <button
+            type="button"
+            class="btn"
+            :disabled="editBusy || actionInFlight"
+            @click="openEditDetails"
+          >
+            Edit details
+          </button>
+        </div>
+
+        <div v-if="isActiveTable(table.status)" class="cancel-table-area">
+          <div v-if="confirmingCancel" class="cancel-confirm-box" role="alert">
+            <span class="small">Cancel this table? Guests will be notified.</span>
+            <div class="cancel-confirm-actions">
+              <button
+                type="button"
+                class="btn btn-small btn-danger"
+                :disabled="actionInFlight"
+                @click="act('cancel')"
+              >
+                {{ actionInFlight ? "Cancelling…" : "Yes, cancel table" }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-small"
+                :disabled="actionInFlight"
+                @click="confirmingCancel = false"
+              >
+                Keep table
+              </button>
+            </div>
+          </div>
+          <button
+            v-else
+            type="button"
+            class="link-btn danger small quiet"
+            :disabled="actionInFlight"
+            @click="confirmingCancel = true"
+          >
+            Cancel table
+          </button>
+        </div>
 
         <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
       </section>
@@ -1162,7 +1210,7 @@ async function signOut() {
           <button
             v-else-if="!addingLink"
             type="button"
-            class="link-btn small link-add-trigger"
+            class="btn btn-small link-add-trigger"
             :disabled="actionInFlight"
             @click="startAddingLink"
           >

@@ -336,14 +336,14 @@ watch(
 
     <template v-if="gathering">
       <div class="row find-row">
-        <button type="button" class="link-btn small" :disabled="searching" @click="searchNearby">
+        <button type="button" class="btn btn-small" :disabled="searching" @click="searchNearby">
           {{ searching ? "Searching…" : newLabel.trim() ? `Find "${newLabel.trim()}" nearby` : "Find restaurants nearby" }}
         </button>
-        <button v-if="diners?.length" type="button" class="link-btn small" :disabled="searching" @click="suggestForGroup">Suggest for this group</button>
+        <button v-if="diners?.length" type="button" class="btn btn-small" :disabled="searching" @click="suggestForGroup">Suggest for this group</button>
       </div>
       <div v-if="editProfileTo" class="poll-profile-hint muted small">
         Group suggestions use everyone's dining profiles.
-        <RouterLink :to="editProfileTo" class="link-btn small">Edit dining profile</RouterLink>
+        <RouterLink :to="editProfileTo" class="link-btn small action-link">Edit dining profile</RouterLink>
       </div>
       <p v-if="usedQueries.length && modelPicked" class="muted small">
         Picked by AI from everyone's dining profiles, after searching for {{ usedQueries.join(", ") }}. Check the map before you vote.

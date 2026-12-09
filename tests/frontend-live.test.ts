@@ -2041,3 +2041,75 @@ describe("Host edit event details", () => {
     }
   });
 });
+
+describe("Table & guest view hierarchy and cancel confirmation", () => {
+  test("renders structured event logistics, vertical-flow Edit details, button-styled controls, and two-step cancel confirmation in source and built bundle", () => {
+    const tableVue = readFileSync(path.join(process.cwd(), "web/components/TableView.vue"), "utf8");
+    const inviteVue = readFileSync(path.join(process.cwd(), "web/components/InviteView.vue"), "utf8");
+    const pollVue = readFileSync(path.join(process.cwd(), "web/components/TablePoll.vue"), "utf8");
+    const rosterVue = readFileSync(path.join(process.cwd(), "web/components/TableRoster.vue"), "utf8");
+    const mainCss = readFileSync(path.join(process.cwd(), "web/styles/main.css"), "utf8");
+
+    // Prominent event logistics in TableView and InviteView
+    expect(tableVue).toContain('class="event-logistics"');
+    expect(tableVue).toContain('class="logistics-grid"');
+    expect(tableVue).toContain("Venue TBD");
+    expect(tableVue).toContain('class="calendar-chip"');
+    expect(inviteVue).toContain('class="event-logistics"');
+    expect(inviteVue).toContain('class="logistics-grid"');
+    expect(inviteVue).toContain("Venue TBD");
+    expect(inviteVue).toContain('class="calendar-chip"');
+
+    // Vertical-flow Edit details button (moved out of title row into secondary actions)
+    const tableTemplate = tableVue.slice(tableVue.indexOf("<template>"));
+    const titleSection = tableTemplate.slice(0, tableTemplate.indexOf("event-logistics"));
+    expect(titleSection).not.toContain("Edit details");
+    expect(tableTemplate).toContain('class="table-secondary-actions"');
+    expect(tableTemplate.indexOf("Edit details")).toBeGreaterThan(tableTemplate.indexOf("Confirm table"));
+
+    // Two-step cancel confirmation
+    expect(tableVue).toContain("confirmingCancel");
+    expect(tableVue).toContain("Cancel this table? Guests will be notified.");
+    expect(tableVue).toContain("Yes, cancel table");
+    expect(tableVue).toContain("Keep table");
+    expect(tableTemplate).not.toContain("@click=\"act('cancel')\"\n          >\n            Cancel table");
+
+    // Button-styled controls in TableView, TablePoll, and TableRoster
+    expect(tableVue).toContain('class="btn btn-small link-add-trigger"');
+    expect(pollVue).toContain('class="btn btn-small" :disabled="searching" @click="searchNearby"');
+    expect(pollVue).toContain('class="btn btn-small" :disabled="searching" @click="suggestForGroup"');
+    expect(rosterVue).toContain('class="btn btn-small">Edit profile</RouterLink>');
+
+    // CSS classes for hierarchy and confirmation
+    expect(mainCss).toContain(".event-logistics");
+    expect(mainCss).toContain(".logistics-grid");
+    expect(mainCss).toContain(".calendar-chip");
+    expect(mainCss).toContain(".cancel-confirm-box");
+    expect(mainCss).toContain(".btn-danger");
+
+    // Built bundle assertions
+    const assetsDir = path.join(process.cwd(), "web/dist/assets");
+    const assetFiles = readdirSync(assetsDir);
+    const jsAssets = assetFiles.filter((file) => file.endsWith(".js"));
+    const cssAssets = assetFiles.filter((file) => file.endsWith(".css"));
+    expect(jsAssets.length).toBeGreaterThan(0);
+    expect(cssAssets.length).toBeGreaterThan(0);
+
+    const bundledJs = jsAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+    const bundledCss = cssAssets.map((file) => readFileSync(path.join(assetsDir, file), "utf8")).join("\n");
+
+    expect(bundledJs).toContain("event-logistics");
+    expect(bundledJs).toContain("logistics-grid");
+    expect(bundledJs).toContain("calendar-chip");
+    expect(bundledJs).toContain("Cancel this table? Guests will be notified.");
+    expect(bundledJs).toContain("Yes, cancel table");
+    expect(bundledJs).toContain("Keep table");
+    expect(bundledJs).toContain("Venue TBD");
+
+    expect(bundledCss).toContain(".event-logistics");
+    expect(bundledCss).toContain(".logistics-grid");
+    expect(bundledCss).toContain(".calendar-chip");
+    expect(bundledCss).toContain(".cancel-confirm-box");
+    expect(bundledCss).toContain(".btn-danger");
+  });
+});
