@@ -335,18 +335,33 @@ watch(
     </form>
 
     <template v-if="gathering">
-      <div class="row find-row">
-        <button type="button" class="btn btn-small" :disabled="searching" @click="searchNearby">
-          {{ searching ? "Searching…" : newLabel.trim() ? `Find "${newLabel.trim()}" nearby` : "Find restaurants nearby" }}
+      <div class="poll-discover stack">
+        <button
+          v-if="diners?.length"
+          type="button"
+          class="discover-group-btn"
+          :disabled="searching"
+          @click="suggestForGroup"
+        >
+          <span class="discover-group-icon" aria-hidden="true">✦</span>
+          <span class="discover-group-text">
+            <strong>{{ searching ? "Finding spots…" : "Suggest spots that fit everyone" }}</strong>
+            <span class="muted small">AI picks matched to everyone's dietary needs, budget &amp; cuisines</span>
+          </span>
         </button>
-        <button v-if="diners?.length" type="button" class="btn btn-small" :disabled="searching" @click="suggestForGroup">Suggest for this group</button>
+
+        <div class="row find-row">
+          <button type="button" class="btn btn-small" :disabled="searching" @click="searchNearby">
+            {{ searching ? "Searching…" : newLabel.trim() ? `Search “${newLabel.trim()}” nearby` : "Browse nearby restaurants" }}
+          </button>
+          <RouterLink v-if="editProfileTo" :to="editProfileTo" class="link-btn small action-link">
+            Edit dining profile
+          </RouterLink>
+        </div>
       </div>
-      <div v-if="editProfileTo" class="poll-profile-hint muted small">
-        Group suggestions use everyone's dining profiles.
-        <RouterLink :to="editProfileTo" class="link-btn small action-link">Edit dining profile</RouterLink>
-      </div>
+
       <p v-if="usedQueries.length && modelPicked" class="muted small">
-        Picked by AI from everyone's dining profiles, after searching for {{ usedQueries.join(", ") }}. Check the map before you vote.
+        Picked by AI from everyone's dining profiles, after searching for {{ usedQueries.join(", ") }}. Click any address to check the map before you vote.
       </p>
       <p v-else-if="usedQueries.length" class="muted small">Based on everyone's profiles, searched for: {{ usedQueries.join(", ") }}</p>
       <p v-if="found && found.length === 0" class="muted small">Nothing found nearby. You can still type a spot in and add it.</p>
@@ -355,10 +370,17 @@ watch(
           <span>
             <strong>{{ venue.name }}</strong>
             <span v-if="venue.reason" class="small found-reason">{{ venue.reason }}</span>
-            <span class="muted small found-address">
-              {{ venue.address }}
-              <a v-if="venue.mapsUrl" :href="venue.mapsUrl" target="_blank" rel="noopener">Map</a>
-            </span>
+            <a
+              v-if="venue.mapsUrl"
+              :href="venue.mapsUrl"
+              target="_blank"
+              rel="noopener"
+              class="muted small found-address found-address-link"
+              title="Open in Google Maps"
+            >
+              {{ venue.address }} ↗
+            </a>
+            <span v-else class="muted small found-address">{{ venue.address }}</span>
           </span>
           <span v-if="inPoll(venue.name)" class="muted small">In the poll</span>
           <button v-else type="button" class="btn btn-small" :disabled="busy" @click="addFound(venue.name)">Add</button>

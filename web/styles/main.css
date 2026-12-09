@@ -1296,6 +1296,17 @@ label.stack {
   display: block;
 }
 
+.found-address-link {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 2px;
+}
+
+.found-address-link:hover {
+  color: var(--cranberry);
+  text-decoration-color: currentColor;
+}
+
 /* the model's reason a suggested place suits the group, between its name and address */
 .found-reason {
   display: block;
@@ -1303,10 +1314,64 @@ label.stack {
   color: var(--ink);
 }
 
-/* the two ways to look for a restaurant, side by side under the suggest box */
+.poll-discover {
+  gap: 0.6rem;
+}
+
+.discover-group-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--cranberry-wash);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.discover-group-btn:hover:not(:disabled) {
+  border-color: var(--cranberry);
+  background: var(--paper);
+}
+
+.discover-group-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.discover-group-icon {
+  width: 1.9rem;
+  height: 1.9rem;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--cranberry);
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+}
+
+.discover-group-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.discover-group-text strong {
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+
+/* nearby browse button + edit profile link */
 .find-row {
-  justify-content: flex-start;
-  gap: 1rem;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
   flex-wrap: wrap;
 }
 

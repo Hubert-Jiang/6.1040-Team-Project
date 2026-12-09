@@ -951,7 +951,7 @@ describe("live occupancy HTTP readback", () => {
     expect(jsBody).toContain("restaurant suggestions tailored to everyone's dining profiles.");
     expect(jsBody).toContain("Set up dining profile");
     expect(jsBody).toContain("Edit dining profile");
-    expect(jsBody).toContain("Group suggestions use everyone's dining profiles.");
+    expect(jsBody).toContain("Suggest spots that fit everyone");
     expect(jsBody).toContain("Mediterranean");
     expect(jsBody).toContain("Vietnamese");
     expect(jsBody).toContain("Host a table");
@@ -1044,7 +1044,7 @@ describe("live occupancy HTTP readback", () => {
     expect(inviteTemplate).toContain(':edit-profile-to="profileReturnTo"');
     expect(pollSource).toContain('maxlength="100"');
     expect(pollSource).toContain("editProfileTo");
-    expect(pollSource).toContain("Group suggestions use everyone's dining profiles.");
+    expect(pollSource).toContain("Suggest spots that fit everyone");
     expect(pollSource).toContain("poll-summary");
     expect(pollSource).toContain("This closes the poll and cannot be undone.");
     expect(pollSource).toContain("Confirm venue");
@@ -2077,7 +2077,8 @@ describe("Table & guest view hierarchy and cancel confirmation", () => {
     // Button-styled controls in TableView, TablePoll, and TableRoster
     expect(tableVue).toContain('class="btn btn-small link-add-trigger"');
     expect(pollVue).toContain('class="btn btn-small" :disabled="searching" @click="searchNearby"');
-    expect(pollVue).toContain('class="btn btn-small" :disabled="searching" @click="suggestForGroup"');
+    expect(pollVue).toContain('class="discover-group-btn"');
+    expect(pollVue).toContain("found-address-link");
     expect(rosterVue).toContain('class="btn btn-small">Edit profile</RouterLink>');
 
     // CSS classes for hierarchy and confirmation
