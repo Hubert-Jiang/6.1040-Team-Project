@@ -118,6 +118,5 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOnOutside
       </ul>
     </div>
     <span v-if="timeError" class="error small" role="alert">Enter a time like 6:30 pm or 18:30.</span>
-    <span v-else class="muted small">Type a time, or pick one from the list.</span>
   </div>
 </template>
