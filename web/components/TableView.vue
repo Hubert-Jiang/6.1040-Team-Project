@@ -18,6 +18,19 @@ import TablePoll, {
 } from "./TablePoll.vue";
 import DateTimeField from "./DateTimeField.vue";
 import TableRoster, { type TableRosterData } from "./TableRoster.vue";
+import {
+  CUTOFF_CHIPS,
+  DURATION_CHIPS,
+  cutoffHoursForPreset,
+  detectCutoffPreset,
+  detectDurationPreset,
+  durationMinutesForPreset,
+  formatSchedulePoint,
+  parseLocalInput,
+  toLocalInput,
+  type CutoffPreset,
+  type DurationPreset,
+} from "../schedule-presets.ts";
 
 interface Table {
   title: string;
@@ -77,6 +90,10 @@ const confirmingCancel = ref(false);
 const editBusy = ref(false);
 const editError = ref("");
 const detailsUpdatedMessage = ref("");
+const editDurationPreset = ref<DurationPreset>("90");
+const editCutoffPreset = ref<CutoffPreset>("4h");
+const editEndInputEl = ref<{ focus: () => void } | null>(null);
+const editCutoffInputEl = ref<{ focus: () => void } | null>(null);
 const editForm = ref({
   title: "",
   area: "",
@@ -86,6 +103,8 @@ const editForm = ref({
   confirmedVenue: "",
   details: "",
 });
+const editEndPreview = computed(() => formatSchedulePoint(editForm.value.endTime));
+const editCutoffPreview = computed(() => formatSchedulePoint(editForm.value.cutoffTime));
 
 const links = ref<LinkRow[]>([]);
 const newLabel = ref("");
@@ -318,14 +337,112 @@ async function copy(token: string) {
   }, 2000);
 }
 
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
 function toLocalDatetimeInput(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  return toLocalInput(date);
+}
+
+function syncEditCutoffToStart(start: Date) {
+  const nowMs = Date.now();
+  const hours = cutoffHoursForPreset(editCutoffPreset.value);
+  if (hours !== null) {
+    const candidate = new Date(start.getTime() - hours * 3_600_000);
+    if (candidate.getTime() > nowMs && candidate.getTime() <= start.getTime()) {
+      editForm.value.cutoffTime = toLocalInput(candidate);
+      return;
+    }
+  } else {
+    const current = parseLocalInput(editForm.value.cutoffTime);
+    if (current && current.getTime() > nowMs && current.getTime() <= start.getTime()) {
+      return;
+    }
+  }
+
+  for (const fallback of [
+    { key: "4h" as const, hours: 4 },
+    { key: "2h" as const, hours: 2 },
+  ]) {
+    const candidate = new Date(start.getTime() - fallback.hours * 3_600_000);
+    if (candidate.getTime() > nowMs && candidate.getTime() <= start.getTime()) {
+      editCutoffPreset.value = fallback.key;
+      editForm.value.cutoffTime = toLocalInput(candidate);
+      return;
+    }
+  }
+
+  editCutoffPreset.value = "custom";
+  const midpoint = new Date(Math.min(start.getTime(), Math.max(nowMs + 15 * 60_000, Math.floor((nowMs + start.getTime()) / 2))));
+  editForm.value.cutoffTime = toLocalInput(midpoint);
+}
+
+function onEditStartChange(value: string) {
+  editForm.value.startTime = value;
+  editError.value = "";
+  const start = parseLocalInput(value);
+  if (!start) return;
+
+  const mins = durationMinutesForPreset(editDurationPreset.value);
+  if (mins !== null) {
+    editForm.value.endTime = toLocalInput(new Date(start.getTime() + mins * 60_000));
+  } else {
+    const currentEnd = parseLocalInput(editForm.value.endTime);
+    if (!currentEnd || currentEnd.getTime() <= start.getTime()) {
+      editForm.value.endTime = toLocalInput(new Date(start.getTime() + 90 * 60_000));
+    }
+  }
+  syncEditCutoffToStart(start);
+}
+
+async function selectEditDurationPreset(preset: DurationPreset) {
+  editError.value = "";
+  editDurationPreset.value = preset;
+  const mins = durationMinutesForPreset(preset);
+  const start = parseLocalInput(editForm.value.startTime);
+  if (mins !== null && start) {
+    editForm.value.endTime = toLocalInput(new Date(start.getTime() + mins * 60_000));
+  } else if (preset === "custom") {
+    await nextTick();
+    editEndInputEl.value?.focus();
+  }
+}
+
+function onEditEndChange(value: string) {
+  editForm.value.endTime = value;
+  editError.value = "";
+  const start = parseLocalInput(editForm.value.startTime);
+  const end = parseLocalInput(value);
+  if (start && end && end.getTime() > start.getTime()) {
+    editDurationPreset.value = detectDurationPreset(start, end);
+  } else {
+    editDurationPreset.value = "custom";
+  }
+}
+
+function isEditCutoffPresetAvailable(hoursBefore: number | null): boolean {
+  if (hoursBefore === null) return true;
+  const start = parseLocalInput(editForm.value.startTime);
+  if (!start) return true;
+  return start.getTime() - hoursBefore * 3_600_000 > Date.now();
+}
+
+async function selectEditCutoffPreset(preset: CutoffPreset) {
+  editError.value = "";
+  editCutoffPreset.value = preset;
+  const hours = cutoffHoursForPreset(preset);
+  const start = parseLocalInput(editForm.value.startTime);
+  if (hours !== null && start) {
+    editForm.value.cutoffTime = toLocalInput(new Date(start.getTime() - hours * 3_600_000));
+  } else if (preset === "custom") {
+    await nextTick();
+    editCutoffInputEl.value?.focus();
+  }
+}
+
+function onEditCutoffChange(value: string) {
+  editForm.value.cutoffTime = value;
+  editCutoffPreset.value = "custom";
+  editError.value = "";
 }
 
 function openEditDetails() {
@@ -333,12 +450,20 @@ function openEditDetails() {
   confirmingCancel.value = false;
   editError.value = "";
   detailsUpdatedMessage.value = "";
+  const startLocal = toLocalDatetimeInput(table.value.startTime);
+  const endLocal = toLocalDatetimeInput(table.value.endTime);
+  const cutoffLocal = toLocalDatetimeInput(table.value.cutoffTime);
+  const start = parseLocalInput(startLocal);
+  const end = parseLocalInput(endLocal);
+  const cutoff = parseLocalInput(cutoffLocal);
+  editDurationPreset.value = start && end ? detectDurationPreset(start, end) : "custom";
+  editCutoffPreset.value = start && cutoff ? detectCutoffPreset(start, cutoff) : "custom";
   editForm.value = {
     title: table.value.title,
     area: table.value.area,
-    startTime: toLocalDatetimeInput(table.value.startTime),
-    endTime: toLocalDatetimeInput(table.value.endTime),
-    cutoffTime: toLocalDatetimeInput(table.value.cutoffTime),
+    startTime: startLocal,
+    endTime: endLocal,
+    cutoffTime: cutoffLocal,
     confirmedVenue: table.value.confirmedVenue ?? "",
     details: table.value.details ?? "",
   };
@@ -870,15 +995,56 @@ async function signOut() {
           </label>
           <div class="field">
             <span>Starts</span>
-            <DateTimeField v-model="editForm.startTime" label="Start" />
+            <DateTimeField :model-value="editForm.startTime" label="Start" @update:model-value="onEditStartChange" />
           </div>
           <div class="field">
-            <span>Ends</span>
-            <DateTimeField v-model="editForm.endTime" label="End" />
+            <div class="row">
+              <span>Duration</span>
+              <span v-if="editEndPreview" class="muted small">Ends {{ editEndPreview }}</span>
+            </div>
+            <div class="chip-group" role="group" aria-label="Edit event duration">
+              <button
+                v-for="dur in DURATION_CHIPS"
+                :key="dur.key"
+                type="button"
+                :class="['chip', { selected: editDurationPreset === dur.key }]"
+                @click="selectEditDurationPreset(dur.key)"
+              >
+                {{ dur.label }}
+              </button>
+            </div>
+            <DateTimeField
+              v-if="editDurationPreset === 'custom'"
+              ref="editEndInputEl"
+              :model-value="editForm.endTime"
+              label="End"
+              @update:model-value="onEditEndChange"
+            />
           </div>
           <div class="field">
-            <span>RSVP cutoff</span>
-            <DateTimeField v-model="editForm.cutoffTime" label="RSVP cutoff" />
+            <div class="row">
+              <span>RSVP cutoff</span>
+              <span v-if="editCutoffPreview" class="muted small">{{ editCutoffPreview }}</span>
+            </div>
+            <div class="chip-group" role="group" aria-label="Edit RSVP cutoff presets">
+              <button
+                v-for="preset in CUTOFF_CHIPS"
+                :key="preset.key"
+                type="button"
+                :class="['chip', { selected: editCutoffPreset === preset.key }]"
+                :disabled="!isEditCutoffPresetAvailable(preset.hoursBefore)"
+                @click="selectEditCutoffPreset(preset.key)"
+              >
+                {{ preset.label }}
+              </button>
+            </div>
+            <DateTimeField
+              v-if="editCutoffPreset === 'custom'"
+              ref="editCutoffInputEl"
+              :model-value="editForm.cutoffTime"
+              label="RSVP cutoff"
+              @update:model-value="onEditCutoffChange"
+            />
           </div>
           <label class="field">
             <span>Confirmed venue (optional)</span>

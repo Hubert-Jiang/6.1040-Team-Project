@@ -1,9 +1,9 @@
 <script lang="ts">
+import type { CutoffPreset, DurationPreset } from "../schedule-presets.ts";
+export type { CutoffPreset, DurationPreset };
 export const HOST_DRAFT_KEY = "seat.hostDraft";
 export const MAX_SEED_OPTIONS = 5;
 
-export type DurationPreset = "60" | "90" | "120" | "custom";
-export type CutoffPreset = "2h" | "4h" | "1d" | "custom";
 export type VenueKind = "restaurant" | "dining-hall";
 
 export interface HostFlowDraft {
@@ -72,20 +72,18 @@ import { useRoute, useRouter } from "vue-router";
 import { authState, client, getStoredSession, setStoredSession } from "../auth-client.ts";
 import DateTimeField from "./DateTimeField.vue";
 import { DINING_HALLS, DINING_HOURS_URL, DINING_INFO_URL, SWIPE_LABELS, diningHallNamed } from "../dining-halls.ts";
+import {
+  CUTOFF_CHIPS,
+  DURATION_CHIPS,
+  cutoffHoursForPreset,
+  detectDurationPreset,
+  durationMinutesForPreset,
+  formatSchedulePoint,
+  parseLocalInput,
+  toLocalInput,
+} from "../schedule-presets.ts";
 
 const AREA_CHIPS = ["On campus", "Central Square", "Kendall Square"] as const;
-const DURATION_CHIPS: readonly { key: DurationPreset; label: string; minutes: number | null }[] = [
-  { key: "60", label: "1 hr", minutes: 60 },
-  { key: "90", label: "1.5 hrs", minutes: 90 },
-  { key: "120", label: "2 hrs", minutes: 120 },
-  { key: "custom", label: "Custom", minutes: null },
-];
-const CUTOFF_CHIPS: readonly { key: CutoffPreset; label: string; hoursBefore: number | null }[] = [
-  { key: "2h", label: "2h before", hoursBefore: 2 },
-  { key: "4h", label: "4h before", hoursBefore: 4 },
-  { key: "1d", label: "1 day before", hoursBefore: 24 },
-  { key: "custom", label: "Custom", hoursBefore: null },
-];
 
 const route = useRoute();
 const router = useRouter();
@@ -94,38 +92,9 @@ const errorMessage = ref("");
 const addingSeed = ref(false);
 const newSeedOption = ref("");
 const seedInputEl = ref<HTMLInputElement | null>(null);
+const endInputEl = ref<{ focus: () => void } | null>(null);
 const cutoffInputEl = ref<{ focus: () => void } | null>(null);
 const venueInputEl = ref<HTMLInputElement | null>(null);
-
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-function toLocalInput(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
-}
-
-function parseLocalInput(raw: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(raw.trim());
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]) - 1;
-  const day = Number(match[3]);
-  const hour = Number(match[4]);
-  const minute = Number(match[5]);
-  const date = new Date(year, month, day, hour, minute, 0, 0);
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.getFullYear() !== year ||
-    date.getMonth() !== month ||
-    date.getDate() !== day ||
-    date.getHours() !== hour ||
-    date.getMinutes() !== minute
-  ) {
-    return null;
-  }
-  return date;
-}
 
 function computeDefaultSchedule(now = new Date()): {
   startTime: string;
@@ -261,20 +230,6 @@ function ensureScheduleDefaults() {
   }
 }
 
-function durationMinutesForPreset(preset: DurationPreset): number | null {
-  if (preset === "60") return 60;
-  if (preset === "90") return 90;
-  if (preset === "120") return 120;
-  return null;
-}
-
-function cutoffHoursForPreset(preset: CutoffPreset): number | null {
-  if (preset === "2h") return 2;
-  if (preset === "4h") return 4;
-  if (preset === "1d") return 24;
-  return null;
-}
-
 function syncCutoffToStart(start: Date) {
   const nowMs = Date.now();
   const hours = cutoffHoursForPreset(draft.cutoffPreset);
@@ -332,23 +287,22 @@ function onEndChange(value: string) {
   const start = parseLocalInput(draft.startTime);
   const end = parseLocalInput(value);
   if (start && end && end.getTime() > start.getTime()) {
-    const diffMins = Math.round((end.getTime() - start.getTime()) / 60_000);
-    if (diffMins === 60) draft.durationPreset = "60";
-    else if (diffMins === 90) draft.durationPreset = "90";
-    else if (diffMins === 120) draft.durationPreset = "120";
-    else draft.durationPreset = "custom";
+    draft.durationPreset = detectDurationPreset(start, end);
   } else {
     draft.durationPreset = "custom";
   }
 }
 
-function selectDurationPreset(preset: DurationPreset) {
+async function selectDurationPreset(preset: DurationPreset) {
   errorMessage.value = "";
   draft.durationPreset = preset;
   const mins = durationMinutesForPreset(preset);
   const start = parseLocalInput(draft.startTime);
   if (mins !== null && start) {
     draft.endTime = toLocalInput(new Date(start.getTime() + mins * 60_000));
+  } else if (preset === "custom") {
+    await nextTick();
+    endInputEl.value?.focus();
   }
 }
 
@@ -486,15 +440,8 @@ function formatWindow(startRaw: string, endRaw: string): string {
   return `${startDay}, ${startTimeStr} – ${endDay}, ${endTimeStr}`;
 }
 
-function formatPoint(raw: string): string {
-  const date = parseLocalInput(raw);
-  if (!date) return "";
-  const dayStr = date.toLocaleDateString([], { month: "short", day: "numeric" });
-  const timeStr = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `${dayStr}, ${timeStr}`;
-}
-
-const formattedCutoffPreview = computed(() => formatPoint(draft.cutoffTime));
+const formattedEndPreview = computed(() => formatSchedulePoint(draft.endTime));
+const formattedCutoffPreview = computed(() => formatSchedulePoint(draft.cutoffTime));
 const formattedScheduleReview = computed(() => formatWindow(draft.startTime, draft.endTime));
 
 // Summary chips for completed prior steps
@@ -504,7 +451,7 @@ const summaryChips = computed(() => {
     chips.push({ step: 0, label: `${draft.title.trim()} · ${draft.area.trim()}` });
   }
   if (draft.step > 1 && draft.startTime) {
-    const formatted = formatPoint(draft.startTime);
+    const formatted = formatSchedulePoint(draft.startTime);
     if (formatted) chips.push({ step: 1, label: formatted });
   }
   if (draft.step > 2) {
@@ -792,7 +739,10 @@ async function submitCreateTable() {
         </div>
 
         <div class="field">
-          <span>Duration</span>
+          <div class="row">
+            <span>Duration</span>
+            <span v-if="formattedEndPreview" class="muted small">Ends {{ formattedEndPreview }}</span>
+          </div>
           <div class="chip-group" role="group" aria-label="Event duration">
             <button
               v-for="dur in DURATION_CHIPS"
@@ -804,11 +754,13 @@ async function submitCreateTable() {
               {{ dur.label }}
             </button>
           </div>
-        </div>
-
-        <div class="field">
-          <span>Event ends</span>
-          <DateTimeField :model-value="draft.endTime" label="Event end" @update:model-value="onEndChange" />
+          <DateTimeField
+            v-if="draft.durationPreset === 'custom'"
+            ref="endInputEl"
+            :model-value="draft.endTime"
+            label="Event end"
+            @update:model-value="onEndChange"
+          />
         </div>
 
         <div class="field">
