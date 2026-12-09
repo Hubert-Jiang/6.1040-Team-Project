@@ -32,7 +32,16 @@ test("a venue search asks Google for only the fields it returns", async () => {
   expect(url).toBe("https://places.googleapis.com/v1/places:searchText");
   expect(init.method).toBe("POST");
   expect(init.headers).toMatchObject({ "X-Goog-Api-Key": "test-key", "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.primaryTypeDisplayName" });
-  expect(JSON.parse(init.body as string)).toEqual({ textQuery: "tapas near Kendall Square", pageSize: 5 });
+  expect(JSON.parse(init.body as string)).toEqual({
+    textQuery: "tapas near Kendall Square",
+    pageSize: 5,
+    // results lean toward MIT, so "Kendall Square" is the one in Cambridge
+    locationBias: { circle: { center: { latitude: 42.3601, longitude: -71.0942 }, radius: 3000 } },
+  });
+
+  // "On campus" names no place on its own, so the search spells out MIT
+  await searchVenues({ query: "pizza", area: " on campus " }, { key: "test-key", fetch: google.fetch });
+  expect(JSON.parse(google.calls[1]!.init.body as string).textQuery).toBe("pizza near MIT campus, Cambridge, MA");
 });
 
 test("an empty query looks for restaurants, and long text is cut to 100 characters", async () => {

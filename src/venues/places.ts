@@ -18,9 +18,13 @@ const LIMIT = 5;
 const MAX_TEXT = 100;
 // how long to wait for Google, in milliseconds
 const TIMEOUT = 5_000;
+// every table is around MIT, so results lean toward a circle on campus: its center, and a radius in meters that
+// reaches Central, Kendall, and Harvard Square. it is a bias and not a limit, so "Chinatown" still finds Chinatown
+const MIT = { center: { latitude: 42.3601, longitude: -71.0942 }, radius: 3000 };
 
 /**
  * Returns up to 5 venues matching `query` near `area`, or restaurants in general when the query is empty.
+ * Results lean toward MIT, and the area "On campus" searches the MIT campus.
  * The lookup is optional, so it never raises: a missing key, an empty area, or a failed call returns no venues,
  * and people can still type a venue in by hand.
  */
@@ -29,7 +33,8 @@ export async function searchVenues(
   { key = process.env.GOOGLE_PLACES_API_KEY, fetch = globalThis.fetch }: { key?: string; fetch?: typeof globalThis.fetch } = {},
 ): Promise<Venue[]> {
   const what = query.trim().slice(0, MAX_TEXT) || "restaurants";
-  const where = area.trim().slice(0, MAX_TEXT);
+  // "On campus" names no place Google knows, so it is spelled out
+  const where = /^on[- ]campus$/i.test(area.trim()) ? "MIT campus, Cambridge, MA" : area.trim().slice(0, MAX_TEXT);
   if (!key || !where) return [];
 
   try {
@@ -37,7 +42,7 @@ export async function searchVenues(
       method: "POST",
       // the key stays on the server and goes in a header, never in a URL
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS },
-      body: JSON.stringify({ textQuery: `${what} near ${where}`, pageSize: LIMIT }),
+      body: JSON.stringify({ textQuery: `${what} near ${where}`, pageSize: LIMIT, locationBias: { circle: MIT } }),
       signal: AbortSignal.timeout(TIMEOUT),
     });
     if (!response.ok) throw new Error(`status ${response.status}`);

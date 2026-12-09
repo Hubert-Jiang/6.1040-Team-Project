@@ -62,7 +62,7 @@ isPollOpen(status: String, confirmedVenue?: String) : Flag
   Returns true when status is OPEN or CONFIRMED and confirmedVenue is absent or blank after trimming, otherwise false.
 
 searchVenues(query?: String, area: String) : VenueList
-  Returns up to 5 venues from Google Places matching query near area, or restaurants in general when query is blank. Returns an empty list when no API key is configured, area is blank, or the lookup fails.
+  Returns up to 5 venues from Google Places matching query near area, or restaurants in general when query is blank. Results are biased toward a 3 km circle around MIT, and the area "On campus" is searched as the MIT campus in Cambridge. Returns an empty list when no API key is configured, area is blank, or the lookup fails.
 
 suggestVenues(title: String, area: String, diners?: DinerList, existingOptions?: OptionLabels) : (queries: QueryList, venues: VenueList)
   Returns up to 3 restaurant searches suited to the diners' dietary restrictions, budget tiers, cuisines, and notes, and venues near area that suit the group while excluding candidates matching existingOptions. With a language model, the model writes the searches and picks up to 4 of the fresh found venues, best first, each with a short reason; picks that were not found are dropped. Without one, the searches come from a fixed rule and the top 2 fresh venues of each search are returned without repeats or reasons. Unknown tags and oversized entries in diners are ignored. Never fails: an unreachable model or an unusable answer falls back to the fixed rule.
