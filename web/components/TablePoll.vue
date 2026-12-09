@@ -129,6 +129,8 @@ function confirmVenue(option: string) {
 // restaurants found near the table for the text typed so far. null until a search has run
 const found = ref<{ id: string; name: string; address: string; mapsUrl: string; kind?: string; reason?: string }[] | null>(null);
 const searching = ref(false);
+// whether the last lookup failed outright, which reads differently from finding nothing
+const searchFailed = ref(false);
 // the searches behind the last group suggestion, shown so people can see why these places came up
 const usedQueries = ref<string[]>([]);
 // whether the model picked the last group suggestion, so the list says where the reasons came from
@@ -143,6 +145,7 @@ async function searchNearby() {
   try {
     const result = await client.api.tables.poll.search({ session: getStoredSession() ?? "", gathering: props.gathering, query: newLabel.value.trim() });
     found.value = "error" in result ? [] : [...result.found.venues];
+    searchFailed.value = "error" in result;
   } finally {
     searching.value = false;
   }
@@ -165,6 +168,7 @@ async function suggestForGroup() {
     });
     const result = await client.api.tables.poll.suggest({ session: getStoredSession() ?? "", gathering: props.gathering, diners });
     found.value = "error" in result ? [] : [...result.suggested.venues];
+    searchFailed.value = "error" in result;
     usedQueries.value = "error" in result ? [] : [...result.suggested.queries];
   } finally {
     searching.value = false;
@@ -364,7 +368,9 @@ watch(
         Picked by AI from everyone's dining profiles, after searching for {{ usedQueries.join(", ") }}. Click any address to check the map before you vote.
       </p>
       <p v-else-if="usedQueries.length" class="muted small">Based on everyone's profiles, searched for: {{ usedQueries.join(", ") }}</p>
-      <p v-if="found && found.length === 0" class="muted small">Nothing found nearby. You can still type a spot in and add it.</p>
+      <p v-if="found && found.length === 0" class="muted small">
+        {{ searchFailed ? "The search didn't go through. Try again in a moment, or type a spot in and add it." : "Nothing found nearby. You can still type a spot in and add it." }}
+      </p>
       <ul v-else-if="found" class="list">
         <li v-for="venue in found" :key="venue.id" class="row">
           <span>

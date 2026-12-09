@@ -74,6 +74,9 @@ export function startHost({
   return Bun.serve({
     hostname,
     port,
+    // seconds a request may run before Bun drops the connection. its default of 10 cut off group suggestions,
+    // which wait on a language model twice and can take longer than that
+    idleTimeout: 60,
     fetch: async (request) => {
       if (request.method === "GET" || request.method === "HEAD") {
         const assetPath = resolveSpaAsset(request.url, webDistDir);
